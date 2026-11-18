@@ -178,7 +178,10 @@ input AnimeEpisodeInput {
   description: String
   duration: String
   publishedAt: Date
+  "Видео файлом в запросе: подходит только для небольших роликов"
   video: FILE
+  "Путь уже загруженного видео из /uploads/anime/video: так загружаются целые серии"
+  videoFile: String
   preview: FILE
 }
 

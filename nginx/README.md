@@ -70,6 +70,6 @@ nginx.exe -p X:/nginx-1.30.6/ -c X:/anidale/nginx/anidale.conf -s quit
 - `nginx/anidale.conf` — локальная проверка (этот сценарий).
 - `nginx/anidale.prod.conf` — боевой сервер: другие пути, HTTPS, кеширование.
 
-Отличия локального конфига: `client_max_body_size 110m` (загрузка видео через
-админку), gzip, проксирование `/graphql` и `/socket.io/`, раздача `/storage/`
-с проверкой прав и SPA-fallback на `index.html`.
+Отличия локального конфига: `client_max_body_size 110m` для GraphQL (вложения сообщений)
+и `2100m` для `/uploads/` (видео серий), gzip, проксирование `/graphql` и `/socket.io/`,
+раздача `/storage/` с проверкой прав и SPA-fallback на `index.html`.

@@ -8,9 +8,9 @@ import {
 } from '@/shared/graphql/schema'
 import { Admin_Anime_EpisodesQuery } from '@/shared/graphql/gql/graphql'
 import { storageUrl } from '@/shared/config'
-import { toPercent, UploadProgressEvent } from '@/shared/lib/progress-fetch'
 import { formatDateTime, formatFileSize, toTimestamp } from '@/shared/lib/time'
-import { validateUpload } from '@/shared/lib/upload-limits'
+import { isVideoFile, validateAnimeVideos } from '@/shared/lib/upload-limits'
+import { deleteUploadedAnimeVideo, uploadAnimeVideo } from '@/shared/lib/upload-video'
 import { Btn } from '@/shared/ui/btn'
 import { Dialog } from '@/shared/ui/dialog'
 import { Field } from '@/shared/ui/field'
@@ -153,6 +153,8 @@ const EpisodeForm = ({ releaseId, releaseTitle, episode, nextNumber, onClose, on
   const [publishedAt, setPublishedAt] = useState(toInputValue(toTimestamp(episode?.publishedAt)))
   const [video, setVideo] = useState<File | null>(null)
   const [preview, setPreview] = useState<File | null>(null)
+  const [uploadPercent, setUploadPercent] = useState<number | null>(null)
+  const [uploadError, setUploadError] = useState('')
 
   const [save, { loading, error }] = useMutation(SAVE_ANIME_EPISODE, {
     onCompleted: () => {
@@ -160,41 +162,57 @@ const EpisodeForm = ({ releaseId, releaseTitle, episode, nextNumber, onClose, on
       onClose()
     },
   })
+  const busy = loading || uploadPercent !== null
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    await save({
-      variables: {
-        input: {
-          ...(episode ? { id: episode.id } : {}),
-          releaseId,
-          number: Number(number),
-          title: title.trim(),
-          description: description.trim(),
-          duration: duration.trim(),
-          publishedAt: new Date(publishedAt).getTime(),
-          ...(video ? { video } : {}),
-          ...(preview ? { preview } : {}),
+    setUploadError('')
+    let uploaded: Awaited<ReturnType<typeof uploadAnimeVideo>> | null = null
+    try {
+      if (video) {
+        setUploadPercent(0)
+        uploaded = await uploadAnimeVideo(video, setUploadPercent)
+      }
+      await save({
+        variables: {
+          input: {
+            ...(episode ? { id: episode.id } : {}),
+            releaseId,
+            number: Number(number),
+            title: title.trim(),
+            description: description.trim(),
+            duration: duration.trim(),
+            publishedAt: new Date(publishedAt).getTime(),
+            // Файл уже на сервере: мутация только привязывает его к серии
+            ...(uploaded ? { videoFile: uploaded.file } : {}),
+            ...(preview ? { preview } : {}),
+          },
         },
-      },
-    })
+      })
+    } catch (e) {
+      // Серия не сохранилась: загруженный файл больше никому не нужен
+      if (uploaded) deleteUploadedAnimeVideo(uploaded.file)
+      setUploadError(e instanceof Error ? e.message : 'Не удалось сохранить серию')
+    } finally {
+      setUploadPercent(null)
+    }
   }
 
   return (
     <Dialog
       title={`${episode ? 'Изменить серию' : 'Новая серия'}: ${releaseTitle}`}
       width={620}
-      busy={loading}
+      busy={busy}
       onClose={onClose}
       footer={
         <div className={cl.formFooter}>
-          <FormError>{error?.message}</FormError>
+          <FormError>{error?.message || uploadError}</FormError>
           <div className={cl.formActions}>
-            <Btn onClick={onClose} disabled={loading}>
+            <Btn onClick={onClose} disabled={busy}>
               Отмена
             </Btn>
-            <Btn variant='primary' type='submit' form='anime-episode-form' disabled={loading}>
-              {loading ? 'Сохраняем…' : 'Сохранить'}
+            <Btn variant='primary' type='submit' form='anime-episode-form' disabled={busy}>
+              {uploadPercent !== null ? `Загружаем видео… ${uploadPercent}%` : loading ? 'Сохраняем…' : 'Сохранить'}
             </Btn>
           </div>
         </div>
@@ -233,9 +251,9 @@ const EpisodeForm = ({ releaseId, releaseTitle, episode, nextNumber, onClose, on
         <div className={cl.formRow}>
           <label className={cl.file}>
             {episode ? 'Заменить видео' : 'Видео серии'}
-            <input type='file' accept='video/mp4,video/webm,video/ogg' onChange={(e) => setVideo(e.target.files?.[0] ?? null)} />
+            <input type='file' accept='video/mp4,video/webm,video/ogg,.mp4,.webm,.ogv' onChange={(e) => setVideo(e.target.files?.[0] ?? null)} />
             <small>
-              {video ? video.name : episode?.video ? 'Оставьте пустым, чтобы не менять' : 'mp4, webm или ogv до 100 МБ'}
+              {video ? video.name : episode?.video ? 'Оставьте пустым, чтобы не менять' : 'mp4, webm или ogv до 2 ГБ'}
             </small>
           </label>
           <label className={cl.file}>
@@ -246,6 +264,7 @@ const EpisodeForm = ({ releaseId, releaseTitle, episode, nextNumber, onClose, on
         </div>
         <Hint>После сохранения серия убирается из расписания как вышедшая.</Hint>
       </form>
+      {uploadPercent !== null && <UploadProgress percent={uploadPercent} label='Загрузка видео серии' />}
     </Dialog>
   )
 }
@@ -280,12 +299,12 @@ const EpisodeUploadForm = ({ releaseId, releaseTitle, nextNumber, onClose, onBac
   const uploading = progress !== null
 
   const addFiles = (list: FileList | File[]) => {
-    const files = Array.from(list).filter((file) => file.type.startsWith('video/'))
+    const files = Array.from(list).filter(isVideoFile)
     if (!files.length) return setError('Выберите видеофайл: mp4, webm или ogv')
     const problems: string[] = []
     const accepted: UploadEntry[] = []
     for (const file of files) {
-      const problem = validateUpload([file])
+      const problem = validateAnimeVideos([file])
       if (problem) problems.push(problem)
       else accepted.push({ file, status: 'pending' })
     }
@@ -302,29 +321,33 @@ const EpisodeUploadForm = ({ releaseId, releaseTitle, nextNumber, onClose, onBac
     setError('')
     const base = Math.max(Number(startNumber) || nextNumber, 1)
     const failed: string[] = []
-    let uploaded = 0
+    let saved = 0
 
     for (const [position, { entry, index }] of pending.entries()) {
       const report = (percent: number) =>
         setProgress({ index: position + 1, total: pending.length, percent, name: entry.file.name })
       report(0)
       try {
-        await save({
-          variables: {
-            input: {
-              releaseId,
-              number: base + position,
-              title: '',
-              publishedAt: new Date(publishedAt).getTime(),
-              video: entry.file,
+        // Сначала потоковая загрузка файла, потом короткая мутация с путём
+        const uploaded = await uploadAnimeVideo(entry.file, report)
+        try {
+          await save({
+            variables: {
+              input: {
+                releaseId,
+                number: base + position,
+                title: '',
+                publishedAt: new Date(publishedAt).getTime(),
+                videoFile: uploaded.file,
+              },
             },
-          },
-          context: {
-            fetchOptions: { onProgress: (event: UploadProgressEvent) => report(toPercent(event)) },
-          },
-        })
+          })
+        } catch (e) {
+          deleteUploadedAnimeVideo(uploaded.file)
+          throw e
+        }
         mark(index, { status: 'done', error: undefined })
-        uploaded += 1
+        saved += 1
       } catch (e) {
         const message = e instanceof Error ? e.message : 'не удалось загрузить'
         failed.push(`«${entry.file.name}»: ${message}`)
@@ -333,7 +356,7 @@ const EpisodeUploadForm = ({ releaseId, releaseTitle, nextNumber, onClose, onBac
     }
 
     setProgress(null)
-    if (uploaded) await onSaved()
+    if (saved) await onSaved()
     if (failed.length) {
       // Успешные серии уже в базе, оставляем в списке только проблемные файлы
       setEntries((all) => all.filter((entry) => entry.status !== 'done'))
@@ -370,7 +393,7 @@ const EpisodeUploadForm = ({ releaseId, releaseTitle, nextNumber, onClose, onBac
       <input
         ref={input}
         type='file'
-        accept='video/mp4,video/webm,video/ogg'
+        accept='video/mp4,video/webm,video/ogg,.mp4,.webm,.ogv'
         multiple
         hidden
         onChange={(e) => {
@@ -380,7 +403,7 @@ const EpisodeUploadForm = ({ releaseId, releaseTitle, nextNumber, onClose, onBac
       />
       <Hint>
         Выберите сразу несколько видео — каждое станет отдельной серией. Номер первой серии можно изменить, дальше
-        номера идут подряд.
+        номера идут подряд. Один файл — до 2 ГБ, загрузка идёт по очереди.
       </Hint>
       <div className={cl.formRow}>
         <Field

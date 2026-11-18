@@ -12,6 +12,7 @@ const files = vi.hoisted(() => ({
   saved: [] as string[],
   removed: [] as string[],
   videos: [] as string[],
+  accepted: [] as string[],
   removedVideos: [] as string[],
 }))
 
@@ -29,6 +30,10 @@ vi.mock('@/api/anime/anime-storage', () => {
       const file = `anime/videos/video${n}.mp4`
       files.videos.push(file)
       return { file, size: 10, type: 'video/mp4', title: 'серия' }
+    }
+    async acceptVideo(file: string) {
+      files.accepted.push(file)
+      return { file, size: 1024, type: 'video/mp4', title: 'серия' }
     }
     async removeImage(image: string) {
       files.removed.push(image)
@@ -76,6 +81,7 @@ beforeEach(async () => {
   files.saved.length = 0
   files.removed.length = 0
   files.videos.length = 0
+  files.accepted.length = 0
   files.removedVideos.length = 0
 })
 
@@ -195,6 +201,29 @@ describe('серии', () => {
     const updated = await AnimeService.saveEpisode({ releaseId: release.id, id: episode.id, number: 1, title: 'Имя' })
     expect(updated.title).toBe('Имя')
     expect(updated.video).toBe(episode.video)
+  })
+
+  it('принимает видео, уже загруженное потоком', async () => {
+    const release = await createRelease()
+    const key = 'anime/videos/uploaded.mp4'
+
+    const episode = await AnimeService.saveEpisode({ releaseId: release.id, number: 1, videoFile: key })
+
+    expect(episode.video).toBe(key)
+    expect(files.accepted).toContain(key)
+    expect(files.videos).toHaveLength(0)
+  })
+
+  it('не принимает видеофайл дважды за один запрос', async () => {
+    const release = await createRelease()
+    await expect(
+      AnimeService.saveEpisode({
+        releaseId: release.id,
+        number: 1,
+        video: video(),
+        videoFile: 'anime/videos/uploaded.mp4',
+      }),
+    ).rejects.toThrow('один видеофайл')
   })
 
   it('удаляет файлы серии при удалении', async () => {

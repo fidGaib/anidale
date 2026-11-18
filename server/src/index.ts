@@ -5,6 +5,7 @@ import { Server as IoServer } from 'socket.io'
 
 import { getOptionalUserId } from './api/user/optional-user'
 import prisma from './db/db'
+import { uploadAnimeVideo } from './handlers/anime-upload'
 import { parseCookies } from './handlers/cookie-parser'
 import { applyCors, getAllowedOrigins } from './handlers/cors'
 import { serveStatic } from './handlers/file-upload'
@@ -16,6 +17,10 @@ import { yoga } from './schema'
 import { logger } from './utils/logger'
 
 const server = http.createServer()
+// По умолчанию Node обрывает запрос через 5 минут, а серия на 2 ГБ по обычному каналу
+// грузится дольше. Держим столько же, сколько nginx для /uploads/ (client_body_timeout 1h);
+// от медленных клиентов на остальных маршрутах защищает nginx.
+server.requestTimeout = 60 * 60_000
 const io = new IoServer(server, {
   cors: {
     origin: getAllowedOrigins(),
@@ -50,6 +55,10 @@ server.on('request', async (req, res) => {
     // Проверка доступа к файлам для nginx
     if (req.url?.startsWith('/_storage-auth')) {
       await storageAuth(req, res)
+      return
+    }
+    // Большие видео идут мимо GraphQL: поток сразу на диск, без буфера в памяти
+    if (uploadAnimeVideo(req, res)) {
       return
     }
     if (serveStatic(req, res)) {

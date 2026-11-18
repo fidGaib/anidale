@@ -87,7 +87,7 @@ test('страница релиза показывает описание, се�
 
   await page.goto('/anime/16')
 
-  await expect(page.getByRole('heading', { name: 'Токийские мстители' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Токийские мстители', exact: true })).toBeVisible()
   await expect(page.getByText('Tokyo Revengers')).toBeVisible()
   await expect(page.getByText('Такэмити попадает в прошлое')).toBeVisible()
   await expect(page.getByRole('link', { name: /Смотреть/ }).first()).toHaveAttribute(

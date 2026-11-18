@@ -5,6 +5,7 @@ import { storagePath } from '@/config'
 import prisma from '@/db/db'
 
 import AnimeStorageService from './anime-storage'
+import { formatDuration } from './media-probe'
 
 export const SEASONS = ['Зима', 'Весна', 'Лето', 'Осень'] as const
 export const RELEASE_TYPES = ['ТВ', 'ONA', 'OVA', 'Фильм'] as const
@@ -56,6 +57,7 @@ export interface AnimeEpisodeInput {
   duration?: string | null
   publishedAt?: Date | null
   video?: File | null
+  videoFile?: string | null
   preview?: File | null
 }
 
@@ -519,7 +521,8 @@ class AnimeService {
       ? await prisma.animeEpisode.findUnique({ where: { id: input.id } })
       : null
     if (input.id && !existing) throw createGraphQLError('Серия не найдена')
-    if (!existing && !input.video) throw createGraphQLError('Загрузите видео серии')
+    if (!existing && !input.video && !input.videoFile) throw createGraphQLError('Загрузите видео серии')
+    if (input.video && input.videoFile) throw createGraphQLError('Выберите один видеофайл')
 
     const sameNumber = await prisma.animeEpisode.findUnique({
       where: { releaseId_number: { releaseId: input.releaseId, number } },
@@ -527,9 +530,12 @@ class AnimeService {
     })
     if (sameNumber && sameNumber.id !== existing?.id) throw createGraphQLError('Серия с таким номером уже есть')
 
-    let video: { file: string } | null = null
+    let video: { file: string; duration: number } | null = null
     let preview: { high: string } | null = null
-    if (input.video) video = await this.storage.saveVideo(input.video)
+    // Большие серии приходят уже загруженными: остаётся проверить путь и перенести файл на ключ серии
+    const target = { releaseId: input.releaseId, number }
+    if (input.video) video = await this.storage.saveVideo(input.video, target)
+    else if (input.videoFile) video = await this.storage.acceptVideo(input.videoFile, target)
     if (input.preview) preview = await this.storage.saveImage(input.preview, 'previews')
 
     const data = {
@@ -537,7 +543,8 @@ class AnimeService {
       number,
       title: text(input.title, 200),
       description: text(input.description, 2000),
-      duration,
+      // Длительность не указали — берём из самого файла
+      duration: duration || (video ? formatDuration(video.duration) : ''),
       publishedAt: validDate(input.publishedAt, 'publishedAt'),
       ...(video ? { video: video.file } : {}),
       ...(preview ? { preview: preview.high } : {}),

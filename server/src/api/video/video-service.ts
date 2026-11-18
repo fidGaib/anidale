@@ -33,13 +33,16 @@ export const detectVideo = (buf: Buffer): VideoFormat | null => {
 }
 
 /** Заголовок видео: имя файла без расширения, обрезанное до разумной длины. */
-export const videoTitle = (file: File) => {
-  const name = file.name
+export const videoTitleFromName = (fileName: string) => {
+  const name = fileName
     .replace(/\.[^.]+$/, '')
     .trim()
     .slice(0, 120)
   return name || 'Видео'
 }
+
+/** Заголовок по загруженному файлу: то же самое, но из имени, которое прислал браузер. */
+export const videoTitle = (file: File) => videoTitleFromName(file.name)
 
 class VideoStorageService {
   constructor(private storagePath: string) {}

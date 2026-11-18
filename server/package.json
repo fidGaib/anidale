@@ -13,6 +13,7 @@
     "build": "vite build && node scripts/copy-native.mjs",
     "backup": "node scripts/backup.mjs",
     "storage:report": "node scripts/storage-report.mjs",
+    "storage:prune": "node scripts/prune-videos.mjs",
     "db:migrate": "prisma migrate deploy",
     "preview": "vite-node preview",
     "codegen": "graphql-codegen -w",
