@@ -1,16 +1,20 @@
-/* Панель вкладок внизу экрана, как в мобильных приложениях */
+/* Панель вкладок внизу экрана, как в мобильных приложениях. Не на всю ширину сайта:
+   по ширине шторки «Сервисы», по центру; на телефоне — во весь экран */
 .bar {
   position: fixed;
-  right: 0;
+  left: 50%;
   bottom: 0;
-  left: 0;
   z-index: 900;
   display: flex;
   justify-content: center;
+  width: min(560px, 100vw);
   height: calc(56px + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
-  border-top: 1px solid rgba(128, 128, 128, 0.22);
+  border: 1px solid rgba(128, 128, 128, 0.22);
+  border-bottom: 0;
+  border-radius: 16px 16px 0 0;
   box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.08);
+  transform: translateX(-50%);
 }
 
 .tab {
