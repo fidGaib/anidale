@@ -121,7 +121,7 @@
   margin-left: auto;
 }
 .wrapBody {
-  background: #fff;
+  background: var(--surface);
   width: 200px;
 }
 .wrapBody li {

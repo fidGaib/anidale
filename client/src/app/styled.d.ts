@@ -7,5 +7,8 @@ declare module 'styled-components' {
     text: string
     playground: string
     input: string
+    border: string
+    hover: string
+    scheme: string
   }
 }

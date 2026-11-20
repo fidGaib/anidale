@@ -129,5 +129,5 @@
 }
 
 .select option {
-  color: #000;
+  color: var(--text);
 }

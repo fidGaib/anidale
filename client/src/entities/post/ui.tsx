@@ -86,7 +86,7 @@ export const PostActionWrapp = ({
         onClick={canLike ? onLike : undefined}
       >
         <HeartIcon filled={liked} />
-        <span className={cl.count}>{likesCount > 0 ? likesCount : ''}</span>
+        {likesCount > 0 && <span className={cl.count}>{likesCount}</span>}
       </button>
       <button
         type='button'
@@ -96,12 +96,12 @@ export const PostActionWrapp = ({
         onClick={onToggleComments}
       >
         <CommentIcon />
-        <span className={cl.count}>{commentsCount > 0 ? commentsCount : ''}</span>
+        {commentsCount > 0 && <span className={cl.count}>{commentsCount}</span>}
       </button>
       {onShare && (
         <button type='button' className={cl.icon} title='Поделиться' onClick={onShare}>
           <ShareIcon />
-          <span className={cl.count}>{repostsCount > 0 ? repostsCount : ''}</span>
+          {repostsCount > 0 && <span className={cl.count}>{repostsCount}</span>}
         </button>
       )}
       <div className={`${cl.icon} ${cl.views}`} title='Просмотры'>

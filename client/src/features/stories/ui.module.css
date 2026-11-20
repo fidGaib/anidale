@@ -43,13 +43,32 @@
   background: rgba(128, 128, 128, 0.5);
 }
 
+/* Своя история: своя аватарка без обводки и значок «+» в углу */
 .ringAdd {
-  background: rgba(128, 128, 128, 0.25);
+  position: relative;
+  background: transparent;
 }
 
 .plus {
-  font-size: 28px;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  box-sizing: border-box;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 16px;
+  font-weight: bold;
   line-height: 1;
+}
+
+.item:hover .ring {
+  filter: brightness(1.08);
 }
 
 .avatar {
@@ -94,13 +113,43 @@
   background: rgba(0, 0, 0, 0.95);
 }
 
+/* Сцена в пропорциях истории 9:16: полоски, шапка и низ лежат на самой картинке, а не вокруг неё */
 .stage {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  width: min(420px, 100vw);
-  height: min(100vh, 780px);
+  width: min(420px, 100vw, calc((100dvh - 24px) * 9 / 16));
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #111;
   user-select: none;
+}
+
+/* Затемнение сверху и снизу, чтобы белые кнопки читались на светлой картинке */
+.stage::before,
+.stage::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: 2;
+  height: 110px;
+  pointer-events: none;
+}
+
+.stage::before {
+  top: 0;
+  background: linear-gradient(rgba(0, 0, 0, 0.55), transparent);
+}
+
+.stage::after {
+  bottom: 0;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.55));
+}
+
+@media (max-width: 500px) {
+  .stage {
+    border-radius: 0;
+  }
 }
 
 .bars {
@@ -171,7 +220,11 @@
 }
 
 .headButton {
-  padding: 4px 10px;
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 10px;
   border: 0;
   border-radius: 8px;
   background: rgba(0, 0, 0, 0.45);
@@ -181,19 +234,17 @@
 }
 
 .canvas {
-  position: relative;
-  flex: 1;
+  position: absolute;
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
-  border-radius: 12px;
   cursor: pointer;
 }
 
 .image {
-  max-width: 100%;
-  max-height: 100%;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   opacity: 0;
   transition: opacity 0.15s;
@@ -223,8 +274,9 @@
 .caption {
   position: absolute;
   right: 12px;
-  bottom: 16px;
+  bottom: 72px;
   left: 12px;
+  z-index: 3;
   padding: 8px 12px;
   border-radius: 10px;
   background: rgba(0, 0, 0, 0.55);
@@ -235,23 +287,45 @@
   pointer-events: none;
 }
 
-.views {
+/* низ: просмотры или ответ, справа «Поделиться» */
+.footer {
   position: absolute;
-  bottom: 8px;
+  right: 12px;
+  bottom: 12px;
   left: 12px;
   z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
   color: #fff;
-  font-size: 13px;
-  opacity: 0.85;
+  font-family: var(--font-text-main);
 }
 
-/* зрители */
-button.views {
+.footerButton {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 10px;
   border: 0;
+  border-radius: 20px;
   background: rgba(0, 0, 0, 0.45);
-  padding: 4px 10px;
-  border-radius: 8px;
+  color: #fff;
+  font-size: 14px;
   cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.footerButton:hover {
+  background: rgba(0, 0, 0, 0.65);
+}
+
+.footerButton:has(span) {
+  padding: 0 14px 0 11px;
 }
 
 .viewersPanel {
@@ -310,22 +384,12 @@ button.views {
 }
 
 /* ответ на историю */
-.replyBar {
-  position: absolute;
-  right: 10px;
-  bottom: 10px;
-  left: 10px;
-  z-index: 3;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
 .replyInput {
   flex: 1;
   min-width: 0;
-  padding: 10px 14px;
+  height: 40px;
+  box-sizing: border-box;
+  padding: 0 16px;
   border: 1px solid rgba(255, 255, 255, 0.5);
   border-radius: 22px;
   background: rgba(0, 0, 0, 0.5);
@@ -339,8 +403,9 @@ button.views {
 }
 
 .replySend {
-  width: 38px;
-  height: 38px;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
   border: 0;
   border-radius: 50%;
   background: var(--accent);
@@ -357,4 +422,8 @@ button.views {
   width: 100%;
   color: #ff8a8a;
   font-size: 12px;
+}
+
+.replyInput + .spacer {
+  display: none;
 }

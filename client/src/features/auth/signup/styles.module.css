@@ -36,7 +36,7 @@
   font-family: calibri;
 }
 .redirect a {
-  color: #000;
+  color: var(--text);
   text-decoration: none;
   font-weight: 900;
   font-family: calibri;

@@ -129,7 +129,7 @@
 }
 
 .removeDialog:hover {
-  background: rgb(210, 210, 210);
+  background: rgba(128, 128, 128, 0.2);
 }
 
 /* ---------- чат ---------- */
@@ -195,7 +195,7 @@
 }
 
 .bubbleMine {
-  background: #f2dede;
+  background: rgba(165, 42, 42, 0.16);
 }
 
 .text {
@@ -454,7 +454,7 @@
 }
 
 .attach:hover {
-  background: rgb(224, 224, 224);
+  background: rgba(128, 128, 128, 0.2);
 }
 
 .textarea {

@@ -28,7 +28,7 @@
 }
 
 .notificationSvg img:hover {
-  background: lightgray;
+  background: rgba(128, 128, 128, 0.2);
 }
 
 .notificationWrapper {
@@ -115,7 +115,7 @@
 }
 
 .search__anime img:hover {
-  background: lightgray;
+  background: rgba(128, 128, 128, 0.2);
 }
 
 .search__in__modal {

@@ -33,9 +33,11 @@
 .wrappActions .icon {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
+  min-width: 34px;
   height: 34px;
-  padding: 0 10px;
+  padding: 0 6px;
   border: 0;
   border-radius: 17px;
   background: none;
@@ -66,8 +68,12 @@
   transform: scale(0.88);
 }
 
+/* Со счётчиком — «таблетка» с равными отступами по краям */
+.wrappActions .icon:has(.count) {
+  padding: 0 12px 0 9px;
+}
+
 .wrappActions .count {
-  min-width: 8px;
   font-size: 14px;
   line-height: 1;
   color: inherit;

@@ -9,7 +9,7 @@
 }
 .wrapImage {
   height: 300px;
-  background: rgb(210, 210, 210);
+  background: var(--input);
   padding: 10px;
   border-radius: 10px;
   margin: 10px 0;
@@ -21,14 +21,14 @@
   align-items: center;
 }
 .img {
-  background: rgb(210, 210, 210);
+  background: var(--input);
   width: 50px;
   height: 50px;
   border-radius: 50%;
 }
 .imgP {
   padding: 7px;
-  background: rgb(210, 210, 210);
+  background: var(--input);
   border-radius: 20px;
   width: 70%;
   margin-left: 20px;

@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import { client } from '@/shared/api/apollo-client'
 import { useRefreshStore } from '@/entities/session'
+import { ShareIcon, ViewsIcon } from '@/entities/post/action-icons'
 import { useNotificationsStore } from '@/features/notifications/module'
+import { openShareLink } from '@/features/post-viewer'
+import { useShareStore } from '@/features/post-viewer/share-store'
 import { SEND_MESSAGE, STORY_VIEWERS } from '@/shared/graphql/schema'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import { useSocket } from '@/shared/hooks/useSocket'
@@ -19,6 +22,10 @@ import cl from './ui.module.css'
 const DURATION_MS = 5000
 /** Нажатие дольше этого времени — «удержание» (пауза), а не клик. */
 const HOLD_MS = 250
+
+/** Ссылка на историю: открывает ленту и сразу эту историю. */
+const storyLink = (authorId: number, storyId: number) =>
+  `${window.location.origin}/feed?story=${storyId}&author=${authorId}`
 
 interface Viewer {
   user: { id: number; login: string; avatar: string }
@@ -45,6 +52,7 @@ const Item = ({ group, onOpen }: { group: StoryGroup; onOpen: () => void }) => (
 /** Ряд историй над лентой: «+» для своей и кружки людей с цветной обводкой у непросмотренных. */
 export const StoriesRow = () => {
   const myId = useRefreshStore((s) => s.refreshData.id) ?? 0
+  const myAvatar = useSrcAvatar(useRefreshStore((s) => s.refreshData.avatar) ?? '')
   const groups = useStoriesStore((s) => s.groups)
   const error = useStoriesStore((s) => s.error)
   const load = useStoriesStore((s) => s.load)
@@ -66,6 +74,23 @@ export const StoriesRow = () => {
     }
   }, [socket, isConnected, load])
 
+  // Пришли по ссылке на историю: открываем её, как только ряд загрузился
+  const [params, setParams] = useSearchParams()
+  const linkedStory = Number(params.get('story'))
+  const linkedAuthor = Number(params.get('author'))
+  useEffect(() => {
+    if (!linkedAuthor || !groups.some((g) => g.user.id === linkedAuthor)) return
+    open(linkedAuthor, linkedStory || undefined)
+    setParams(
+      (prev) => {
+        prev.delete('story')
+        prev.delete('author')
+        return prev
+      },
+      { replace: true },
+    )
+  }, [groups, linkedAuthor, linkedStory, open, setParams])
+
   if (groups.length === 0 && !myId) return null
 
   return (
@@ -75,9 +100,12 @@ export const StoriesRow = () => {
           {(openPicker, uploading) => (
             <button type='button' className={cl.item} onClick={openPicker} disabled={uploading}>
               <span className={`${cl.ring} ${cl.ringAdd}`}>
-                <span className={cl.plus}>{uploading ? '…' : '+'}</span>
+                <ImageLoading className={cl.avatar} src={myAvatar} />
+                <span className={cl.plus} aria-hidden='true'>
+                  {uploading ? '…' : '+'}
+                </span>
               </span>
-              <span className={cl.name}>{uploading ? 'Загрузка' : 'Добавить'}</span>
+              <span className={cl.name}>{uploading ? 'Загрузка…' : 'Ваша история'}</span>
             </button>
           )}
         </AddStory>
@@ -111,6 +139,11 @@ export const StoryViewerHost = () => {
   const [replyBusy, setReplyBusy] = useState(false)
   const [replyError, setReplyError] = useState('')
   const pressedAt = useRef(0)
+  // Пока открыто окно «Поделиться», история стоит и не листается клавишами
+  const sharing = useShareStore((s) => s.target !== null)
+  useEffect(() => {
+    paused.current = sharing
+  }, [sharing])
 
   const group = viewer ? groups[viewer.group] : undefined
   const story = group && viewer ? group.stories[viewer.story] : undefined
@@ -155,6 +188,7 @@ export const StoryViewerHost = () => {
   useEffect(() => {
     if (!viewer) return
     const onKey = (e: KeyboardEvent) => {
+      if (useShareStore.getState().target) return
       if (e.key === 'Escape') close()
       // В поле ответа стрелки и пробел двигают курсор, а не листают историю
       else if ((e.target as HTMLElement | null)?.tagName === 'INPUT') return
@@ -232,6 +266,10 @@ export const StoryViewerHost = () => {
       setReplyBusy(false)
     }
   }
+  const share = () => {
+    paused.current = true
+    openShareLink('Поделиться историей', storyLink(group.user.id, story.id))
+  }
   const hideViewers = () => {
     setViewers(null)
     paused.current = false
@@ -298,13 +336,14 @@ export const StoryViewerHost = () => {
           {story.text && <div className={cl.caption}>{story.text}</div>}
         </div>
 
-        {mine && (
-          <button type='button' className={cl.views} onClick={() => void showViewers()}>
-            👁 {story.viewsCount ?? 0}
-          </button>
-        )}
-        {!mine && !isCommunity && myId > 0 && (
-          <div className={cl.replyBar}>
+        <div className={cl.footer}>
+          {mine && (
+            <button type='button' className={cl.footerButton} onClick={() => void showViewers()} title='Кто смотрел'>
+              <ViewsIcon />
+              <span>{story.viewsCount ?? 0}</span>
+            </button>
+          )}
+          {!mine && !isCommunity && myId > 0 && (
             <input
               className={cl.replyInput}
               placeholder={`Ответить ${group.user.login}…`}
@@ -317,17 +356,25 @@ export const StoryViewerHost = () => {
               onChange={(e) => setReply(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && void sendReply()}
             />
+          )}
+          <span className={cl.spacer} />
+          {reply.trim() ? (
             <button
               type='button'
               className={cl.replySend}
-              disabled={!reply.trim() || replyBusy}
+              disabled={replyBusy}
               onClick={() => void sendReply()}
+              title='Отправить'
             >
               ➤
             </button>
-            {replyError && <span className={cl.replyError}>{replyError}</span>}
-          </div>
-        )}
+          ) : (
+            <button type='button' className={cl.footerButton} onClick={share} title='Поделиться'>
+              <ShareIcon />
+            </button>
+          )}
+          {replyError && <span className={cl.replyError}>{replyError}</span>}
+        </div>
         {viewers && (
           <div className={cl.viewersPanel}>
             <div className={cl.viewersHead}>
