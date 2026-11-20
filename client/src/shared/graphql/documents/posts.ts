@@ -18,6 +18,7 @@ export const POST_BY_USER = graphql(`
         id
         title
         file
+        fileAv1
         size
         type
         date
@@ -81,6 +82,7 @@ export const POST_BY_USER = graphql(`
           id
           title
           file
+          fileAv1
           size
           type
           postId
@@ -109,6 +111,7 @@ export const POSTS = graphql(`
         id
         title
         file
+        fileAv1
         size
         type
         date
@@ -172,6 +175,7 @@ export const POSTS = graphql(`
           id
           title
           file
+          fileAv1
           size
           type
           postId
@@ -200,6 +204,7 @@ export const GET_POST = graphql(`
         id
         title
         file
+        fileAv1
         size
         type
         date
@@ -263,6 +268,7 @@ export const GET_POST = graphql(`
           id
           title
           file
+          fileAv1
           size
           type
           postId
@@ -311,6 +317,7 @@ export const CREATE_POST = graphql(`
         id
         title
         file
+        fileAv1
         size
         type
         date
@@ -374,6 +381,7 @@ export const CREATE_POST = graphql(`
           id
           title
           file
+          fileAv1
           size
           type
           postId
@@ -442,6 +450,7 @@ export const BOOKMARKS = graphql(`
         id
         title
         file
+        fileAv1
         size
         type
         date
@@ -505,6 +514,7 @@ export const BOOKMARKS = graphql(`
           id
           title
           file
+          fileAv1
           size
           type
           postId
@@ -533,6 +543,7 @@ export const REPOST_POST = graphql(`
         id
         title
         file
+        fileAv1
         size
         type
         date
@@ -596,6 +607,7 @@ export const REPOST_POST = graphql(`
           id
           title
           file
+          fileAv1
           size
           type
           postId
@@ -680,6 +692,7 @@ export const POSTS_BY_COMMUNITY = graphql(`
         id
         title
         file
+        fileAv1
         size
         type
         date
@@ -743,6 +756,7 @@ export const POSTS_BY_COMMUNITY = graphql(`
           id
           title
           file
+          fileAv1
           size
           type
           postId
@@ -771,6 +785,7 @@ export const SUGGESTED_POSTS = graphql(`
         id
         title
         file
+        fileAv1
         size
         type
         date
@@ -834,6 +849,7 @@ export const SUGGESTED_POSTS = graphql(`
           id
           title
           file
+          fileAv1
           size
           type
           postId
@@ -841,5 +857,56 @@ export const SUGGESTED_POSTS = graphql(`
         }
       }
     }
+  }
+`)
+
+/** Модерация: посты с открытыми жалобами (только администратор). */
+export const REPORTED_POSTS = graphql(`
+  query REPORTED_POSTS($limit: Int, $offset: Int) {
+    reportedPosts(limit: $limit, offset: $offset) {
+      reportsCount
+      lastReportAt
+      reasons {
+        reason
+        count
+      }
+      post {
+        id
+        description
+        date
+        images {
+          id
+          medium
+          small
+        }
+        videos {
+          id
+          title
+        }
+        user {
+          id
+          login
+          avatar
+        }
+        community {
+          id
+          name
+          avatar
+        }
+      }
+    }
+    openReportsCount
+  }
+`)
+
+export const OPEN_REPORTS_COUNT = graphql(`
+  query OPEN_REPORTS_COUNT {
+    openReportsCount
+  }
+`)
+
+export const RESOLVE_POST_REPORTS = graphql(`
+  mutation RESOLVE_POST_REPORTS($postId: Int!, $remove: Boolean!) {
+    resolvePostReports(postId: $postId, remove: $remove)
   }
 `)

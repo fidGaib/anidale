@@ -1,0 +1,143 @@
+# Генерация GraphQL-сервера по схеме: go run github.com/99designs/gqlgen generate
+# Схема — та же, что была у Node-сервера (server/src/schema), клиент ничего не замечает.
+schema:
+  - graph/schema/*.graphqls
+
+exec:
+  package: generated
+  layout: single-file
+  filename: graph/generated/generated.go
+
+model:
+  filename: graph/model/models_gen.go
+  package: model
+
+resolver:
+  package: graph
+  layout: follow-schema
+  dir: graph
+  filename_template: "{name}.resolvers.go"
+
+# Поля без своей модели получают резолвер, а не поле структуры
+omit_slice_element_pointers: true
+call_argument_directives_with_null: true
+
+models:
+  ID:
+    model: github.com/99designs/gqlgen/graphql.ID
+  Int:
+    model: github.com/99designs/gqlgen/graphql.Int
+  # Дата — число миллисекунд, как отдавал Node-сервер
+  Date:
+    model: anidale/graph/scalar.Date
+  # Загрузка файла по спецификации GraphQL multipart request
+  File:
+    model: github.com/99designs/gqlgen/graphql.Upload
+  # Каталог аниме: модели сервиса совпадают с типами схемы, резолверы ничего не переводят
+  AnimeRelease:
+    model: anidale/internal/anime.Release
+  AnimeGenre:
+    model: anidale/internal/anime.Genre
+  AnimeEpisode:
+    model: anidale/internal/anime.Episode
+  AnimeScheduleEntry:
+    model: anidale/internal/anime.ScheduleEntry
+  AnimeFranchise:
+    model: anidale/internal/anime.Franchise
+  AnimeHome:
+    model: anidale/internal/anime.Home
+  AnimeWatchProgress:
+    model: anidale/internal/anime.WatchProgress
+  AnimeReleasePage:
+    model: anidale/internal/anime.ReleasePage
+  AnimeListEntry:
+    model: anidale/internal/anime.ListEntry
+  AnimeRating:
+    model: anidale/internal/anime.Rating
+  AnimeListCounts:
+    model: anidale/internal/anime.ListCounts
+  AnimeEpisodeComment:
+    model: anidale/internal/anime.EpisodeComment
+  WatchParty:
+    model: anidale/internal/anime.Party
+  AnimeFilters:
+    model: anidale/internal/anime.Filters
+  # Общие карточки
+  Owner:
+    model: anidale/internal/content.Owner
+  PostImages:
+    model: anidale/internal/content.Image
+  Video:
+    model: anidale/internal/content.Video
+  Music:
+    model: anidale/internal/content.Music
+  ArticleCard:
+    model: anidale/internal/content.ArticleCard
+  CommunityBrief:
+    model: anidale/internal/content.CommunityBrief
+  # Записи, лайки, комментарии
+  ReportedPost:
+    model: anidale/internal/post.ReportedPost
+  PostReportReason:
+    model: anidale/internal/post.ReportCount
+  Post:
+    model: anidale/internal/post.Post
+  RepostSource:
+    model: anidale/internal/post.RepostSource
+  PostViews:
+    model: anidale/internal/post.Views
+  LikeState:
+    model: anidale/internal/post.LikeState
+  Comment:
+    model: anidale/internal/post.Comment
+  # Друзья
+  FriendState:
+    model: anidale/internal/friend.State
+  # Фото
+  Photo:
+    model: anidale/internal/photo.Photo
+  # Сообщения и уведомления
+  Message:
+    model: anidale/internal/message.Message
+  MessageAttachment:
+    model: anidale/internal/message.Attachment
+  MessageReaction:
+    model: anidale/internal/message.Reaction
+  ReplyPreview:
+    model: anidale/internal/message.ReplyPreview
+  ConversationItem:
+    model: anidale/internal/message.ConversationItem
+  Presence:
+    model: anidale/internal/message.Presence
+  Notification:
+    model: anidale/internal/notify.Notification
+  # Сообщества и обсуждения
+  Community:
+    model: anidale/internal/community.Community
+  CommunityMember:
+    model: anidale/internal/community.Member
+  CommunityLink:
+    model: anidale/internal/community.Link
+  CommunityBan:
+    model: anidale/internal/community.Ban
+  CommunityContact:
+    model: anidale/internal/community.Contact
+  UserCommunities:
+    model: anidale/internal/community.UserCommunities
+  CommunityLinkInput:
+    model: anidale/internal/community.LinkInput
+  CommunityContactInput:
+    model: anidale/internal/community.ContactInput
+  DiscussionTopic:
+    model: anidale/internal/community.Topic
+  DiscussionMessage:
+    model: anidale/internal/community.DiscussionMessage
+  # Статьи и истории
+  Article:
+    model: anidale/internal/article.Article
+  Story:
+    model: anidale/internal/story.Story
+  StoryGroup:
+    model: anidale/internal/story.Group
+  StoryViewer:
+    model: anidale/internal/story.Viewer

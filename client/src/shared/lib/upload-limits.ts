@@ -1,13 +1,14 @@
 import { formatFileSize } from './time'
 
-/** Один видеофайл (как на сервере). */
-export const MAX_VIDEO_BYTES = 100 * 1024 * 1024
+/** Один видеофайл (как на сервере): 2 ГБ, как серия. */
+export const MAX_VIDEO_BYTES = 2 * 1024 ** 3
 /** Серия целиком: сервер принимает потоком до 2 ГБ. */
 export const MAX_ANIME_VIDEO_BYTES = 2 * 1024 ** 3
 /** Весь запрос: ограничение nginx и сервера. Небольшой запас оставлен на служебные части multipart. */
-export const MAX_REQUEST_BYTES = 110 * 1024 * 1024
+export const MAX_REQUEST_BYTES = 2100 * 1024 * 1024
 const REQUEST_MARGIN = 256 * 1024
-const VIDEO_NAME = /\.(mp4|webm|ogv)$/i
+// mkv тоже: сервер узнаёт его по сигнатуре и сохраняет все озвучки и субтитры при нарезке HLS
+const VIDEO_NAME = /\.(mp4|webm|ogv|mkv)$/i
 
 /**
  * Видео ли это. MIME от браузера бывает пустым (например, для mkv или файла с диска),
@@ -21,7 +22,7 @@ export const isVideoFile = (file: File) => file.type.startsWith('video/') || VID
  */
 export const validateAnimeVideos = (files: File[]): string => {
   const notVideo = files.find((file) => !isVideoFile(file))
-  if (notVideo) return `«${notVideo.name}»: можно загружать только mp4, webm или ogv`
+  if (notVideo) return `«${notVideo.name}»: можно загружать только mp4, mkv, webm или ogv`
   const empty = files.find((file) => file.size === 0)
   if (empty) return `«${empty.name}» пустой`
   const tooBig = files.find((file) => file.size > MAX_ANIME_VIDEO_BYTES)
@@ -32,13 +33,13 @@ export const validateAnimeVideos = (files: File[]): string => {
 }
 
 /**
- * Проверяет файлы до отправки: каждое видео не больше 100 МБ, всё вместе (с уже выбранными) не больше 110 МБ.
+ * Проверяет файлы до отправки: каждое видео не больше 2 ГБ, всё вместе (с уже выбранными) не больше 2100 МБ.
  * Возвращает текст ошибки или пустую строку, если всё в порядке.
  */
 export const validateUpload = (incoming: File[], already: File[] = []): string => {
   const tooBig = incoming.find((file) => file.type.startsWith('video/') && file.size > MAX_VIDEO_BYTES)
   if (tooBig) {
-    return `«${tooBig.name}» больше ${MAX_VIDEO_BYTES / 1024 / 1024} МБ (${formatFileSize(tooBig.size)})`
+    return `«${tooBig.name}» больше 2 ГБ (${formatFileSize(tooBig.size)})`
   }
   const total = [...already, ...incoming].reduce((sum, file) => sum + file.size, 0)
   if (total > MAX_REQUEST_BYTES - REQUEST_MARGIN) {

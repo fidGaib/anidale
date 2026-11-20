@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 
-import { storageUrl } from '@/shared/config'
+import { type ImageWidth, imageUrl } from '@/shared/lib/image-source'
 
 import cl from './ui.module.css'
 
@@ -12,7 +12,7 @@ export interface ArticleCardData {
 }
 
 /** Адрес картинки статьи (обложка или картинка в тексте): в базе лежит путь без расширения. */
-export const articleImageUrl = (path: string) => (path ? storageUrl(`${path}.webp`) : '')
+export const articleImageUrl = (path: string, width?: ImageWidth) => imageUrl(path, width)
 
 /** Карточка статьи вместо обычного содержимого поста: обложка, название, начало и ссылка «Читать». */
 export const ArticleCard = ({ article }: { article: ArticleCardData }) => (

@@ -1,53 +1,124 @@
 #content {
-  width: min(1480px, 94vw);
+  width: min(1240px, 94vw);
 }
 
 .page {
   --accent: #a52a2a;
-  --accent-soft: rgba(165, 42, 42, 0.16);
-  --radius: 16px;
+  --accent-hover: #b93636;
+  --radius: 12px;
   display: flex;
   flex-direction: column;
-  gap: 46px;
-  padding: 18px 0 56px;
+  gap: 52px;
+  padding: 16px 0 64px;
   color: var(--text);
 }
 
+/* Плоская тёмная палитра: карточки чуть светлее фона, без рамок и теней */
 .dark {
   --text: #f4f4f5;
-  --muted: #a1a1aa;
-  --card: #17171d;
-  --card-hover: #1e1e27;
-  --line: rgba(255, 255, 255, 0.08);
-  --chip: rgba(255, 255, 255, 0.06);
-  --shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
-  --image-overlay: linear-gradient(180deg, rgba(10, 10, 14, 0) 32%, rgba(10, 10, 14, 0.94) 100%);
+  --muted: #9a9aa2;
+  --faint: #6c6c74;
+  --card: #1b1b1d;
+  --card-hover: #232326;
+  --chip: #242427;
+  --chip-hover: #2e2e32;
+  --skeleton: #1b1b1d;
   color-scheme: dark;
 }
 
 .light {
   --text: #18181b;
-  --muted: #6b7280;
-  --card: #ffffff;
-  --card-hover: #f6f6f8;
-  --line: rgba(0, 0, 0, 0.08);
-  --chip: rgba(0, 0, 0, 0.05);
-  --shadow: 0 14px 30px rgba(30, 30, 40, 0.12);
-  --image-overlay: linear-gradient(180deg, rgba(0, 0, 0, 0) 28%, rgba(0, 0, 0, 0.88) 100%);
+  --muted: #5f5f68;
+  --faint: #8a8a93;
+  --card: #f1f1f3;
+  --card-hover: #e8e8eb;
+  --chip: #e8e8eb;
+  --chip-hover: #dcdce0;
+  --skeleton: #ececef;
 }
 
-/* Верхнее меню разделов */
+/* ---------- Кнопки ---------- */
+
+.button,
+.ghostButton,
+.smallButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  border-radius: 8px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
+}
+
+.button {
+  padding: 10px 18px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 14px;
+}
+
+.button:hover {
+  background: var(--accent-hover);
+}
+
+.ghostButton {
+  padding: 10px 18px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-size: 14px;
+  backdrop-filter: blur(6px);
+}
+
+.ghostButton:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.smallButton {
+  padding: 6px 11px;
+  background: var(--chip);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.playGlyph {
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 5px 0 5px 8px;
+  border-color: transparent transparent transparent currentColor;
+}
+
+.badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  backdrop-filter: blur(4px);
+}
+
+/* ---------- Меню разделов ---------- */
+
 .nav {
   display: flex;
-  gap: 8px;
+  gap: 4px;
   overflow-x: auto;
-  padding-bottom: 2px;
+  scrollbar-width: none;
 }
 
 .navLink {
-  padding: 9px 16px;
-  border-radius: 999px;
-  background: var(--chip);
+  padding: 8px 14px;
+  border-radius: 8px;
   color: var(--muted);
   font-size: 14px;
   font-weight: 600;
@@ -60,20 +131,16 @@
 
 .navLink:hover {
   color: var(--text);
-  background: var(--card-hover);
+  background: var(--chip);
 }
 
-.navLinkActive,
-.navLinkActive:hover {
-  color: #fff;
-  background: var(--accent);
+.navLinkActive {
+  color: var(--text);
+  background: var(--chip);
 }
 
-/* Ссылка администратора: справа от разделов */
 .navAdmin {
   margin-left: auto;
-  border: 1px solid rgba(165, 42, 42, 0.55);
-  background: transparent;
   color: var(--accent);
 }
 
@@ -82,7 +149,181 @@
   background: var(--accent);
 }
 
-/* Заголовки секций */
+/* ---------- Баннер ---------- */
+
+.hero,
+.heroSkeleton {
+  position: relative;
+  height: clamp(320px, 36vw, 440px);
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--skeleton);
+}
+
+.hero {
+  isolation: isolate;
+  color: #fff;
+  background: #111;
+}
+
+.heroImage {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transform: scale(1.04);
+  transition:
+    opacity 0.7s ease,
+    transform 7s linear;
+}
+
+.heroImageActive {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* Затемнение слева и снизу: текст читается на любом кадре */
+.hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, rgba(8, 8, 10, 0.92) 0%, rgba(8, 8, 10, 0.7) 38%, rgba(8, 8, 10, 0) 72%),
+    linear-gradient(0deg, rgba(8, 8, 10, 0.75) 0%, rgba(8, 8, 10, 0) 45%);
+}
+
+.heroBody {
+  position: absolute;
+  left: 40px;
+  bottom: 44px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: min(520px, 60%);
+  animation: heroIn 0.5s ease both;
+}
+
+@keyframes heroIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+.heroEpisode {
+  width: fit-content;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.heroTitle {
+  margin: 0;
+  font-size: clamp(24px, 3vw, 38px);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.heroOriginal {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 14px;
+}
+
+.heroMeta {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 13px;
+}
+
+.heroDescription {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 2px 0 0;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.heroActions {
+  display: flex;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.heroArrows {
+  position: absolute;
+  right: 24px;
+  bottom: 24px;
+  display: flex;
+  gap: 8px;
+}
+
+.arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0 0 3px;
+  border: none;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition: background 0.2s ease;
+}
+
+.arrow:hover {
+  background: rgba(0, 0, 0, 0.8);
+}
+
+.heroDots {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  display: flex;
+  gap: 6px;
+  transform: translateX(-50%);
+}
+
+.dot {
+  width: 22px;
+  height: 4px;
+  padding: 0;
+  border: none;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.3);
+  cursor: pointer;
+  transition:
+    width 0.3s ease,
+    background 0.3s ease;
+}
+
+.dot:hover {
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.dotActive,
+.dotActive:hover {
+  width: 34px;
+  background: var(--accent);
+}
+
+/* ---------- Секции ---------- */
+
 .section {
   display: flex;
   flex-direction: column;
@@ -98,317 +339,357 @@
 }
 
 .sectionTitle {
-  position: relative;
   margin: 0;
-  padding-left: 16px;
-  font-size: clamp(22px, 2.4vw, 30px);
+  font-size: 20px;
   font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
 }
 
-.sectionTitle::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0.12em;
-  bottom: 0.12em;
-  width: 4px;
-  border-radius: 4px;
-  background: linear-gradient(180deg, #c85a4a, #7a1c1c);
+.sectionLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.chevron {
+  font-size: 24px;
+  line-height: 1;
+  transition: transform 0.2s ease;
+}
+
+.sectionLink:hover .chevron {
+  transform: translateX(3px);
 }
 
 .sectionSubtitle {
-  margin: 7px 0 0 16px;
+  margin: 4px 0 0;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13px;
 }
 
-/* Новые эпизоды */
-.episodes {
+/* ---------- Постеры: новые эпизоды ---------- */
+
+.posters {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.posterCard {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.poster {
+  position: relative;
+  display: block;
+  aspect-ratio: 2 / 3;
+  margin-bottom: 7px;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition:
+    transform 0.4s ease,
+    filter 0.3s ease;
+}
+
+.posterCard:hover .poster img {
+  transform: scale(1.04);
+  filter: brightness(1.08);
+}
+
+.posterTitle {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.posterMeta {
+  overflow: hidden;
+  color: var(--faint);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Широкие карточки: продолжить просмотр и видео ---------- */
+
+.wideGrid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 18px;
+  gap: 14px;
 }
 
-.episodeCard {
+.wideCard {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--card);
+  color: inherit;
+  text-decoration: none;
+  transition: background 0.2s ease;
+}
+
+.wideCard:hover {
+  background: var(--card-hover);
+}
+
+.wideThumb {
   position: relative;
   display: block;
   aspect-ratio: 16 / 9;
   overflow: hidden;
-  border-radius: var(--radius);
-  background: var(--card);
-  box-shadow: var(--shadow);
-  color: #fff;
-  text-decoration: none;
-  isolation: isolate;
+  background: var(--chip);
 }
 
-.episodeCard img {
+.wideThumb img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.45s ease;
+  transition: transform 0.4s ease;
 }
 
-.episodeCard::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background: var(--image-overlay);
+.wideCard:hover .wideThumb img {
+  transform: scale(1.04);
 }
 
-.episodeCard:hover img {
-  transform: scale(1.06);
-}
-
-.episodeBadge {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  z-index: 3;
-  padding: 5px 10px;
-  border-radius: 8px;
-  background: var(--accent);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.episodePlay {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
+.wideBody {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  transition: opacity 0.25s ease;
-}
-
-.episodeCard:hover .episodePlay {
-  opacity: 1;
-}
-
-.playIcon {
-  width: 54px;
-  height: 54px;
-  border-radius: 50%;
-  background: rgba(165, 42, 42, 0.92);
-  box-shadow: 0 8px 24px rgba(122, 28, 28, 0.5);
-  position: relative;
-}
-
-.playIcon::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 54%;
-  transform: translate(-50%, -50%);
-  border-style: solid;
-  border-width: 9px 0 9px 15px;
-  border-color: transparent transparent transparent #fff;
-}
-
-.episodeBody {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 2;
-  display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 6px;
-  padding: 16px;
+  gap: 5px;
+  padding: 12px 14px 14px;
 }
 
-.episodeTitle {
+.wideBody .smallButton {
+  margin-top: auto;
+  transform: translateY(6px);
+}
+
+.cardTitle {
   display: -webkit-box;
   overflow: hidden;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
-  line-height: 1.32;
+  line-height: 1.35;
 }
 
-.episodeMeta {
+.cardMeta {
+  overflow: hidden;
+  margin-bottom: 6px;
+  color: var(--faint);
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.72);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.episodeProgress {
+.duration {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.78);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.progress {
   position: absolute;
   right: 0;
   bottom: 0;
   left: 0;
-  z-index: 3;
-  height: 4px;
+  height: 3px;
   background: rgba(255, 255, 255, 0.22);
 }
 
-.episodeProgress > span {
+.progress > span {
   display: block;
   height: 100%;
   background: var(--accent);
 }
 
-/* Промо-баннер */
+/* ---------- Промо ---------- */
+
+.promoRow {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 14px;
+}
+
 .promo {
-  position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 26px;
-  overflow: hidden;
-  padding: 30px 36px;
-  border-radius: var(--radius);
-  background: linear-gradient(115deg, #5c1414 0%, #8f2323 45%, #c85a4a 100%);
-  box-shadow: 0 18px 40px rgba(92, 20, 20, 0.35);
+  gap: 28px;
+  padding: 28px 32px;
+  border-radius: 16px;
+  background: var(--card);
+}
+
+.promoMark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 88px;
+  height: 88px;
+  padding-left: 6px;
+  border-radius: 24px;
+  background: linear-gradient(135deg, #c85a4a, #7a1c1c);
   color: #fff;
-}
-
-.promo::before,
-.promo::after {
-  content: '';
-  position: absolute;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.12);
-}
-
-.promo::before {
-  width: 260px;
-  height: 260px;
-  top: -120px;
-  right: 18%;
-}
-
-.promo::after {
-  width: 180px;
-  height: 180px;
-  bottom: -110px;
-  right: 4%;
+  font-size: 34px;
 }
 
 .promoText {
-  position: relative;
-  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   min-width: 0;
 }
 
 .promoTitle {
   margin: 0;
-  font-size: clamp(20px, 2vw, 26px);
+  font-size: 18px;
   font-weight: 800;
-  letter-spacing: -0.02em;
 }
 
 .promoSubtitle {
-  margin: 8px 0 0;
-  max-width: 640px;
-  font-size: 14px;
-  line-height: 1.5;
+  margin: 0 0 8px;
+  max-width: 560px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.promoCatalog {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 4px;
+  min-height: 150px;
+  padding: 24px 26px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #7a1c1c 0%, #a52a2a 55%, #c85a4a 100%);
+  color: #fff;
+  text-decoration: none;
+}
+
+.promoCatalog::before {
+  content: '';
+  position: absolute;
+  top: -70px;
+  right: -50px;
+  width: 200px;
+  height: 200px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  transition: transform 0.4s ease;
+}
+
+.promoCatalog:hover::before {
+  transform: scale(1.15);
+}
+
+.promoCatalogTitle {
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.promoCatalogText {
+  font-size: 13px;
   opacity: 0.85;
 }
 
-.promoButton {
-  position: relative;
-  z-index: 1;
-  flex: none;
-  padding: 12px 22px;
-  border-radius: 12px;
-  background: #fff;
-  color: #5c1414;
-  font-size: 14px;
-  font-weight: 700;
-  text-decoration: none;
-  transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease;
+.promoCatalogArrow {
+  position: absolute;
+  top: 20px;
+  right: 24px;
+  font-size: 24px;
+  transition: transform 0.2s ease;
 }
 
-.promoButton:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 24px rgba(15, 10, 40, 0.3);
+.promoCatalog:hover .promoCatalogArrow {
+  transform: translateX(4px);
 }
 
-/* Расписание */
+/* ---------- Расписание ---------- */
+
 .tabs {
   display: inline-flex;
-  gap: 6px;
-  width: fit-content;
-  padding: 5px;
-  border-radius: 999px;
-  background: var(--chip);
+  flex: none;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--card);
 }
 
 .tab {
-  padding: 8px 20px;
+  padding: 7px 16px;
   border: none;
-  border-radius: 999px;
+  border-radius: 7px;
   background: transparent;
-  color: var(--muted);
+  color: var(--text);
   font-family: inherit;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 700;
   cursor: pointer;
-  transition:
-    color 0.2s ease,
-    background 0.2s ease;
+  transition: background 0.2s ease;
 }
 
 .tab:hover {
-  color: var(--text);
+  background: var(--chip);
 }
 
 .tabActive,
 .tabActive:hover {
   color: #fff;
   background: var(--accent);
-  box-shadow: 0 6px 16px rgba(165, 42, 42, 0.4);
 }
 
 .schedule {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start;
   gap: 14px;
 }
 
 .scheduleCard {
   display: flex;
-  gap: 14px;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--card);
-  color: inherit;
-  text-decoration: none;
-  transition:
-    transform 0.2s ease,
-    border-color 0.2s ease,
-    background 0.2s ease;
-}
-
-.scheduleCard:hover {
-  transform: translateY(-2px);
-  border-color: rgba(165, 42, 42, 0.55);
-  background: var(--card-hover);
-}
-
-.schedulePoster {
-  flex: none;
-  width: 66px;
-  height: 92px;
-  border-radius: 10px;
-  object-fit: cover;
-  background: var(--chip);
-}
-
-.scheduleBody {
-  display: flex;
   flex-direction: column;
   gap: 3px;
   min-width: 0;
+  padding: 14px 14px 12px;
+  border-radius: var(--radius);
+  background: var(--card);
+  color: inherit;
+  text-decoration: none;
+  transition: background 0.2s ease;
+}
+
+.scheduleCard:hover {
+  background: var(--card-hover);
 }
 
 .scheduleName {
@@ -417,248 +698,288 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   font-size: 14px;
-  font-weight: 700;
-  line-height: 1.3;
+  font-weight: 800;
+  line-height: 1.35;
 }
 
 .scheduleEpisode {
-  color: var(--accent);
-  font-size: 12px;
-  font-weight: 700;
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .scheduleMeta {
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.scheduleGenres {
   overflow: hidden;
-  font-size: 12px;
-  color: var(--muted);
+  color: var(--faint);
+  font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* Видео */
-.videos {
+.scheduleFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.scheduleCard:hover .smallButton {
+  background: var(--accent);
+  color: #fff;
+}
+
+.scheduleTime {
+  color: var(--faint);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Франшизы ---------- */
+
+.franchises {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
+  gap: 14px;
 }
 
-.videoCard {
+.franchiseCard {
   display: flex;
-  flex-direction: column;
+  min-width: 0;
+  height: 190px;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--card);
   color: inherit;
   text-decoration: none;
+  transition: background 0.2s ease;
 }
 
-.videoThumb {
-  position: relative;
-  display: block;
-  aspect-ratio: 16 / 9;
+.franchiseCard:hover {
+  background: var(--card-hover);
+}
+
+.franchiseImage {
+  flex: none;
+  width: 48%;
   overflow: hidden;
-  border-radius: 14px;
-  background: var(--card);
+  background: var(--chip);
 }
 
-.videoThumb img {
+.franchiseImage img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   transition: transform 0.4s ease;
 }
 
-.videoCard:hover .videoThumb img {
+.franchiseCard:hover .franchiseImage img {
   transform: scale(1.05);
 }
 
-.videoDuration {
-  position: absolute;
-  right: 10px;
-  bottom: 10px;
-  padding: 2px 7px;
-  border-radius: 6px;
-  background: rgba(0, 0, 0, 0.78);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.videoPlay {
-  position: absolute;
-  inset: 0;
+.franchiseBody {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  transition: opacity 0.25s ease;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px;
 }
 
-.videoCard:hover .videoPlay {
-  opacity: 1;
-}
-
-.videoTitle {
+.franchiseTitle {
   display: -webkit-box;
   overflow: hidden;
-  margin-top: 11px;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
-  line-height: 1.35;
+  line-height: 1.3;
 }
 
-.videoMeta {
-  margin-top: 5px;
-  color: var(--muted);
-  font-size: 13px;
+.franchiseMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--faint);
+  font-size: 12px;
 }
 
-/* Франшизы */
-.franchises {
+/* ---------- Жанры ---------- */
+
+.genres {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 14px;
 }
 
-.franchiseCard {
+.genre {
   position: relative;
   display: flex;
   align-items: flex-end;
-  min-height: 220px;
+  justify-content: center;
+  aspect-ratio: 3 / 5;
   overflow: hidden;
   border-radius: var(--radius);
-  background: var(--card);
+  background: linear-gradient(160deg, #3a1a1a, #1b1b1d 70%);
   color: #fff;
   text-decoration: none;
   isolation: isolate;
 }
 
-.franchiseCard img {
+.genre img {
   position: absolute;
   inset: 0;
-  z-index: -1;
+  z-index: -2;
   width: 100%;
   height: 100%;
   object-fit: cover;
   transition: transform 0.5s ease;
 }
 
-.franchiseCard::after {
+.genre::after {
   content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(180deg, rgba(10, 10, 14, 0.1) 20%, rgba(10, 10, 14, 0.94) 100%);
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 30%, rgba(0, 0, 0, 0.7) 65%, rgba(0, 0, 0, 0.95) 100%);
 }
 
-.franchiseCard:hover img {
+.genre:hover img {
   transform: scale(1.06);
 }
 
-.franchiseBody {
+.genreLetter {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 30%;
+  color: rgba(255, 255, 255, 0.12);
+  font-size: 96px;
+  font-weight: 900;
+}
+
+.genreBody {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 20px;
-}
-
-.franchiseTitle {
-  font-size: 19px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-}
-
-.franchiseOriginal {
-  font-size: 13px;
-  color: rgba(255, 255, 255, 0.65);
-}
-
-.franchiseMeta,
-.franchiseDuration {
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.8);
-}
-
-/* Жанры */
-.genres {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 12px;
-}
-
-.genre {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 15px 18px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--card);
-  transition:
-    border-color 0.2s ease,
-    background 0.2s ease;
-}
-
-.genre:hover {
-  border-color: rgba(165, 42, 42, 0.45);
-  background: var(--card-hover);
+  align-items: center;
+  gap: 2px;
+  padding: 16px 10px;
+  text-align: center;
 }
 
 .genreName {
-  font-size: 14px;
-  font-weight: 700;
+  font-size: 15px;
+  font-weight: 800;
 }
 
 .genreCount {
-  font-size: 12px;
-  color: var(--muted);
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 11px;
 }
 
-@media (max-width: 1180px) {
-  .episodes {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+/* ---------- Адаптив ---------- */
+
+@media (max-width: 1100px) {
+  .posters,
+  .genres {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
-  .schedule,
-  .videos,
+  .wideGrid,
+  .schedule {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
   .franchises {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 820px) {
+  .promoRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wideGrid,
+  .schedule {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .heroBody {
+    max-width: calc(100% - 48px);
+  }
+}
+
+@media (max-width: 640px) {
   .page {
-    gap: 34px;
-    padding-top: 10px;
+    gap: 38px;
+    padding-top: 8px;
+  }
+
+  .posters,
+  .genres {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .franchises,
+  .wideGrid,
+  .schedule {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sectionHead {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .hero {
+    height: 420px;
+  }
+
+  .heroBody {
+    left: 18px;
+    right: 18px;
+    bottom: 64px;
+  }
+
+  .heroArrows {
+    display: none;
+  }
+
+  .hero::after {
+    background: linear-gradient(0deg, rgba(8, 8, 10, 0.95) 0%, rgba(8, 8, 10, 0.55) 55%, rgba(8, 8, 10, 0.1) 100%);
   }
 
   .promo {
     flex-direction: column;
     align-items: flex-start;
-    padding: 24px;
+    gap: 18px;
+    padding: 22px;
   }
 
-  .episodes,
-  .schedule,
-  .videos,
-  .franchises {
-    grid-template-columns: minmax(0, 1fr);
+  .promoMark {
+    width: 60px;
+    height: 60px;
+    border-radius: 18px;
+    font-size: 24px;
   }
+}
 
-  .franchiseCard {
-    min-height: 190px;
-  }
-
+@media (max-width: 420px) {
+  .posters,
   .genres {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
   }
+}
 
-  .genre {
-    padding: 13px 14px;
+@media (prefers-reduced-motion: reduce) {
+  .heroImage,
+  .heroBody {
+    transition: opacity 0.2s ease;
+    transform: none;
+    animation: none;
   }
 }

@@ -43,6 +43,8 @@ export const ANIME_EPISODE_FIELDS = graphql(`
     title
     description
     video
+    videoAv1
+    hls
     preview
     duration
     publishedAt
@@ -80,6 +82,7 @@ export const ANIME_HOME = graphql(`
         id
         name
         releasesCount
+        poster
       }
       franchises {
         name
@@ -111,15 +114,185 @@ export const ANIME_RELEASE = graphql(`
         title
         description
         video
+        videoAv1
+        hls
         preview
         duration
         publishedAt
+        openingStart
+        openingEnd
+        endingStart
+        endingEnd
+        commentsCount
       }
       nextEpisode {
         id
         episodeNumber
         airAt
       }
+      rating {
+        ...AnimeRatingFields
+      }
+      myList {
+        status
+        score
+      }
+      similar(limit: 6) {
+        ...AnimeReleaseCard
+      }
+    }
+  }
+`)
+
+export const ANIME_RATING_FIELDS = graphql(`
+  fragment AnimeRatingFields on AnimeRating {
+    average
+    votes
+    watching
+    planned
+    completed
+    dropped
+  }
+`)
+
+export const SAVE_ANIME_LIST_ENTRY = graphql(`
+  mutation SAVE_ANIME_LIST_ENTRY($releaseId: Int!, $status: String!, $score: Int) {
+    saveAnimeListEntry(releaseId: $releaseId, status: $status, score: $score) {
+      status
+      score
+    }
+  }
+`)
+
+export const ANIME_LIST = graphql(`
+  query ANIME_LIST($userId: Int!, $status: String, $limit: Int, $offset: Int) {
+    animeList(userId: $userId, status: $status, limit: $limit, offset: $offset) {
+      status
+      score
+      updatedAt
+      release {
+        ...AnimeReleaseCard
+      }
+    }
+    animeListCounts(userId: $userId) {
+      watching
+      planned
+      completed
+      dropped
+    }
+  }
+`)
+
+export const ANIME_EPISODE_COMMENT_FIELDS = graphql(`
+  fragment AnimeEpisodeCommentFields on AnimeEpisodeComment {
+    id
+    episodeId
+    text
+    createdAt
+    author {
+      id
+      login
+      avatar
+    }
+  }
+`)
+
+export const ANIME_EPISODE_COMMENTS = graphql(`
+  query ANIME_EPISODE_COMMENTS($episodeId: Int!, $limit: Int, $beforeId: Int) {
+    animeEpisodeComments(episodeId: $episodeId, limit: $limit, beforeId: $beforeId) {
+      ...AnimeEpisodeCommentFields
+    }
+  }
+`)
+
+export const ADD_ANIME_EPISODE_COMMENT = graphql(`
+  mutation ADD_ANIME_EPISODE_COMMENT($episodeId: Int!, $text: String!) {
+    addAnimeEpisodeComment(episodeId: $episodeId, text: $text) {
+      ...AnimeEpisodeCommentFields
+    }
+  }
+`)
+
+export const DELETE_ANIME_EPISODE_COMMENT = graphql(`
+  mutation DELETE_ANIME_EPISODE_COMMENT($id: Int!) {
+    deleteAnimeEpisodeComment(id: $id)
+  }
+`)
+
+export const SAVE_ANIME_EPISODE_MARKS = graphql(`
+  mutation SAVE_ANIME_EPISODE_MARKS($input: AnimeEpisodeMarksInput!) {
+    saveAnimeEpisodeMarks(input: $input) {
+      id
+      openingStart
+      openingEnd
+      endingStart
+      endingEnd
+    }
+  }
+`)
+
+export const DETECT_ANIME_MARKS = graphql(`
+  mutation DETECT_ANIME_MARKS($releaseId: Int!) {
+    detectAnimeMarks(releaseId: $releaseId)
+  }
+`)
+
+export const WATCH_PARTY_FIELDS = graphql(`
+  fragment WatchPartyFields on WatchParty {
+    code
+    releaseId
+    episodeId
+    position
+    paused
+    updatedAt
+    host {
+      id
+      login
+      avatar
+    }
+    members {
+      id
+      login
+      avatar
+    }
+  }
+`)
+
+export const WATCH_PARTY = graphql(`
+  query WATCH_PARTY($code: String!) {
+    watchParty(code: $code) {
+      ...WatchPartyFields
+    }
+  }
+`)
+
+export const CREATE_WATCH_PARTY = graphql(`
+  mutation CREATE_WATCH_PARTY($releaseId: Int!, $episodeId: Int!) {
+    createWatchParty(releaseId: $releaseId, episodeId: $episodeId) {
+      ...WatchPartyFields
+    }
+  }
+`)
+
+export const JOIN_WATCH_PARTY = graphql(`
+  mutation JOIN_WATCH_PARTY($code: String!) {
+    joinWatchParty(code: $code) {
+      ...WatchPartyFields
+    }
+  }
+`)
+
+export const LEAVE_WATCH_PARTY = graphql(`
+  mutation LEAVE_WATCH_PARTY($code: String!) {
+    leaveWatchParty(code: $code)
+  }
+`)
+
+export const SYNC_WATCH_PARTY = graphql(`
+  mutation SYNC_WATCH_PARTY($code: String!, $episodeId: Int!, $position: Float!, $paused: Boolean!) {
+    syncWatchParty(code: $code, episodeId: $episodeId, position: $position, paused: $paused) {
+      code
+      updatedAt
     }
   }
 `)
@@ -140,6 +313,8 @@ export const ANIME_WATCH_PROGRESS_FIELDS = graphql(`
       title
       description
       video
+      videoAv1
+      hls
       preview
       duration
       publishedAt
@@ -234,9 +409,15 @@ export const ADMIN_ANIME_EPISODES = graphql(`
       title
       description
       video
+      videoAv1
+      hls
       preview
       duration
       publishedAt
+      openingStart
+      openingEnd
+      endingStart
+      endingEnd
     }
   }
 `)
@@ -264,6 +445,8 @@ export const SAVE_ANIME_EPISODE = graphql(`
       title
       description
       video
+      videoAv1
+      hls
       preview
       duration
       publishedAt

@@ -558,7 +558,7 @@ class CommunityService {
       await storage.removeFiles({ medium: photo.medium, small: photo.small }).catch(() => undefined)
     await prisma.community.delete({ where: { id } })
     // Файлы альбома: общие с чьими-то записями остаются
-    await VideoService.removeFilesIfUnused(videos.map((video) => video.file))
+    await VideoService.removeFilesIfUnused(videos.flatMap((video) => [video.file, video.fileAv1]))
     for (const path of [community.avatar, community.cover]) {
       if (path) await storage.removeFiles(path).catch(() => undefined)
     }

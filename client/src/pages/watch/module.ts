@@ -21,6 +21,14 @@ interface ControlVideoTypes {
   handle__duration: (seconds: number) => void
   resetProgress: () => void
   handle_prodress_track: (seconds: string | number, ref__player: RefObject<Seekable>) => void
+  setPlaying: (playing: boolean) => void
+  /** Растёт при каждой перемотке пользователем: совместный просмотр пересылает её остальным. */
+  seekVersion: number
+  seekTarget: number
+  /** Перемотка без ссылки на плеер (её регистрирует плеер): совместный просмотр, пропуск опенинга. */
+  seek: (seconds: number, fromUser?: boolean) => void
+  registerSeek: (fn: ((seconds: number) => void) | null) => void
+  seekFn: ((seconds: number) => void) | null
 }
 
 /** Состояние воспроизведения, которое присылает плеер. */
@@ -116,6 +124,24 @@ export const usePayerStore = create<ControlVideoTypes>()((set, get) => ({
     set(() => ({ playedSeconds: 0, loadedSeconds: 1, duration: 0, buffering: false }))
   },
   handle_prodress_track(seconds, ref__player) {
-    ref__player.current?.seekTo(Number(seconds))
+    const target = Number(seconds)
+    ref__player.current?.seekTo(target)
+    set((state) => ({ seekVersion: state.seekVersion + 1, seekTarget: target, playedSeconds: target }))
+  },
+  setPlaying(playing) {
+    set(() => ({ playing }))
+  },
+  seekVersion: 0,
+  seekTarget: 0,
+  seekFn: null,
+  registerSeek(fn) {
+    set(() => ({ seekFn: fn }))
+  },
+  seek(seconds, fromUser = true) {
+    get().seekFn?.(seconds)
+    set((state) => ({
+      playedSeconds: seconds,
+      ...(fromUser ? { seekVersion: state.seekVersion + 1, seekTarget: seconds } : {}),
+    }))
   },
 }))

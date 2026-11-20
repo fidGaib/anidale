@@ -7,9 +7,12 @@ import cl from './style.module.css'
 export interface ImageLoadingProps extends HTMLAttributes<HTMLDivElement> {
   src?: string
   alt?: string
+  /** Варианты по ширине (imageSrcSet) и сколько места картинка занимает — браузер выберет подходящий. */
+  srcSet?: string
+  sizes?: string
 }
 
-const ImageLoading = (props: ImageLoadingProps) => {
+const ImageLoading = ({ srcSet, sizes, ...props }: ImageLoadingProps) => {
   const { ref, inView } = useInView({
     threshold: 0.1,
     triggerOnce: true,
@@ -47,6 +50,8 @@ const ImageLoading = (props: ImageLoadingProps) => {
           {hasError && <div className={cl.errorMsg}>404 not found :(</div>}
           <img
             src={props.src}
+            srcSet={srcSet || undefined}
+            sizes={srcSet ? sizes : undefined}
             alt={props.alt || 'anidale'}
             onLoad={handleImageLoad}
             onError={handleImageError}

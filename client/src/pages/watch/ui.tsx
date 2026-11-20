@@ -5,26 +5,23 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useDarkModeStore } from '@/app/module'
 import { useRefreshStore } from '@/app/providers/routes/model'
 import { ViedeoWrapper } from '@/entities/watch'
-import { CommentAnime } from '@/features/watch'
+import { EpisodeComments } from '@/features/episode-comments'
+import { WatchPartyPanel } from '@/features/watch-party'
 import { usePayerStore } from '@/pages/watch/module'
-import Content from '@/shared/content'
 import { storageUrl } from '@/shared/config'
-import {
-  ANIME_RELEASE,
-  ANIME_WATCH_PROGRESS,
-  SAVE_ANIME_WATCH_PROGRESS,
-} from '@/shared/graphql/schema'
+import Content from '@/shared/content'
+import { ANIME_RELEASE, ANIME_WATCH_PROGRESS, SAVE_ANIME_WATCH_PROGRESS } from '@/shared/graphql/schema'
+import { imageUrl } from '@/shared/lib/image-source'
 import { formatDateTime, formatMediaTime, toTimestamp } from '@/shared/lib/time'
+import { pickEpisodeSource } from '@/shared/lib/video-source'
 import { Empty, FormError } from '@/shared/ui/notice'
 
 import cl from './ui.module.css'
 
-const imageUrl = (path?: string | null) => (path ? storageUrl(`${path}.webp`) : '')
-
 /** Страница просмотра: плеер выбранной серии и список всех вышедших серий релиза. */
 export const Watch = () => {
   const { id } = useParams()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const releaseId = Number(id)
   const theme = useDarkModeStore((store) => store.theme)
@@ -55,21 +52,32 @@ export const Watch = () => {
   const requested = Number(params.get('episode'))
   const savedIndex = episodes.findIndex((item) => item.id === savedProgress?.episode.id)
   const resumeEpisode =
-    savedIndex >= 0 ? (savedProgress?.completed ? episodes[savedIndex + 1] ?? episodes[savedIndex] : episodes[savedIndex]) : undefined
+    savedIndex >= 0
+      ? savedProgress?.completed
+        ? episodes[savedIndex + 1] ?? episodes[savedIndex]
+        : episodes[savedIndex]
+      : undefined
   const episode = episodes.find((item) => item.id === requested) ?? resumeEpisode ?? episodes[episodes.length - 1]
   const index = episodes.findIndex((item) => item.id === episode?.id)
   const previous = index > 0 ? episodes[index - 1] : undefined
   const following = index >= 0 && index < episodes.length - 1 ? episodes[index + 1] : undefined
+  // Код комнаты совместного просмотра живёт в ссылке: её можно переслать другу
+  const partyCode = params.get('party') ?? ''
+  const setPartyCode = (code: string) => {
+    const next = new URLSearchParams(params)
+    if (code) next.set('party', code)
+    else next.delete('party')
+    setParams(next, { replace: true })
+  }
+  const openEpisodeById = (targetId: number) =>
+    navigate(`/watch/${releaseId}?episode=${targetId}${partyCode ? `&party=${partyCode}` : ''}`)
   const openEpisode = (target?: typeof episode) => {
-    if (target) navigate(`/watch/${releaseId}?episode=${target.id}`)
+    if (target) openEpisodeById(target.id)
   }
 
   // С какой секунды начинать: сохранённая позиция этой же серии, если она не досмотрена
   const resumeAt =
-    savedProgress &&
-    !savedProgress.completed &&
-    savedProgress.episode.id === episode?.id &&
-    savedProgress.position > 3
+    savedProgress && !savedProgress.completed && savedProgress.episode.id === episode?.id && savedProgress.position > 3
       ? savedProgress.position
       : 0
 
@@ -104,7 +112,6 @@ export const Watch = () => {
 
   const handleEnded = () => {
     persistProgress(playerDuration, playerDuration, true)
-    if (following) openEpisode(following)
   }
 
   useEffect(() => {
@@ -136,7 +143,9 @@ export const Watch = () => {
   }
 
   const title = episode
-    ? `${release.title} — Эпизод ${episode.number}${episode.title && episode.title !== `Эпизод ${episode.number}` ? `: ${episode.title}` : ''}`
+    ? `${release.title} — Эпизод ${episode.number}${
+        episode.title && episode.title !== `Эпизод ${episode.number}` ? `: ${episode.title}` : ''
+      }`
     : release.title
 
   return (
@@ -149,18 +158,29 @@ export const Watch = () => {
         {episode ? (
           <>
             {resumeAt > 0 && (
-              <p className={cl.resume}>
-                Продолжаем с {formatMediaTime(resumeAt)} — серия откроется с места остановки
-              </p>
+              <p className={cl.resume}>Продолжаем с {formatMediaTime(resumeAt)} — серия откроется с места остановки</p>
             )}
             <ViedeoWrapper
               key={episode.id}
               title={title}
-              src={episode.video ? storageUrl(episode.video) : ''}
+              src={
+                episode.video
+                  ? storageUrl(pickEpisodeSource({ file: episode.video, fileAv1: episode.videoAv1, hls: episode.hls }))
+                  : ''
+              }
               description={episode.description || release.description}
               startAt={resumeAt}
               onProgressSave={persistProgress}
               onEnded={handleEnded}
+              onNext={following ? () => openEpisode(following) : undefined}
+              marks={episode}
+            />
+            <WatchPartyPanel
+              releaseId={releaseId}
+              episodeId={episode.id}
+              code={partyCode}
+              setCode={setPartyCode}
+              openEpisode={openEpisodeById}
             />
             <div className={cl.episodeNav}>
               <button
@@ -187,7 +207,7 @@ export const Watch = () => {
           </>
         ) : (
           <div className={cl.hero}>
-            <img src={imageUrl(release.poster)} alt='' />
+            <img src={imageUrl(release.poster, 480)} alt='' />
             <div>
               <h1 className={cl.heroTitle}>{release.title}</h1>
               <p className={cl.heroText}>{release.description}</p>
@@ -224,7 +244,7 @@ export const Watch = () => {
               {release.episodes.map((item) => (
                 <Link
                   key={item.id}
-                  to={`/watch/${release.id}?episode=${item.id}`}
+                  to={`/watch/${release.id}?episode=${item.id}${partyCode ? `&party=${partyCode}` : ''}`}
                   className={`${cl.episode} ${item.id === episode?.id ? cl.episodeActive : ''}`}
                 >
                   <span className={cl.episodeNumber}>{item.number}</span>
@@ -242,7 +262,9 @@ export const Watch = () => {
           </section>
         )}
 
-        <CommentAnime />
+        {episode && (
+          <EpisodeComments episodeId={episode.id} episodeNumber={episode.number} total={episode.commentsCount} />
+        )}
       </div>
     </Content>
   )

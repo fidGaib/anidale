@@ -39,13 +39,13 @@ const used = new Set(
   (
     await prisma.animeEpisode.findMany({
       where: { video: { not: '' } },
-      select: { video: true },
+      select: { video: true, videoAv1: true },
     })
-  ).map((episode) => episode.video),
+  ).flatMap((episode) => [episode.video, episode.videoAv1].filter(Boolean)),
 )
 await prisma.$disconnect()
 
-/** Все видео и брошенные временные файлы (.upload-*, .faststart-*) внутри anime/. */
+/** Все видео и брошенные временные файлы (.upload-*, .faststart-*, .transcode-*) внутри anime/. */
 const walk = async function* (dir, relative) {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name)
@@ -54,7 +54,7 @@ const walk = async function* (dir, relative) {
       if (!relative && SKIP_DIRS.has(entry.name)) continue
       yield* walk(full, rel)
     } else if (entry.isFile()) {
-      const temp = entry.name.startsWith('.upload-') || entry.name.startsWith('.faststart-')
+      const temp = ['.upload-', '.faststart-', '.transcode-'].some((prefix) => entry.name.startsWith(prefix))
       if (temp || VIDEO_EXT.has(path.extname(entry.name).toLowerCase())) yield { full, relative: `anime/${rel}` }
     }
   }

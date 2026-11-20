@@ -1,0 +1,24 @@
+[package]
+name = "anidale-media"
+version = "0.1.0"
+edition = "2021"
+description = "Сервис media: картинки в webp и сжатие видео в AV1 для Go-сервера AniDale (gRPC)"
+
+[dependencies]
+tonic = "0.14"
+tonic-prost = "0.14"
+prost = "0.14"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "process", "signal", "sync", "time"] }
+image = "0.25"
+webp = { version = "0.3", features = ["img"] }
+twox-hash = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4"] }
+
+[build-dependencies]
+tonic-prost-build = "0.14"
+protox = "0.10"
+
+[profile.release]
+lto = true

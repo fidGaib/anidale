@@ -1,0 +1,24 @@
+extend type Query {
+  "Уведомления текущего пользователя, новые сверху; beforeId — подгрузка более старых"
+  getNotifications(limit: Int!, beforeId: Int): [Notification!]!
+  unreadNotificationsCount: Int!
+}
+extend type Mutation {
+  "Отметить все уведомления прочитанными"
+  markNotificationsRead: Boolean!
+}
+"type: like | comment | track | repost | episode. text: фрагмент комментария или название трека"
+type Notification {
+  id: Int!
+  type: String!
+  text: String!
+  date: Date!
+  read: Boolean!
+  postId: Int
+  "Сообщество, о котором уведомление (заявка, предложка, приглашение)"
+  communityId: Int
+  "Релиз и серия для уведомления о новой серии (type: episode)"
+  releaseId: Int
+  episodeId: Int
+  actor: Owner!
+}

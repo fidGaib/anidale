@@ -3,11 +3,12 @@ import { useEffect, useMemo } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
 import { useDarkModeStore } from '@/app/module'
+import { AnimeListControls } from '@/features/anime-list'
 import { useRefreshStore } from '@/app/providers/routes/model'
 import Content from '@/shared/content'
-import { storageUrl } from '@/shared/config'
-import { ANIME_CATALOG, ANIME_RELEASE, ANIME_WATCH_PROGRESS } from '@/shared/graphql/schema'
 import { AnimeReleaseCardFragment } from '@/shared/graphql/gql/graphql'
+import { ANIME_RELEASE, ANIME_WATCH_PROGRESS } from '@/shared/graphql/schema'
+import { imageUrl } from '@/shared/lib/image-source'
 import { formatDateTime, formatMediaTime, toTimestamp } from '@/shared/lib/time'
 import { Empty, FormError } from '@/shared/ui/notice'
 
@@ -20,7 +21,6 @@ const STATUS_LABEL: Record<string, string> = {
 }
 
 /** Путь постера в хранилище: в базе он без расширения, на диске — webp. */
-const imageUrl = (path?: string | null) => (path ? storageUrl(`${path}.webp`) : '')
 
 const cardMeta = (release: AnimeReleaseCardFragment) => `${release.year} • ${release.type} • ${release.ageRating}`
 
@@ -44,16 +44,8 @@ export const Release = () => {
   const release = data?.animeRelease
   const progress = progressData?.animeWatchProgress
 
-  // Другие релизы той же франшизы: их ищем тем же каталогом, что и страница «Все аниме»
-  const franchise = release?.franchise ?? ''
-  const { data: relatedData } = useQuery(ANIME_CATALOG, {
-    variables: { filter: { franchise }, limit: 12, sort: 'new' },
-    skip: !franchise,
-  })
-  const related = useMemo(
-    () => (relatedData?.animeCatalog.items ?? []).filter((item) => item.id !== releaseId).slice(0, 6),
-    [relatedData?.animeCatalog.items, releaseId],
-  )
+  // Похожие: общие жанры, сначала та же франшиза (считает сервер)
+  const related = release?.similar ?? []
 
   // Серии приходят от новых к старым; на странице показываем по порядку
   const episodes = useMemo(
@@ -118,7 +110,7 @@ export const Release = () => {
         <section className={cl.hero}>
           <div className={cl.posterBox}>
             {release.poster ? (
-              <img src={imageUrl(release.poster)} alt={release.title} />
+              <img src={imageUrl(release.poster, 960)} alt={release.title} />
             ) : (
               <span className={cl.noPoster}>{release.title.slice(0, 1)}</span>
             )}
@@ -170,14 +162,21 @@ export const Release = () => {
               )}
             </div>
 
+            <AnimeListControls
+              releaseId={release.id}
+              signedIn={Boolean(userId)}
+              status={release.myList?.status ?? ''}
+              score={release.myList?.score ?? null}
+              rating={release.rating}
+            />
+
             {release.description && <p className={cl.description}>{release.description}</p>}
 
             {release.nextEpisode && (
               <div className={cl.next}>
                 <span className={cl.nextLabel}>Следующая серия</span>
                 <span>
-                  Эпизод {release.nextEpisode.episodeNumber} —{' '}
-                  {formatDateTime(toTimestamp(release.nextEpisode.airAt))}
+                  Эпизод {release.nextEpisode.episodeNumber} — {formatDateTime(toTimestamp(release.nextEpisode.airAt))}
                 </span>
               </div>
             )}
@@ -187,9 +186,7 @@ export const Release = () => {
         <section className={cl.section}>
           <header className={cl.sectionHead}>
             <h2 className={cl.sectionTitle}>Серии</h2>
-            {release.episodesCount > 0 && (
-              <span className={cl.sectionHint}>Всего {release.episodesCount}</span>
-            )}
+            {release.episodesCount > 0 && <span className={cl.sectionHint}>Всего {release.episodesCount}</span>}
           </header>
 
           {episodes.length === 0 && <Empty>Серий пока нет — они появятся после выхода эпизодов</Empty>}
@@ -224,14 +221,14 @@ export const Release = () => {
         {related.length > 0 && (
           <section className={cl.section}>
             <header className={cl.sectionHead}>
-              <h2 className={cl.sectionTitle}>Ещё из франшизы «{release.franchise}»</h2>
+              <h2 className={cl.sectionTitle}>Похожее</h2>
             </header>
             <div className={cl.related}>
               {related.map((item) => (
                 <Link className={cl.relatedCard} to={`/anime/${item.id}`} key={item.id}>
                   <span className={cl.relatedPoster}>
                     {item.poster ? (
-                      <img src={imageUrl(item.poster)} alt={item.title} loading='lazy' />
+                      <img src={imageUrl(item.poster, 480)} alt={item.title} loading='lazy' />
                     ) : (
                       <span className={cl.noPoster}>{item.title.slice(0, 1)}</span>
                     )}

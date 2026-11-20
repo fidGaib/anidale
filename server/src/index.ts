@@ -6,6 +6,7 @@ import { Server as IoServer } from 'socket.io'
 import { getOptionalUserId } from './api/user/optional-user'
 import prisma from './db/db'
 import { uploadAnimeVideo } from './handlers/anime-upload'
+import { transcodeWorker } from './media'
 import { parseCookies } from './handlers/cookie-parser'
 import { applyCors, getAllowedOrigins } from './handlers/cors'
 import { serveStatic } from './handlers/file-upload'
@@ -127,6 +128,7 @@ io.on('connection', async (socket) => {
 })
 
 const stopApplication = (server: http.Server) => {
+  transcodeWorker.stop()
   server.close()
   void closeRedis()
   return new Promise((resolve) => {
@@ -196,6 +198,8 @@ const start = async () => {
     }
     server.listen(process.env.PORT, () => logger.info(`Server started on port ${process.env.PORT}`))
     onHotReload(server)
+    // Сжатие видео в AV1 идёт в фоне и не мешает старту: без ffmpeg просто выключается
+    void transcodeWorker.start().catch((error) => logger.error('Не удалось запустить сжатие видео', error))
   } catch (e) {
     logger.error('Не удалось запустить сервер', e)
   }

@@ -245,6 +245,8 @@ model Post {
   viewedBy      PostView[]
 
   @@index([owner])
+  // Счётчик репостов и пометка репостов при удалении оригинала ищут по repostOfId
+  @@index([repostOfId])
 }
 
 model PostImage {
@@ -265,10 +267,14 @@ model PostImage {
 
 // Видео пользователя: либо прикреплено к посту (postId), либо загружено отдельно в альбом (postId = null).
 // file — путь внутри storage вместе с расширением (mp4/webm), его выбирает сервер по содержимому файла.
+// После загрузки фоновый воркер сжимает ролик в AV1 (fileAv1); file остаётся совместимой копией в H.264.
+// transcode: pending → processing → done | failed.
 model Video {
   id          Int          @id @default(autoincrement())
   title       String       @default("")
   file        String
+  fileAv1     String       @default("")
+  transcode   String       @default("pending")
   size        Int          @default(0)
   type        String       @default("")
   date        DateTime     @default(now())
@@ -283,6 +289,7 @@ model Video {
 
   @@index([ownerId, id])
   @@index([postId])
+  @@index([transcode])
 }
 
 // Сохранённое видео другого пользователя: ссылка на запись Video, файл не копируется
@@ -645,7 +652,8 @@ model AnimeGenre {
   releases AnimeRelease[] @relation("AnimeReleaseGenres")
 }
 
-// Выпущенная серия. video — путь в хранилище (anime/videos/<uuid>.mp4), preview — картинка-кадр.
+// Выпущенная серия. video — путь в хранилище (anime/<релиз>/<серия>/…mp4), preview — картинка-кадр.
+// videoAv1 — та же серия, сжатая воркером в AV1; video остаётся совместимой копией в H.264.
 model AnimeEpisode {
   id          Int          @id @default(autoincrement())
   releaseId   Int
@@ -654,6 +662,8 @@ model AnimeEpisode {
   title       String       @default("")
   description String       @default("")
   video       String       @default("")
+  videoAv1    String       @default("")
+  transcode   String       @default("pending")
   preview     String       @default("")
   duration    String       @default("")
   publishedAt DateTime     @default(now())
@@ -662,6 +672,7 @@ model AnimeEpisode {
 
   @@unique([releaseId, number])
   @@index([publishedAt])
+  @@index([transcode])
 }
 
 // Запланированный выход серии. После загрузки серии запись расписания удаляется.

@@ -9,7 +9,9 @@ import { assetUrl, storageUrl } from '@/shared/config'
 import { SAVE_VIDEO } from '@/shared/graphql/schema'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
+import { imageSrcSet, imageUrl } from '@/shared/lib/image-source'
 import { openPhotos } from '@/shared/lib/photo-viewer'
+import { VideoFiles, pickVideoFile } from '@/shared/lib/video-source'
 
 import cl from './ui.module.css'
 
@@ -121,6 +123,7 @@ interface PostVideosProps {
         id?: number | null
         title?: string | null
         file?: string | null
+        fileAv1?: string | null
         type?: string | null
         saved?: boolean | null
       } | null)[]
@@ -132,11 +135,14 @@ interface PostVideosProps {
 /**
  * Плеер ролика. Если файл не загрузился (сервер статики недоступен, файл удалён, формат не поддерживается),
  * вместо чёрного пустого окна показывается причина и кнопка повтора.
+ * AV1 играет, если браузер его умеет; не смог декодировать — тихо переключаемся на H.264.
  */
-export const VideoPlayer = ({ file }: { file: string }) => {
+export const VideoPlayer = ({ file, fileAv1 }: VideoFiles) => {
   const [attempt, setAttempt] = useState(0)
   const [failed, setFailed] = useState(false)
-  const src = storageUrl(file)
+  const [compatOnly, setCompatOnly] = useState(false)
+  const chosen = pickVideoFile({ file, fileAv1: compatOnly ? '' : fileAv1 })
+  const src = storageUrl(chosen)
   if (failed) {
     return (
       <div className={cl.videoError}>
@@ -167,7 +173,10 @@ export const VideoPlayer = ({ file }: { file: string }) => {
       controls
       preload='metadata'
       playsInline
-      onError={() => setFailed(true)}
+      onError={() => {
+        if (fileAv1 && chosen === fileAv1) setCompatOnly(true)
+        else setFailed(true)
+      }}
     />
   )
 }
@@ -210,7 +219,7 @@ export const PostVideos = ({ videos, ownerId }: PostVideosProps) => {
       {videos.map((video, index) =>
         video?.file ? (
           <div key={`${video.id ?? index}-${video.file}`} className={cl.videoCard}>
-            <VideoPlayer file={video.file} />
+            <VideoPlayer file={video.file} fileAv1={video.fileAv1} />
             {video.title ? <span className={cl.videoTitle}>{video.title}</span> : null}
             {myId > 0 && ownerId !== undefined && ownerId !== myId && video.id ? (
               <SaveVideoButton id={video.id} saved={!!video.saved} />
@@ -253,7 +262,7 @@ export const PostImages = ({ images, postId, ownerId }: PostImagesProps) => {
     const canSave = myId > 0 && ownerId !== undefined && ownerId !== myId && !!image?.id
     return [
       {
-        src: storageUrl(`${path}.webp`),
+        src: imageUrl(path),
         ...(canSave
           ? {
               save: {
@@ -278,8 +287,13 @@ export const PostImages = ({ images, postId, ownerId }: PostImagesProps) => {
             className={cl.imageSlide}
             onClick={() => openPhotos(photos, index, postId ?? null)}
           >
-            <ImageLoading className={cl.small} src={storageUrl(`${image?.small ?? ''}.webp`)} />
-            <ImageLoading className={cl.medium} src={storageUrl(`${image?.medium ?? ''}.webp`)} />
+            <ImageLoading className={cl.small} src={imageUrl(image?.small)} />
+            <ImageLoading
+              className={cl.medium}
+              src={imageUrl(image?.medium)}
+              srcSet={imageSrcSet(image?.medium)}
+              sizes='(max-width: 700px) 100vw, 640px'
+            />
           </div>
         ))}
       </div>

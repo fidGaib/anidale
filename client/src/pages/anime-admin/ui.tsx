@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { useDarkModeStore } from '@/app/module'
 import { useRefreshStore } from '@/app/providers/routes/model'
 import Content from '@/shared/content'
-import { storageUrl } from '@/shared/config'
+import { AnimeReleaseCardFragment, AnimeScheduleFieldsFragment } from '@/shared/graphql/gql/graphql'
 import {
   ADMIN_ANIME_GENRES,
   ADMIN_ANIME_RELEASES,
@@ -13,26 +13,27 @@ import {
   DELETE_ANIME_GENRE,
   DELETE_ANIME_RELEASE,
   DELETE_ANIME_SCHEDULE,
+  OPEN_REPORTS_COUNT,
 } from '@/shared/graphql/schema'
-import { AnimeReleaseCardFragment, AnimeScheduleFieldsFragment } from '@/shared/graphql/gql/graphql'
+import { imageUrl } from '@/shared/lib/image-source'
 import { formatDateTime, toTimestamp } from '@/shared/lib/time'
 import { Btn } from '@/shared/ui/btn'
 import { Empty, FormError } from '@/shared/ui/notice'
 
 import { EpisodesDialog } from './episodes-dialog'
 import { ReleaseForm } from './release-form'
+import { ReportsPanel } from './reports'
 import { ScheduleForm } from './schedule-form'
 import cl from './ui.module.css'
 
-type Tab = 'releases' | 'schedule' | 'genres'
+type Tab = 'releases' | 'schedule' | 'genres' | 'reports'
 
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'releases', label: 'Релизы' },
   { id: 'schedule', label: 'Расписание' },
   { id: 'genres', label: 'Жанры' },
+  { id: 'reports', label: 'Жалобы' },
 ]
-
-const imageUrl = (path?: string | null) => (path ? storageUrl(`${path}.webp`) : '')
 
 const statusLabel = (status: string) =>
   status === 'completed' ? 'Завершён' : status === 'announced' ? 'Анонсирован' : 'Выходит'
@@ -55,6 +56,8 @@ export const AnimeAdmin = () => {
   })
   const schedule = useQuery(ADMIN_ANIME_SCHEDULE, { variables: { limit: 200 }, skip: !isAdmin })
   const genres = useQuery(ADMIN_ANIME_GENRES, { skip: !isAdmin })
+  const openReports = useQuery(OPEN_REPORTS_COUNT, { skip: !isAdmin, pollInterval: 60_000 })
+  const reportsCount = openReports.data?.openReportsCount ?? 0
 
   const [deleteRelease] = useMutation(DELETE_ANIME_RELEASE)
   const [deleteSchedule] = useMutation(DELETE_ANIME_SCHEDULE)
@@ -83,9 +86,7 @@ export const AnimeAdmin = () => {
 
   const removeRelease = async (release: AnimeReleaseCardFragment) => {
     if (
-      !window.confirm(
-        `Удалить «${release.title}»? Вместе с релизом удалятся все серии, расписание, постер и видео.`,
-      )
+      !window.confirm(`Удалить «${release.title}»? Вместе с релизом удалятся все серии, расписание, постер и видео.`)
     ) {
       return
     }
@@ -120,8 +121,10 @@ export const AnimeAdmin = () => {
 
         <header className={cl.head}>
           <div>
-            <h1 className={cl.title}>Управление каталогом</h1>
-            <p className={cl.subtitle}>Релизы, серии, расписание выхода и жанры. Черновики видны только здесь.</p>
+            <h1 className={cl.title}>Управление сайтом</h1>
+            <p className={cl.subtitle}>
+              Релизы, серии, расписание выхода, жанры и жалобы на посты. Черновики видны только здесь.
+            </p>
           </div>
           {tab === 'releases' && (
             <Btn variant='primary' onClick={() => setReleaseForm('new')}>
@@ -144,6 +147,7 @@ export const AnimeAdmin = () => {
               onClick={() => setTab(item.id)}
             >
               {item.label}
+              {item.id === 'reports' && reportsCount > 0 && <span className={cl.tabBadge}>{reportsCount}</span>}
             </button>
           ))}
         </nav>
@@ -170,7 +174,7 @@ export const AnimeAdmin = () => {
               {releaseList.map((release) => (
                 <article className={cl.release} key={release.id}>
                   {release.poster ? (
-                    <img className={cl.poster} src={imageUrl(release.poster)} alt='' loading='lazy' />
+                    <img className={cl.poster} src={imageUrl(release.poster, 480)} alt='' loading='lazy' />
                   ) : (
                     <span className={cl.poster} />
                   )}
@@ -258,6 +262,7 @@ export const AnimeAdmin = () => {
             <p className={cl.hint}>Жанр удаляется, только когда его не использует ни один релиз.</p>
           </section>
         )}
+        {tab === 'reports' && <ReportsPanel />}
       </div>
 
       {releaseForm && (

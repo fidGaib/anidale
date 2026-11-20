@@ -140,7 +140,7 @@ export const PhotoViewerHost = () => {
           <a
             className={cl.topButton}
             href={photo.src}
-            download={photo.name || 'image.webp'}
+            download={photo.name || `image.${photo.src.split('.').pop() || 'webp'}`}
             target='_blank'
             rel='noreferrer'
             title='Скачать'

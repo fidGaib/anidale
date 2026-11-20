@@ -1,0 +1,121 @@
+extend type Query {
+  getPosts(limit: Int!, page: Int!): [Post!]
+  "Посты на странице пользователя. kind: all (по умолчанию) | own (без репостов) | archive (только свой архив). search — по тексту"
+  getPostsByUser(id: Int!, limit: Int!, page: Int!, search: String, kind: String): [Post!]
+  "Один пост по id (для открытия по ссылке); null, если его нет"
+  getPost(id: Int!): Post
+  "Сохранённые в закладки посты текущего пользователя, новые сверху"
+  getBookmarks(limit: Int!, page: Int!): [Post!]!
+}
+extend type Mutation {
+  createPost(post: CreatePost!): Post
+  removePost(id: Int!): Boolean
+  "Править текст своего поста"
+  editPost(id: Int!, description: String!): Post
+  "Закрепить пост на своей странице (один) или открепить"
+  pinPost(id: Int!, pinned: Boolean!): Boolean!
+  "В архив (виден только автору) или обратно"
+  archivePost(id: Int!, archived: Boolean!): Boolean!
+  bookmarkPost(id: Int!, bookmarked: Boolean!): Boolean!
+  "reason: spam | abuse | adult | violence | other"
+  reportPost(id: Int!, reason: String!): Boolean!
+  "Репост на свою страницу с необязательным комментарием"
+  repostPost(id: Int!, comment: String): Post
+  "Засчитать просмотр постов вошедшим пользователем (до 50 за раз): один человек — один просмотр, автор свои не накручивает. Возвращает актуальные счётчики"
+  viewPosts(ids: [Int!]!): [PostViews!]!
+}
+input CreatePost {
+  owner: Int!
+  description: String
+  images: [File]
+  videos: [File]
+  "Опубликовать на стене сообщества (нужны права администратора)"
+  communityId: Int
+  "Аудиофайлы, которые загружаются вместе с записью"
+  music: [File]
+  "Треки из своей музыки: к записи прикрепляются их копии"
+  musicIds: [Int!]
+  "Видео из своей коллекции: к записи прикрепляются их копии"
+  videoIds: [Int!]
+}
+type Post {
+  id: Int
+  description: String
+  images: [PostImages]
+  videos: [Video!]
+  date: Date
+  user: Owner
+  likesCount: Int
+  "Поставил ли лайк текущий пользователь (для гостя всегда false)"
+  liked: Boolean
+  commentsCount: Int
+  editedAt: Date
+  pinned: Boolean
+  archived: Boolean
+  views: Int
+  repostsCount: Int
+  "Сохранил ли пост в закладки текущий пользователь"
+  bookmarked: Boolean
+  "Исходный пост репоста; null, если это не репост или оригинал удалён"
+  repostOf: RepostSource
+  repostDeleted: Boolean
+  "Статья, если пост — статья"
+  article: ArticleCard
+  "Прикреплённые треки"
+  music: [Music!]
+  "Сообщество, на стене которого опубликована запись"
+  community: CommunityBrief
+}
+type PostViews {
+  id: Int!
+  views: Int!
+}
+type RepostSource {
+  id: Int
+  description: String
+  date: Date
+  user: Owner
+  images: [PostImages]
+  videos: [Video!]
+}
+# Owner объявлен в music.graphqls
+type PostImages {
+  id: Int
+  high: String
+  medium: String
+  small: String
+  vertical: Boolean
+  type: String
+  postId: Int
+  date: Date
+  "Сохранил ли картинку в «Сохранённые» текущий пользователь"
+  saved: Boolean
+}
+
+# ---------- Модерация жалоб (администратор) ----------
+
+type PostReportReason {
+  "spam, abuse, adult, violence или other"
+  reason: String!
+  count: Int!
+}
+
+"Пост с открытыми жалобами"
+type ReportedPost {
+  post: Post!
+  reasons: [PostReportReason!]!
+  reportsCount: Int!
+  lastReportAt: Date!
+}
+
+extend type Query {
+  "Посты с открытыми жалобами: больше жалоб и свежее — выше"
+  reportedPosts(limit: Int, offset: Int): [ReportedPost!]!
+  "Сколько постов ждут модерации"
+  openReportsCount: Int!
+}
+
+extend type Mutation {
+  "Решение по жалобам: remove — удалить пост, иначе жалобы отклоняются"
+  resolvePostReports(postId: Int!, remove: Boolean!): Boolean!
+}

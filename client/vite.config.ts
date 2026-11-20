@@ -37,7 +37,6 @@ export default defineConfig({
             return 'react-vendor'
           if (id.includes('@apollo') || id.includes('apollo-upload-client')) return 'apollo-vendor'
           if (/node_modules[\\/]graphql[\\/]/.test(id)) return 'apollo-vendor'
-          if (id.includes('socket.io-client') || id.includes('engine.io-client')) return 'socket-vendor'
           if (id.includes('styled-components')) return 'styled-vendor'
           // Тяжёлый zxcvbn нужен только на страницах с паролем: отдельный чанк
           // подгружается вместе с ними, а не на первом экране.

@@ -1,0 +1,268 @@
+-- Запросы записей. После правки: sqlc generate (код — в postdb).
+-- Страница постов собирается так: сначала id в нужном порядке, потом данные одним запросом на вид данных.
+
+-- ---------- Списки id ----------
+
+-- Общая лента: без архива, предложенных и записей закрытых сообществ. search — по тексту без учёта регистра.
+-- name: FeedIDs :many
+SELECT p.id FROM "Post" p LEFT JOIN "Community" c ON c.id = p."communityId"
+WHERE NOT p.archived AND NOT p.suggested AND (p."communityId" IS NULL OR NOT c."isClosed")
+  AND (sqlc.arg(search)::text = '' OR CASE WHEN sqlc.arg(indexed)::boolean THEN p.id = ANY(sqlc.arg(hits)::int[])
+       ELSE lower(p.description) LIKE lower('%' || sqlc.arg(search)::text || '%') END)
+ORDER BY array_position(sqlc.arg(hits)::int[], p.id), p.id DESC
+LIMIT sqlc.arg(take)::int OFFSET sqlc.arg(skip)::int;
+
+-- Стена человека: его записи без записей от имени сообществ, закреплённая первой.
+-- name: WallIDs :many
+SELECT p.id FROM "Post" p
+WHERE p.owner = sqlc.arg(owner)::int AND p."communityId" IS NULL AND NOT p.suggested
+  AND p.archived = sqlc.arg(archived)::boolean
+  AND (NOT sqlc.arg(own_only)::boolean OR p."repostOfId" IS NULL)
+  AND (sqlc.arg(search)::text = '' OR lower(p.description) LIKE lower('%' || sqlc.arg(search)::text || '%'))
+ORDER BY p.pinned DESC, p.id DESC
+LIMIT sqlc.arg(take)::int OFFSET sqlc.arg(skip)::int;
+
+-- Закладки: чужие архивные и недоступные записи не показываются.
+-- name: BookmarkIDs :many
+SELECT p.id FROM "Bookmark" b
+JOIN "Post" p ON p.id = b."postId"
+LEFT JOIN "Community" c ON c.id = p."communityId"
+WHERE b."userId" = sqlc.arg(viewer)::int
+  AND (NOT p.archived OR p.owner = sqlc.arg(viewer)::int)
+  AND NOT p.suggested
+  AND (p."communityId" IS NULL OR NOT c."isClosed" OR EXISTS (
+        SELECT 1 FROM "CommunityMember" m WHERE m."communityId" = p."communityId" AND m."userId" = sqlc.arg(viewer)::int))
+ORDER BY p.id DESC
+LIMIT sqlc.arg(take)::int OFFSET sqlc.arg(skip)::int;
+
+-- ---------- Данные страницы ----------
+
+-- name: PostsByIDs :many
+SELECT p.id, p.description, p.date, p.owner, p."editedAt", p.pinned, p.archived, p.views, p."repostOfId",
+       p."repostDeleted", p."communityId", p.suggested,
+       u.login AS owner_login, u.avatar AS owner_avatar,
+       c.name AS community_name, c.avatar AS community_avatar,
+       a.id AS article_id, a.title AS article_title, a.cover AS article_cover, a.excerpt AS article_excerpt
+FROM "Post" p
+JOIN "User" u ON u.id = p.owner
+LEFT JOIN "Community" c ON c.id = p."communityId"
+LEFT JOIN "Article" a ON a."postId" = p.id
+WHERE p.id = ANY(sqlc.arg(ids)::int[]);
+
+-- name: PostImages :many
+SELECT i.id, i.high, i.medium, i.small, i.type, i.vertical, i.date, i."postId",
+       EXISTS (SELECT 1 FROM "SavedPhoto" s WHERE s."postImageId" = i.id AND s."userId" = sqlc.arg(viewer)::int) AS saved
+FROM "PostImage" i
+WHERE i."postId" = ANY(sqlc.arg(ids)::int[])
+ORDER BY i.id;
+
+-- name: PostVideos :many
+SELECT v.id, v.title, v.file, v."fileAv1", v.size, v.type, v.date, v."postId", v."ownerId",
+       u.login AS owner_login, u.avatar AS owner_avatar,
+       EXISTS (SELECT 1 FROM "SavedVideo" s WHERE s."videoId" = v.id AND s."userId" = sqlc.arg(viewer)::int) AS saved
+FROM "Video" v JOIN "User" u ON u.id = v."ownerId"
+WHERE v."postId" = ANY(sqlc.arg(ids)::int[])
+ORDER BY v.id;
+
+-- name: PostMusic :many
+SELECT m.id, m.title, m.artist, m.file, m.size, m.image, m.date, m."postId", m.owner,
+       u.login AS owner_login, u.avatar AS owner_avatar
+FROM "Music" m JOIN "User" u ON u.id = m.owner
+WHERE m."postId" = ANY(sqlc.arg(ids)::int[])
+ORDER BY m.id;
+
+-- Каждый счётчик — поиск по индексу, без GROUP BY по всей таблице лайков.
+-- name: PostCounts :many
+SELECT p.id::int AS id,
+  (SELECT count(*) FROM "Like" l WHERE l."postId" = p.id)::int AS likes,
+  (SELECT count(*) FROM "Comment" c WHERE c."postId" = p.id)::int AS comments,
+  (SELECT count(*) FROM "Post" r WHERE r."repostOfId" = p.id)::int AS reposts
+FROM unnest(sqlc.arg(ids)::int[]) AS p(id);
+
+-- name: ViewerFlags :many
+SELECT p.id::int AS id,
+  EXISTS (SELECT 1 FROM "Like" l WHERE l."postId" = p.id AND l."userId" = sqlc.arg(viewer)::int) AS liked,
+  EXISTS (SELECT 1 FROM "Bookmark" b WHERE b."postId" = p.id AND b."userId" = sqlc.arg(viewer)::int) AS bookmarked
+FROM unnest(sqlc.arg(ids)::int[]) AS p(id);
+
+-- ---------- Доступ ----------
+
+-- Всё, что нужно для решения «видна ли запись»: архив, предложка, закрытое сообщество, роль зрителя.
+-- name: PostAccess :one
+SELECT p.owner, p.archived, p.suggested, p."communityId", p."repostOfId", p."repostDeleted",
+       COALESCE(c."isClosed", false)::boolean AS community_closed,
+       COALESCE((SELECT m.role FROM "CommunityMember" m
+                 WHERE m."communityId" = p."communityId" AND m."userId" = sqlc.arg(viewer)::int), '')::text AS viewer_role,
+       EXISTS (SELECT 1 FROM "Article" a WHERE a."postId" = p.id) AS is_article,
+       (SELECT count(*) FROM "PostImage" i WHERE i."postId" = p.id)::int AS images,
+       (SELECT count(*) FROM "Video" v WHERE v."postId" = p.id)::int AS videos
+FROM "Post" p LEFT JOIN "Community" c ON c.id = p."communityId"
+WHERE p.id = sqlc.arg(id)::int;
+
+-- ---------- Изменения ----------
+
+-- name: UpdateDescription :exec
+UPDATE "Post" SET description = $2, "editedAt" = $3 WHERE id = $1;
+
+-- name: UnpinOwnerWall :exec
+UPDATE "Post" SET pinned = false WHERE owner = $1 AND "communityId" IS NULL AND pinned;
+
+-- name: UnpinCommunityWall :exec
+UPDATE "Post" SET pinned = false WHERE "communityId" = $1 AND pinned;
+
+-- name: SetPinned :exec
+UPDATE "Post" SET pinned = $2 WHERE id = $1;
+
+-- В архиве запись не может оставаться закреплённой.
+-- name: SetArchived :exec
+UPDATE "Post" SET archived = sqlc.arg(archived)::boolean,
+  pinned = CASE WHEN sqlc.arg(archived)::boolean THEN false ELSE pinned END
+WHERE id = sqlc.arg(id)::int;
+
+-- name: AddBookmark :exec
+INSERT INTO "Bookmark" ("userId", "postId") VALUES ($1, $2) ON CONFLICT DO NOTHING;
+
+-- name: RemoveBookmark :exec
+DELETE FROM "Bookmark" WHERE "userId" = $1 AND "postId" = $2;
+
+-- name: UpsertReport :exec
+INSERT INTO "PostReport" ("userId", "postId", reason) VALUES ($1, $2, $3)
+ON CONFLICT ("userId", "postId") DO UPDATE SET reason = EXCLUDED.reason;
+
+-- name: InsertRepost :one
+INSERT INTO "Post" (owner, description, "repostOfId") VALUES ($1, $2, $3) RETURNING id;
+
+-- Просмотры: новые записи PostView и рост счётчика только у них, одним запросом.
+-- Строки постов блокируются по возрастанию id, чтобы параллельные запросы не ловили взаимную блокировку.
+-- name: CountViews :exec
+WITH fresh AS (
+  INSERT INTO "PostView" ("postId", "userId")
+  SELECT v.id, sqlc.arg(viewer)::int FROM unnest(sqlc.arg(ids)::int[]) AS v(id) ORDER BY v.id
+  ON CONFLICT DO NOTHING
+  RETURNING "postId"
+), locked AS (
+  SELECT id FROM "Post" WHERE id IN (SELECT "postId" FROM fresh) ORDER BY id FOR UPDATE
+)
+UPDATE "Post" SET views = views + 1 WHERE id IN (SELECT id FROM locked);
+
+-- Какие из постов можно засчитать просмотром: видимые, не архивные, не свои.
+-- name: ViewablePosts :many
+SELECT p.id, p.owner FROM "Post" p LEFT JOIN "Community" c ON c.id = p."communityId"
+WHERE p.id = ANY(sqlc.arg(ids)::int[]) AND NOT p.archived AND NOT p.suggested
+  AND (p."communityId" IS NULL OR NOT c."isClosed" OR EXISTS (
+        SELECT 1 FROM "CommunityMember" m WHERE m."communityId" = p."communityId" AND m."userId" = sqlc.arg(viewer)::int));
+
+-- name: PostViews :many
+SELECT id, views FROM "Post" WHERE id = ANY(sqlc.arg(ids)::int[]);
+
+-- ---------- Удаление ----------
+
+-- name: ImagesOfPost :many
+SELECT id, high, medium, small FROM "PostImage" WHERE "postId" = $1;
+
+-- name: ImageUsedElsewhere :one
+SELECT EXISTS (SELECT 1 FROM "PostImage" WHERE medium = $1 AND "postId" <> $2);
+
+-- name: VideoFilesOfPost :many
+SELECT file, "fileAv1" FROM "Video" WHERE "postId" = $1;
+
+-- name: MusicFilesOfPost :many
+SELECT file FROM "Music" WHERE "postId" = $1;
+
+-- name: MarkRepostsDeleted :exec
+UPDATE "Post" SET "repostDeleted" = true WHERE "repostOfId" = $1;
+
+-- name: DeletePostImages :exec
+DELETE FROM "PostImage" WHERE "postId" = $1;
+
+-- name: DeletePost :exec
+DELETE FROM "Post" WHERE id = $1;
+
+-- ---------- Лайки и комментарии ----------
+
+-- name: Like :exec
+INSERT INTO "Like" ("userId", "postId") VALUES ($1, $2) ON CONFLICT DO NOTHING;
+
+-- name: Unlike :exec
+DELETE FROM "Like" WHERE "userId" = $1 AND "postId" = $2;
+
+-- name: LikesCount :one
+SELECT count(*)::int FROM "Like" WHERE "postId" = $1;
+
+-- name: Comments :many
+SELECT c.id, c.text, c.date, c."postId", c."userId", u.login, u.avatar
+FROM "Comment" c JOIN "User" u ON u.id = c."userId"
+WHERE c."postId" = $1
+ORDER BY c.id DESC
+LIMIT sqlc.arg(take)::int OFFSET sqlc.arg(skip)::int;
+
+-- name: InsertComment :one
+INSERT INTO "Comment" ("postId", "userId", text) VALUES ($1, $2, $3) RETURNING id, date;
+
+-- name: CommentOwners :one
+SELECT c."userId", c."postId", p.owner AS post_owner
+FROM "Comment" c JOIN "Post" p ON p.id = c."postId" WHERE c.id = $1;
+
+-- name: DeleteComment :exec
+DELETE FROM "Comment" WHERE id = $1;
+
+-- ---------- Создание ----------
+
+-- name: InsertPost :one
+INSERT INTO "Post" (owner, description, "communityId", suggested) VALUES ($1, $2, $3, $4) RETURNING id;
+
+-- Видео записи: новые файлы встают в очередь сжатия, копии своих видео берут готовый результат.
+-- name: InsertPostVideo :exec
+INSERT INTO "Video" ("ownerId", "postId", title, file, size, type, "fileAv1", transcode)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
+
+-- name: InsertPostMusic :exec
+INSERT INTO "Music" (owner, "postId", title, artist, file, size) VALUES ($1, $2, $3, $4, $5, $6);
+
+-- Свои видео из коллекции для прикрепления копиями (файл общий).
+-- name: OwnVideos :many
+SELECT title, file, size, type, "fileAv1", transcode FROM "Video"
+WHERE id = ANY(sqlc.arg(ids)::int[]) AND "ownerId" = sqlc.arg(owner)::int AND "postId" IS NULL AND "communityId" IS NULL;
+
+-- name: CommentsCount :one
+SELECT count(*)::int FROM "Comment" WHERE "postId" = $1;
+
+-- ---------- Сообщества ----------
+
+-- Стена сообщества: без архива и предложенных, закреплённая первой.
+-- name: CommunityWallIDs :many
+SELECT id FROM "Post"
+WHERE "communityId" = sqlc.arg(community)::int AND NOT archived AND NOT suggested
+ORDER BY pinned DESC, id DESC
+LIMIT sqlc.arg(take)::int OFFSET sqlc.arg(skip)::int;
+
+-- Предложенные записи: старые первыми.
+-- name: SuggestedIDs :many
+SELECT id FROM "Post" WHERE "communityId" = sqlc.arg(community)::int AND suggested
+ORDER BY id
+LIMIT sqlc.arg(take)::int OFFSET sqlc.arg(skip)::int;
+
+-- name: SuggestedPost :one
+SELECT owner, "communityId", suggested FROM "Post" WHERE id = $1;
+
+-- Одобренная запись появляется на стене в момент одобрения.
+-- name: ApproveSuggested :exec
+UPDATE "Post" SET suggested = false, date = $2 WHERE id = $1;
+
+-- Сколько записей находит общий поиск: архивные считаются, предложенные и закрытых сообществ — нет.
+-- name: CountSearchPosts :one
+SELECT count(*)::int FROM "Post" p LEFT JOIN "Community" c ON c.id = p."communityId"
+WHERE CASE WHEN sqlc.arg(indexed)::boolean THEN p.id = ANY(sqlc.arg(hits)::int[])
+    ELSE lower(p.description) LIKE lower('%' || sqlc.arg(search)::text || '%') END
+  AND NOT p.suggested AND (p."communityId" IS NULL OR NOT c."isClosed");
+
+-- name: InsertPostImage :exec
+INSERT INTO "PostImage" ("postId", high, medium, small, vertical, type) VALUES ($1, '', $2, $3, $4, $5);
+
+-- Картинка с тем же содержимым — тот же файл: удалять его можно, только если он больше нигде не нужен.
+-- name: ImageFileUsed :one
+SELECT EXISTS (SELECT 1 FROM "PostImage" WHERE medium = $1);
+
+-- Файлы статьи записи: обложка и картинки из содержимого (JSON блоков).
+-- name: ArticleFilesOfPost :one
+SELECT cover, "coverSmall", content FROM "Article" WHERE "postId" = $1;

@@ -4,11 +4,11 @@ import { Link } from 'react-router-dom'
 import { client } from '@/app/providers/apollo-client'
 import { useRefreshStore } from '@/app/providers/routes/model'
 import { useNotificationsStore } from '@/features/notifications/module'
-import { storageUrl } from '@/shared/config'
 import { SEND_MESSAGE, STORY_VIEWERS } from '@/shared/graphql/schema'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import { useSocket } from '@/shared/hooks/useSocket'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
+import { imageUrl } from '@/shared/lib/image-source'
 import { formatDateTime, toTimestamp } from '@/shared/lib/time'
 
 import { AddStory } from './add-story'
@@ -289,7 +289,7 @@ export const StoryViewerHost = () => {
           <img
             key={story.id}
             className={`${cl.image} ${loaded ? cl.imageLoaded : ''}`}
-            src={storageUrl(`${story.src}.webp`)}
+            src={imageUrl(story.src)}
             alt=''
             draggable={false}
             onLoad={() => setLoaded(true)}

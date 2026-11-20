@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 
 import { AddStory, useStoriesStore } from '@/features/stories'
-import { storageUrl } from '@/shared/config'
+import { imageUrl } from '@/shared/lib/image-source'
 import { formatShort } from '@/shared/lib/time'
 import { Btn } from '@/shared/ui/btn'
 
@@ -44,7 +44,7 @@ export const CommunityStories = ({ id, name, avatar, canPublish, canManage }: Pr
               onClick={() => open(-id, story.id)}
             >
               <span className={`${cl.ring} ${story.seen ? cl.ringSeen : ''}`}>
-                <img className={cl.image} src={`${storageUrl(story.src)}.webp`} alt='' loading='lazy' />
+                <img className={cl.image} src={imageUrl(story.src, 480)} alt='' loading='lazy' />
               </span>
               <span className={cl.label}>{story.text || formatShort(story.date)}</span>
             </button>

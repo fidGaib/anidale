@@ -4,7 +4,7 @@
 API, GraphQL и файлы на локальный сервер.
 
 - http://localhost — сайт (прод-сборка из `client/dist`)
-- `/graphql` и `/socket.io/` — прокси на API (`:5000`)
+- `/graphql` и `/ws` (WebSocket) — прокси на API (`:5000`)
 - `/storage/` — файлы раздаёт сам nginx, доступ проверяет API через `/_storage-auth`
 - Vite-дев на `:5173` при этом не нужен
 
@@ -71,5 +71,5 @@ nginx.exe -p X:/nginx-1.30.6/ -c X:/anidale/nginx/anidale.conf -s quit
 - `nginx/anidale.prod.conf` — боевой сервер: другие пути, HTTPS, кеширование.
 
 Отличия локального конфига: `client_max_body_size 110m` для GraphQL (вложения сообщений)
-и `2100m` для `/uploads/` (видео серий), gzip, проксирование `/graphql` и `/socket.io/`,
+и `2100m` для `/uploads/` (видео серий), gzip, проксирование `/graphql` и `/ws`,
 раздача `/storage/` с проверкой прав и SPA-fallback на `index.html`.

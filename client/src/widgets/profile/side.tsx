@@ -3,10 +3,10 @@ import { Link } from 'react-router-dom'
 
 import { CommunityAvatar } from '@/entities/community'
 import { AddStory, useStoriesStore } from '@/features/stories'
-import { storageUrl } from '@/shared/config'
 import { GET_FRIENDS, GET_FRIENDS_ONLINE, GET_SUBSCRIPTIONS, USER_COMMUNITIES } from '@/shared/graphql/schema'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
+import { imageUrl } from '@/shared/lib/image-source'
 import { formatShort } from '@/shared/lib/time'
 import { Btn } from '@/shared/ui/btn'
 
@@ -126,7 +126,7 @@ export const ProfileSide = ({ id, isOwn, friendsCount, subscriptionsCount }: Pro
                   onClick={() => openStory(id, story.id)}
                 >
                   <span className={`${cl.storyRing} ${story.seen ? cl.storyRingSeen : ''}`}>
-                    <img className={cl.storyImage} src={`${storageUrl(story.src)}.webp`} alt='' loading='lazy' />
+                    <img className={cl.storyImage} src={imageUrl(story.src, 480)} alt='' loading='lazy' />
                   </span>
                   <span className={cl.storyLabel}>{story.text || formatShort(story.date)}</span>
                 </button>

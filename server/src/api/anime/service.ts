@@ -4,6 +4,8 @@ import { createGraphQLError } from 'graphql-yoga'
 import { storagePath } from '@/config'
 import prisma from '@/db/db'
 
+import { transcodeWorker } from '@/media'
+
 import AnimeStorageService from './anime-storage'
 import { formatDuration } from './media-probe'
 
@@ -183,13 +185,13 @@ class AnimeService {
       prisma.animeEpisode.findMany({
         where: { release: { isPublished: true } },
         orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
-        take: 4,
+        take: 6,
         include: { release: { include: { genres: true } } },
       }),
       prisma.animeEpisode.findMany({
         where: { video: { not: '' }, preview: { not: '' }, release: { isPublished: true } },
         orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
-        take: 3,
+        take: 4,
         include: { release: { include: { genres: true } } },
       }),
       prisma.animeScheduleEntry.findMany({
@@ -200,37 +202,41 @@ class AnimeService {
       prisma.animeGenre.findMany({
         where: { releases: { some: { isPublished: true } } },
         orderBy: { name: 'asc' },
-        include: { _count: { select: { releases: true } } },
+        include: {
+          _count: { select: { releases: true } },
+          // Обложка плитки жанра: постер самого свежего релиза в нём
+          releases: {
+            where: { isPublished: true, poster: { not: '' } },
+            orderBy: [{ year: 'desc' }, { id: 'desc' }],
+            take: 1,
+            select: { poster: true },
+          },
+        },
       }),
-      prisma.animeRelease.groupBy({
-        by: ['franchise'],
-        where: { isPublished: true, franchise: { not: '' } },
-        _min: { year: true },
-        _max: { year: true },
-        _count: { _all: true },
-      }),
+      // Франшизы одним запросом (раньше — по два запроса на каждую): годы, число релизов и серий,
+      // постер самого свежего релиза
+      prisma.$queryRaw<
+        {
+          name: string
+          poster: string
+          firstYear: number
+          lastYear: number
+          releasesCount: number
+          episodesCount: number
+        }[]
+      >`
+        SELECT r."franchise" AS name,
+          (array_agg(r."poster" ORDER BY r."year" DESC, r.id DESC))[1] AS poster,
+          min(r."year")::int AS "firstYear",
+          max(r."year")::int AS "lastYear",
+          count(*)::int AS "releasesCount",
+          (SELECT count(*) FROM "AnimeEpisode" e WHERE e."releaseId" = ANY (array_agg(r.id)))::int AS "episodesCount"
+        FROM "AnimeRelease" r
+        WHERE r."isPublished" AND r."franchise" <> ''
+        GROUP BY r."franchise"`,
     ])
 
-    const franchises = await Promise.all(
-      franchiseGroups.map(async (group) => {
-        const [latest, episodesCount] = await Promise.all([
-          prisma.animeRelease.findFirst({
-            where: { isPublished: true, franchise: group.franchise },
-            orderBy: [{ year: 'desc' }, { id: 'desc' }],
-            select: { poster: true, preview: true },
-          }),
-          prisma.animeEpisode.count({ where: { release: { isPublished: true, franchise: group.franchise } } }),
-        ])
-        return {
-          name: group.franchise,
-          poster: latest?.poster ?? '',
-          firstYear: group._min.year ?? 0,
-          lastYear: group._max.year ?? 0,
-          releasesCount: group._count._all,
-          episodesCount,
-        }
-      }),
-    )
+    const franchises = franchiseGroups.map((group) => ({ ...group, poster: group.poster ?? '' }))
 
     return {
       newEpisodes: newEpisodes.map(viewEpisode),
@@ -240,6 +246,7 @@ class AnimeService {
         id: genre.id,
         name: genre.name,
         releasesCount: genre._count.releases,
+        poster: genre.releases[0]?.poster ?? '',
       })),
       franchises,
     }
@@ -329,6 +336,7 @@ class AnimeService {
         id: genre.id,
         name: genre.name,
         releasesCount: genre._count.releases,
+        poster: '',
       })),
     }
   }
@@ -414,7 +422,12 @@ class AnimeService {
       orderBy: { name: 'asc' },
       include: { _count: { select: { releases: true } } },
     })
-    return genres.map((genre) => ({ id: genre.id, name: genre.name, releasesCount: genre._count.releases }))
+    return genres.map((genre) => ({
+      id: genre.id,
+      name: genre.name,
+      releasesCount: genre._count.releases,
+      poster: '',
+    }))
   }
 
   /** Создание и редактирование релиза. Постер обязателен только при создании. */
@@ -493,7 +506,7 @@ class AnimeService {
   async deleteRelease(id: number) {
     const release = await prisma.animeRelease.findUnique({
       where: { id },
-      include: { episodes: { select: { video: true, preview: true } } },
+      include: { episodes: { select: { video: true, videoAv1: true, preview: true } } },
     })
     if (!release) throw createGraphQLError('Релиз не найден')
 
@@ -502,6 +515,7 @@ class AnimeService {
     if (release.preview) await this.storage.removeImage(release.preview)
     for (const episode of release.episodes) {
       if (episode.video) await this.storage.removeVideo(episode.video)
+      if (episode.videoAv1) await this.storage.removeVideo(episode.videoAv1)
       if (episode.preview) await this.storage.removeImage(episode.preview)
     }
     return true
@@ -546,7 +560,8 @@ class AnimeService {
       // Длительность не указали — берём из самого файла
       duration: duration || (video ? formatDuration(video.duration) : ''),
       publishedAt: validDate(input.publishedAt, 'publishedAt'),
-      ...(video ? { video: video.file } : {}),
+      // Новое видео заново встаёт в очередь сжатия, старая AV1-копия больше не подходит
+      ...(video ? { video: video.file, videoAv1: '', transcode: 'pending' } : {}),
       ...(preview ? { preview: preview.high } : {}),
     }
 
@@ -568,6 +583,8 @@ class AnimeService {
     await prisma.animeScheduleEntry.deleteMany({ where: { releaseId: input.releaseId, episodeNumber: number } })
 
     if (video && existing?.video && existing.video !== video.file) await this.storage.removeVideo(existing.video)
+    if (video && existing?.videoAv1) await this.storage.removeVideo(existing.videoAv1)
+    if (video) transcodeWorker.nudge()
     if (preview && existing?.preview && existing.preview !== preview.high) {
       await this.storage.removeImage(existing.preview)
     }
@@ -584,6 +601,7 @@ class AnimeService {
     if (!episode) throw createGraphQLError('Серия не найдена')
     await prisma.animeEpisode.delete({ where: { id } })
     if (episode.video) await this.storage.removeVideo(episode.video)
+    if (episode.videoAv1) await this.storage.removeVideo(episode.videoAv1)
     if (episode.preview) await this.storage.removeImage(episode.preview)
     return true
   }

@@ -7,6 +7,8 @@ import Video from '@/db/models/video-model'
 
 import { canPublish, canViewCommunity } from '../community/access'
 import { canSeePost } from '../post/visibility'
+import { transcodeWorker } from '@/media'
+
 import VideoStorageService from './video-service'
 
 const MAX_PAGE_LIMIT = 100
@@ -110,7 +112,7 @@ class VideoService {
     const storage = new VideoStorageService(storagePath)
     const saved = await storage.save(file)
     try {
-      return await Video.create({
+      const video = await Video.create({
         data: {
           ownerId: userId,
           communityId: communityId || null,
@@ -121,6 +123,8 @@ class VideoService {
         },
         include: { user: userSelect },
       })
+      transcodeWorker.nudge()
+      return video
     } catch (error) {
       // Файл сохраняется до записи в БД: при ошибке убираем его, чтобы не копить мусор
       await storage.remove(saved.file)
@@ -148,7 +152,7 @@ class VideoService {
     }
 
     await Video.delete({ where: { id } })
-    await this.removeFilesIfUnused([video.file])
+    await this.removeFilesIfUnused([video.file, video.fileAv1])
     return true
   }
 
@@ -158,8 +162,10 @@ class VideoService {
    */
   async removeFilesIfUnused(files: string[]) {
     const storage = new VideoStorageService(storagePath)
-    for (const file of new Set(files)) {
-      if (await prisma.video.findFirst({ where: { file }, select: { id: true } })) continue
+    for (const file of new Set(files.filter(Boolean))) {
+      // Файл может быть и основным, и AV1-копией у других записей
+      const used = await prisma.video.findFirst({ where: { OR: [{ file }, { fileAv1: file }] }, select: { id: true } })
+      if (used) continue
       try {
         await storage.remove(file)
       } catch (error) {

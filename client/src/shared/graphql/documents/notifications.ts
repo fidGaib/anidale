@@ -10,6 +10,8 @@ export const NOTIFICATIONS = graphql(`
       read
       postId
       communityId
+      releaseId
+      episodeId
       actor {
         id
         login

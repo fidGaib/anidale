@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 
 import { Track, useMusicStore } from '@/features/music/module'
 import { storageUrl } from '@/shared/config'
+import { imageUrl, thumbUrl } from '@/shared/lib/image-source'
 import { openPhotos } from '@/shared/lib/photo-viewer'
 import { formatDateTime, formatFileSize } from '@/shared/lib/time'
 import { RichText } from '@/shared/ui/rich-text'
@@ -156,12 +157,12 @@ export const MessageBubble = ({
                   // Просмотр как в ВК: все фото сообщения, листание стрелками
                   e.preventDefault()
                   openPhotos(
-                    images.map((img) => ({ src: `${storageUrl(img.file)}.webp`, name: img.name })),
+                    images.map((img) => ({ src: imageUrl(img.file), name: img.name })),
                     index,
                   )
                 }}
               >
-                <img className={cl.image} src={`${storageUrl(a.thumb || a.file)}.webp`} alt={a.name} loading='lazy' />
+                <img className={cl.image} src={thumbUrl(a.thumb, a.file)} alt={a.name} loading='lazy' />
               </a>
             ))}
           </div>

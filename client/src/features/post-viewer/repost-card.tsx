@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom'
 
 import { PostVideos } from '@/entities/post'
-import { storageUrl } from '@/shared/config'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
+import { imageUrl } from '@/shared/lib/image-source'
 import { openPhotos } from '@/shared/lib/photo-viewer'
 import { formatDateTime } from '@/shared/lib/time'
 import { RichText } from '@/shared/ui/rich-text'
@@ -31,7 +31,7 @@ export const RepostCard = ({ source, deleted }: { source?: RepostSourceView | nu
 
   const photos = source.images.flatMap((i) => {
     const path = i.high || i.medium
-    return path ? [{ src: storageUrl(`${path}.webp`) }] : []
+    return path ? [{ src: imageUrl(path) }] : []
   })
 
   return (
@@ -53,7 +53,7 @@ export const RepostCard = ({ source, deleted }: { source?: RepostSourceView | nu
           {source.images.map((image, index) => (
             <img
               key={image.id}
-              src={storageUrl(`${image.small}.webp`)}
+              src={imageUrl(image.small)}
               alt=''
               loading='lazy'
               onClick={(e) => {

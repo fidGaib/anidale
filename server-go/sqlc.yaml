@@ -1,0 +1,187 @@
+# Генерация Go-кода по SQL-запросам: sqlc generate (или go generate ./...).
+# query_parameter_limit: 1 — запрос с двумя и более параметрами принимает структуру с именами полей:
+# так нельзя перепутать местами два id одного типа.
+# Схема — миграции goose; запросы модуля лежат в internal/<модуль>/queries.sql,
+# код — в internal/<модуль>/<модуль>db.
+version: "2"
+
+overrides:
+  go:
+    overrides:
+      # integer в схеме Prisma — обычный int в Go (и в GraphQL)
+      - db_type: "pg_catalog.int4"
+        go_type: "int"
+      - db_type: "pg_catalog.int4"
+        nullable: true
+        go_type:
+          type: "int"
+          pointer: true
+      # id в схеме Prisma — SERIAL
+      - db_type: "serial"
+        go_type: "int"
+      - db_type: "pg_catalog.serial4"
+        go_type: "int"
+      - db_type: "serial"
+        nullable: true
+        go_type:
+          type: "int"
+          pointer: true
+      - db_type: "int4"
+        go_type: "int"
+      # timestamp без пояса, хранится в UTC
+      - db_type: "pg_catalog.timestamp"
+        go_type: "time.Time"
+      - db_type: "pg_catalog.timestamp"
+        nullable: true
+        go_type:
+          type: "time.Time"
+          pointer: true
+      - db_type: "pg_catalog.float8"
+        go_type: "float64"
+
+sql:
+  - &module
+    engine: postgresql
+    schema: internal/platform/db/migrations
+    queries: internal/user/queries.sql
+    gen:
+      go:
+        package: userdb
+        out: internal/user/userdb
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        emit_result_struct_pointers: false
+        emit_empty_slices: true
+        query_parameter_limit: 1
+
+  - <<: *module
+    queries: internal/anime/queries.sql
+    gen:
+      go:
+        package: animedb
+        out: internal/anime/animedb
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        emit_empty_slices: true
+        query_parameter_limit: 1
+
+  - <<: *module
+    queries: internal/community/queries.sql
+    gen:
+      go:
+        package: communitydb
+        out: internal/community/communitydb
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        emit_empty_slices: true
+        query_parameter_limit: 1
+
+  - <<: *module
+    queries: internal/friend/queries.sql
+    gen:
+      go:
+        package: frienddb
+        out: internal/friend/frienddb
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        emit_empty_slices: true
+        query_parameter_limit: 1
+
+  - <<: *module
+    queries: internal/post/queries.sql
+    gen:
+      go:
+        package: postdb
+        out: internal/post/postdb
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        emit_empty_slices: true
+        query_parameter_limit: 1
+
+  - <<: *module
+    queries: internal/photo/queries.sql
+    gen:
+      go:
+        package: photodb
+        out: internal/photo/photodb
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        emit_empty_slices: true
+        query_parameter_limit: 1
+
+  - <<: *module
+    queries: internal/video/queries.sql
+    gen:
+      go:
+        package: videodb
+        out: internal/video/videodb
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        emit_empty_slices: true
+        query_parameter_limit: 1
+
+  - <<: *module
+    queries: internal/music/queries.sql
+    gen:
+      go:
+        package: musicdb
+        out: internal/music/musicdb
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        emit_empty_slices: true
+        query_parameter_limit: 1
+
+  - <<: *module
+    queries: internal/fileaccess/queries.sql
+    gen:
+      go:
+        package: fileaccessdb
+        out: internal/fileaccess/fileaccessdb
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        emit_empty_slices: true
+        query_parameter_limit: 1
+
+  - <<: *module
+    queries: internal/message/queries.sql
+    gen:
+      go:
+        package: messagedb
+        out: internal/message/messagedb
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        emit_empty_slices: true
+        query_parameter_limit: 1
+
+  - <<: *module
+    queries: internal/article/queries.sql
+    gen:
+      go:
+        package: articledb
+        out: internal/article/articledb
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        emit_empty_slices: true
+        query_parameter_limit: 1
+
+  - <<: *module
+    queries: internal/story/queries.sql
+    gen:
+      go:
+        package: storydb
+        out: internal/story/storydb
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        emit_empty_slices: true
+        query_parameter_limit: 1
+
+  - <<: *module
+    queries: internal/transcode/queries.sql
+    gen:
+      go:
+        package: transcodedb
+        out: internal/transcode/transcodedb
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        emit_empty_slices: true
+        query_parameter_limit: 1

@@ -1,22 +1,54 @@
 import { ChangeEvent, RefObject } from 'react'
 
-import { useDarkModeStore } from '@/app/module'
 import { Seekable, usePayerStore } from '@/pages/watch/module'
 import { formatMediaTime } from '@/shared/lib/time'
-import Input from '@/shared/ui/input'
 
 import cl from './ui.module.css'
+
+/** Озвучка, субтитры или качество из плейлиста HLS. */
+export interface TrackOption {
+  id: number
+  name: string
+}
 
 interface ControlsProps {
   ref__player: RefObject<Seekable>
   handle_screenfull: () => void
   handle_pip: () => void
+  audioTracks?: TrackOption[]
+  audioTrack?: number
+  onAudio?: (id: number) => void
+  subtitleTracks?: TrackOption[]
+  /** -1 — субтитры выключены */
+  subtitleTrack?: number
+  onSubtitle?: (id: number) => void
+  /** Качества от лучшего к худшему */
+  qualities?: TrackOption[]
+  /** -1 — автоматически */
+  quality?: number
+  /** Что сейчас играет в автоматическом режиме: «1080p» */
+  autoQualityName?: string
+  onQuality?: (id: number) => void
 }
 
 const SKIP_SECONDS = 10
 const RATES = [0.5, 0.75, 1, 1.25, 1.5, 2]
 
-export const ControlsVideo = ({ ref__player, handle_screenfull, handle_pip }: ControlsProps) => {
+export const ControlsVideo = ({
+  ref__player,
+  handle_screenfull,
+  handle_pip,
+  audioTracks = [],
+  audioTrack = -1,
+  onAudio,
+  subtitleTracks = [],
+  subtitleTrack = -1,
+  onSubtitle,
+  qualities = [],
+  quality = -1,
+  autoQualityName,
+  onQuality,
+}: ControlsProps) => {
   const handle__volume = usePayerStore((store) => store.handle__volume)
   const handle__play = usePayerStore((store) => store.handle__play)
   const handle_prodress_track = usePayerStore((store) => store.handle_prodress_track)
@@ -93,6 +125,53 @@ export const ControlsVideo = ({ ref__player, handle_screenfull, handle_pip }: Co
             </option>
           ))}
         </select>
+        {qualities.length > 1 && (
+          <select
+            className={cl.video__controls_track_select}
+            aria-label='Качество'
+            title='Качество'
+            value={quality}
+            onChange={(e) => onQuality?.(Number(e.target.value))}
+          >
+            <option value={-1}>⚙ Авто{autoQualityName ? ` (${autoQualityName})` : ''}</option>
+            {qualities.map((q) => (
+              <option value={q.id} key={q.id}>
+                ⚙ {q.name}
+              </option>
+            ))}
+          </select>
+        )}
+        {audioTracks.length > 1 && (
+          <select
+            className={cl.video__controls_track_select}
+            aria-label='Озвучка'
+            title='Озвучка'
+            value={audioTrack}
+            onChange={(e) => onAudio?.(Number(e.target.value))}
+          >
+            {audioTracks.map((track) => (
+              <option value={track.id} key={track.id}>
+                🔊 {track.name}
+              </option>
+            ))}
+          </select>
+        )}
+        {subtitleTracks.length > 0 && (
+          <select
+            className={cl.video__controls_track_select}
+            aria-label='Субтитры'
+            title='Субтитры'
+            value={subtitleTrack}
+            onChange={(e) => onSubtitle?.(Number(e.target.value))}
+          >
+            <option value={-1}>CC выкл.</option>
+            {subtitleTracks.map((track) => (
+              <option value={track.id} key={track.id}>
+                CC {track.name}
+              </option>
+            ))}
+          </select>
+        )}
         <button
           type='button'
           className={cl.video__controls_icon}
@@ -111,56 +190,5 @@ export const ControlsVideo = ({ ref__player, handle_screenfull, handle_pip }: Co
         />
       </div>
     </>
-  )
-}
-
-export const CommentAnime = () => {
-  const theme = useDarkModeStore((store) => store.theme)
-  return (
-    <div className={cl.commentaries}>
-      <div className={cl.send__comm}>
-        <Input
-          type='text'
-          placeholder='Поделитесь впечатлениями...'
-          style={{
-            color: `${theme === 'dark' ? '#fff' : '#000'}`,
-            background: `${theme === 'dark' ? 'rgb(30, 30, 30)' : '#000'}`,
-          }}
-        />
-        <img src='/icons/send.svg' alt='' />
-      </div>
-      <div className={cl.comm__item}>
-        <div
-          className={cl.avtor}
-          style={{
-            color: `${theme === 'dark' ? 'lightgrey' : '#000'}`,
-          }}
-        >
-          <img src='/1.png' alt='' />
-          <div className={cl.login}>kirito</div>
-        </div>
-        <p className={cl.description}>
-          Lorem ipsum dolor sit amet consectetur, adipisicing elit. Neque assumenda excepturi incidunt quae dolore
-          sapiente quia consectetur, voluptatum nobis, cupiditate obcaecati, dignissimos perferendis! Dicta at nesciunt
-          ut? Doloribus, iure minus!
-        </p>
-      </div>
-      <div className={cl.comm__item}>
-        <div
-          className={cl.avtor}
-          style={{
-            color: `${theme === 'dark' ? 'lightgrey' : '#000'}`,
-          }}
-        >
-          <img src='/1.png' alt='' />
-          <div className={cl.login}>kirito</div>
-        </div>
-        <p className={cl.description}>
-          Lorem ipsum dolor sit amet consectetur, adipisicing elit. Neque assumenda excepturi incidunt quae dolore
-          sapiente quia consectetur, voluptatum nobis, cupiditate obcaecati, dignissimos perferendis! Dicta at nesciunt
-          ut? Doloribus, iure minus!
-        </p>
-      </div>
-    </div>
   )
 }

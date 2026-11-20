@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useRefreshStore } from '@/app/providers/routes/model'
 import { usePostSync } from '@/features/post-viewer'
 import { storageUrl } from '@/shared/config'
+import { pickVideoFile } from '@/shared/lib/video-source'
 import { GET_SAVED_VIDEOS, GET_VIDEOS, REMOVE_VIDEO, SAVE_VIDEO } from '@/shared/graphql/schema'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import ButtonUI from '@/shared/ui/button'
@@ -38,7 +39,7 @@ interface Props {
   onCountChange: (delta: number) => void
 }
 
-const videoSrc = (video: Video) => storageUrl(video.file)
+const videoSrc = (video: Video) => storageUrl(pickVideoFile(video))
 
 /** Вкладка «Видео»: ролики из постов и отдельный альбом, сохранённые, загрузка и полноэкранный просмотр. */
 export const ProfileVideos = ({ id, isOwn, onAdd, onCountChange }: Props) => {
@@ -242,7 +243,7 @@ export const ProfileVideos = ({ id, isOwn, onAdd, onCountChange }: Props) => {
                   {opened.saved ? '★ В сохранённых' : '☆ Сохранить'}
                 </button>
               )}
-              <a className={cl.download} href={videoSrc(opened)} download title='Скачать'>
+              <a className={cl.download} href={storageUrl(opened.file)} download title='Скачать'>
                 ⭳
               </a>
               <button type='button' className={cl.close} onClick={close} title='Закрыть (Esc)'>

@@ -4,6 +4,7 @@ import { createGraphQLError } from 'graphql-yoga'
 import { storagePath } from '@/config'
 import prisma from '@/db/db'
 import { Post, PostImage } from '@/db/models/post-model'
+import { transcodeWorker } from '@/media'
 
 import { articleFiles } from '../article/content'
 import {
@@ -19,6 +20,7 @@ import MusicController from '../music/controller'
 import VideoService from '../video/service'
 import VideoStorageService from '../video/video-service'
 import FileStorageService, { SaveImage } from './file-service'
+import { PostCounts, countViews, postCounts, searchPostIds } from './queries'
 import { canSeePost, visiblePostsWhere } from './visibility'
 
 const MAX_PAGE_LIMIT = 50
@@ -42,7 +44,6 @@ const postInclude = (viewerId?: number) => ({
   article: { select: { id: true, title: true, cover: true, excerpt: true } },
   music: { include: { user: userSel }, orderBy: { id: 'asc' as const } },
   community: { select: { id: true, name: true, avatar: true } },
-  _count: { select: { likes: true, comments: true, reposts: true } },
   repostOf: {
     select: {
       id: true,
@@ -81,22 +82,24 @@ export const WALL_KINDS: WallKind[] = ['all', 'own', 'archive']
 
 class PostService {
   /** Добавляет к посту счётчики и личные признаки просматривающего (лайк, закладка). */
-  static withStats<
-    T extends {
-      _count?: { likes: number; comments: number; reposts?: number }
-      likes?: { id: number }[]
-      bookmarks?: { id: number }[]
-    },
-  >(post: T) {
-    const { _count, likes, bookmarks, ...rest } = post
+  static withStats<T extends { likes?: { id: number }[]; bookmarks?: { id: number }[] }>(post: T, counts?: PostCounts) {
+    const { likes, bookmarks, ...rest } = post
     return {
       ...attachSaved(rest),
-      likesCount: _count?.likes ?? 0,
-      commentsCount: _count?.comments ?? 0,
-      repostsCount: _count?.reposts ?? 0,
+      likesCount: counts?.likes ?? 0,
+      commentsCount: counts?.comments ?? 0,
+      repostsCount: counts?.reposts ?? 0,
       liked: (likes?.length ?? 0) > 0,
       bookmarked: (bookmarks?.length ?? 0) > 0,
     }
+  }
+
+  /** withStats для списка постов: счётчики всех постов страницы читаются одним запросом. */
+  static async withStatsAll<T extends { id: number; likes?: { id: number }[]; bookmarks?: { id: number }[] }>(
+    posts: T[],
+  ) {
+    const counts = await postCounts(posts.map((post) => post.id))
+    return posts.map((post) => PostService.withStats(post, counts.get(post.id)))
   }
 
   /**
@@ -110,13 +113,26 @@ class PostService {
     // Защита от запросов вида limit = 1000000 и отрицательных значений
     const take = Math.min(Math.max(Math.trunc(limit) || 1, 1), MAX_PAGE_LIMIT)
     const skip = Math.max(Math.trunc(page) || 0, 0) * take
+    if (search) {
+      // Поиск по тексту — на SQL (см. searchPostIds), сами посты подгружаются по найденным id в том же порядке
+      const ids = await searchPostIds({
+        search,
+        userId,
+        archived: kind === 'archive',
+        ownOnly: kind === 'own',
+        take,
+        skip,
+      })
+      const found = await Post.findMany({ where: { id: { in: ids } }, include: postInclude(viewerId) })
+      const byId = new Map(found.map((post) => [post.id, post]))
+      return await PostService.withStatsAll(ids.flatMap((id) => byId.get(id) ?? []))
+    }
     const posts = await Post.findMany({
       take,
       skip,
       where: {
         // На стене человека нет записей, которые он написал от имени сообщества
         ...(userId ? { owner: userId, communityId: null } : {}),
-        ...(search ? { description: { contains: search, mode: 'insensitive' as const } } : {}),
         archived: kind === 'archive',
         suggested: false,
         // Общая лента и поиск не показывают записи закрытых сообществ
@@ -127,7 +143,7 @@ class PostService {
       orderBy: userId ? [{ pinned: 'desc' as const }, { id: 'desc' as const }] : [{ id: 'desc' as const }],
       include: postInclude(viewerId),
     })
-    return posts.map((post) => PostService.withStats(post))
+    return await PostService.withStatsAll(posts)
   }
 
   /** Стена сообщества: закреплённая запись первой, архивные не показываются. */
@@ -143,7 +159,7 @@ class PostService {
       orderBy: [{ pinned: 'desc' as const }, { id: 'desc' as const }],
       include: postInclude(viewerId),
     })
-    return posts.map((post) => PostService.withStats(post))
+    return await PostService.withStatsAll(posts)
   }
 
   /** Предложенные записи, ожидающие решения администратора (старые первыми). */
@@ -158,7 +174,7 @@ class PostService {
       orderBy: { id: 'asc' },
       include: postInclude(adminId),
     })
-    return posts.map((post) => PostService.withStats(post))
+    return await PostService.withStatsAll(posts)
   }
 
   /** Принять предложенную запись (она появится на стене) или отклонить (будет удалена). Возвращает автора записи. */
@@ -185,7 +201,7 @@ class PostService {
     }
     // Запись закрытого сообщества — только его участникам
     if (post.communityId && !(await canViewCommunity(post.communityId, viewerId))) return null
-    return PostService.withStats(post)
+    return PostService.withStats(post, (await postCounts([post.id])).get(post.id))
   }
 
   /** Закладки пользователя, новые посты сверху. Чужие посты из архива не показываются. */
@@ -202,7 +218,7 @@ class PostService {
       orderBy: { id: 'desc' },
       include: postInclude(viewerId),
     })
-    return posts.map((post) => PostService.withStats(post))
+    return await PostService.withStatsAll(posts)
   }
 
   /** Править запись может автор; запись на стене сообщества — ещё и любой администратор сообщества. */
@@ -310,14 +326,11 @@ class PostService {
       where: { id: { in: list }, archived: false, ...visiblePostsWhere(userId) },
       select: { id: true, owner: true },
     })
-    const countable = posts.filter((post) => post.owner !== userId)
-    for (const post of countable) {
-      // Запись просмотра и счётчик меняются вместе: счётчик растёт, только если запись новая
-      await prisma.$transaction(async (tx) => {
-        const created = await tx.postView.createMany({ data: [{ postId: post.id, userId }], skipDuplicates: true })
-        if (created.count > 0) await tx.post.update({ where: { id: post.id }, data: { views: { increment: 1 } } })
-      })
-    }
+    // Запись просмотра и счётчик меняются вместе: счётчик растёт, только если запись новая
+    await countViews(
+      userId,
+      posts.filter((post) => post.owner !== userId).map((post) => post.id),
+    )
     return await Post.findMany({ where: { id: { in: posts.map((p) => p.id) } }, select: { id: true, views: true } })
   }
 
@@ -349,7 +362,14 @@ class PostService {
     let postImages: SaveImage[] = []
     let postVideos: Awaited<ReturnType<VideoStorageService['save']>>[] = []
     const audioStorage = new AudioStorageService(storagePath)
-    let pickedVideos: { title: string; file: string; size: number; type: string }[] = []
+    let pickedVideos: {
+      title: string
+      file: string
+      size: number
+      type: string
+      fileAv1: string
+      transcode: string
+    }[] = []
     const postTracks: { title: string; artist: string; file: string; size: number }[] = []
     const uploadedTracks: string[] = []
     try {
@@ -383,7 +403,15 @@ class PostService {
           where: { id: { in: videoIds }, ownerId: owner, postId: null, communityId: null },
         })
         if (own.length !== new Set(videoIds).size) throw createGraphQLError('Выберите видео из своей коллекции')
-        pickedVideos = own.map((v) => ({ title: v.title, file: v.file, size: v.size, type: v.type }))
+        // Копия записи разделяет и файл, и результат сжатия: второй раз то же видео не кодируем
+        pickedVideos = own.map((v) => ({
+          title: v.title,
+          file: v.file,
+          size: v.size,
+          type: v.type,
+          fileAv1: v.fileAv1,
+          transcode: v.transcode,
+        }))
       }
       // Пост, картинки, видео и треки создаются одним вложенным запросом, Prisma выполняет его атомарно
       const post = await Post.create({
@@ -403,12 +431,18 @@ class PostService {
           },
           music: { create: postTracks.map((track) => ({ ...track, owner })) },
           videos: {
-            create: [...postVideos, ...pickedVideos].map((info) => ({
+            create: [
+              // Новые файлы встают в очередь сжатия, копии своих видео берут готовый результат
+              ...postVideos.map((info) => ({ ...info, fileAv1: '', transcode: 'pending' })),
+              ...pickedVideos,
+            ].map((info) => ({
               ownerId: owner,
               title: info.title,
               file: info.file,
               size: info.size,
               type: info.type,
+              fileAv1: info.fileAv1,
+              transcode: info.transcode,
             })),
           },
         },
@@ -426,6 +460,7 @@ class PostService {
           },
         },
       })
+      if (postVideos.length) transcodeWorker.nudge()
       return { post, images: post.images, videos: post.videos }
     } catch (error) {
       if (postImages.length) await storage.removeFiles(postImages)
@@ -490,7 +525,7 @@ class PostService {
         where: { id: post_id },
       })
       // Файлы видео записи: удаляются, если ролик не прикреплён к другим записям или не лежит в коллекции
-      await VideoService.removeFilesIfUnused(post.videos.map((video) => video.file))
+      await VideoService.removeFilesIfUnused(post.videos.flatMap((video) => [video.file, video.fileAv1]))
       // Треки записи удалились вместе с ней: их файлы нужны, только если трек есть в чьём-то профиле
       await MusicController.removeFilesIfUnused(trackFiles)
       if (filesToRemove.length) {

@@ -1,0 +1,338 @@
+# Каталог аниме: релизы, серии, расписание и жанры.
+# Постеры, кадры и видео лежат в открытом каталоге /storage/anime и доступны без входа.
+
+"Релиз каталога: карточка аниме-сериала или фильма"
+type AnimeRelease {
+  id: Int!
+  title: String!
+  "Оригинальное название"
+  originalTitle: String!
+  description: String!
+  year: Int!
+  "Зима, Весна, Лето или Осень"
+  season: String!
+  "ТВ, ONA, OVA или Фильм"
+  type: String!
+  ageRating: String!
+  "ongoing, completed или announced"
+  status: String!
+  "Путь постера в хранилище без расширения"
+  poster: String!
+  "Путь кадра-превью в хранилище без расширения"
+  preview: String!
+  "Название франшизы; пустая строка — без франшизы"
+  franchise: String!
+  isPublished: Boolean!
+  createdAt: Date!
+  updatedAt: Date!
+  genres: [AnimeGenre!]!
+  episodes: [AnimeEpisode!]!
+  episodesCount: Int!
+  "Последняя вышедшая серия"
+  latestEpisode: AnimeEpisode
+  "Ближайшая запланированная серия"
+  nextEpisode: AnimeScheduleEntry
+}
+
+type AnimeGenre {
+  id: Int!
+  name: String!
+  "Сколько релизов используют жанр"
+  releasesCount: Int!
+  "Постер свежего релиза в жанре для плитки; пустая строка — постеров нет"
+  poster: String!
+}
+
+type AnimeEpisode {
+  id: Int!
+  releaseId: Int!
+  release: AnimeRelease!
+  number: Int!
+  title: String!
+  description: String!
+  "Путь видео в хранилище (H.264, играет везде); пустая строка — видео ещё не загружено"
+  video: String!
+  "Та же серия в AV1, вдвое легче; пустая строка — ещё не сжата"
+  videoAv1: String!
+  "Каталог HLS: в нём master.m3u8 (H.264) и av1.m3u8; пустая строка — серия ещё не нарезана"
+  hls: String!
+  "Путь кадра в хранилище без расширения"
+  preview: String!
+  "Длительность вида 24:00; пустая строка — не указана"
+  duration: String!
+  publishedAt: Date!
+}
+
+type AnimeScheduleEntry {
+  id: Int!
+  releaseId: Int!
+  release: AnimeRelease!
+  episodeNumber: Int!
+  airAt: Date!
+}
+
+type AnimeFranchise {
+  name: String!
+  poster: String!
+  firstYear: Int!
+  lastYear: Int!
+  releasesCount: Int!
+  episodesCount: Int!
+}
+
+"Всё для главной страницы каталога"
+type AnimeHome {
+  "Шесть последних вышедших серий"
+  newEpisodes: [AnimeEpisode!]!
+  "Четыре последние серии с видео"
+  videos: [AnimeEpisode!]!
+  schedule: [AnimeScheduleEntry!]!
+  genres: [AnimeGenre!]!
+  franchises: [AnimeFranchise!]!
+}
+
+"Где вошедший пользователь остановился в сериале"
+type AnimeWatchProgress {
+  "Релиз, к которому относится прогресс"
+  release: AnimeRelease!
+  "Серия, на которой остановились"
+  episode: AnimeEpisode!
+  "Позиция в серии в секундах"
+  position: Float!
+  "Длительность серии в секундах; 0 — неизвестна"
+  duration: Float!
+  "Серия досмотрена до конца"
+  completed: Boolean!
+  updatedAt: Date!
+}
+
+"Страница каталога: релизы под фильтром и их общее количество"
+type AnimeReleasePage {
+  items: [AnimeRelease!]!
+  total: Int!
+}
+
+"Значения фильтров, доступные в каталоге"
+type AnimeFilters {
+  "Годы выпуска опубликованных релизов, новые сверху"
+  years: [Int!]!
+  "ТВ, ONA, OVA или Фильм"
+  types: [String!]!
+  genres: [AnimeGenre!]!
+}
+
+extend type Query {
+  "Главная каталога: новые серии, расписание за промежуток, жанры и франшизы"
+  animeHome(from: Date!, to: Date!): AnimeHome!
+  "Каталог: опубликованные релизы с поиском, фильтрами и сортировкой (new или title)"
+  animeCatalog(filter: AnimeReleaseFilter, sort: String, limit: Int, offset: Int): AnimeReleasePage!
+  "Значения фильтров, которые реально есть в каталоге"
+  animeFilters: AnimeFilters!
+  "Расписание выхода серий за промежуток"
+  animeSchedule(from: Date!, to: Date!): [AnimeScheduleEntry!]!
+  "Опубликованный релиз со всеми сериями"
+  animeRelease(id: Int!): AnimeRelease
+  "Последние просмотры вошедшего пользователя: по одной записи на релиз"
+  animeContinueWatching(limit: Int): [AnimeWatchProgress!]!
+  "Сохранённая позиция просмотра релиза; null — ещё не смотрел или не вошёл"
+  animeWatchProgress(releaseId: Int!): AnimeWatchProgress
+  "Все релизы для админки, включая черновики"
+  adminAnimeReleases(search: String, limit: Int, offset: Int): [AnimeRelease!]!
+  "Всё расписание для админки, включая прошедшие серии"
+  adminAnimeSchedule(limit: Int): [AnimeScheduleEntry!]!
+  adminAnimeGenres: [AnimeGenre!]!
+  "Серии релиза для админки"
+  adminAnimeEpisodes(releaseId: Int!): [AnimeEpisode!]!
+}
+
+input AnimeReleaseInput {
+  id: Int
+  title: String!
+  originalTitle: String
+  description: String
+  year: Int!
+  season: String!
+  type: String!
+  ageRating: String!
+  status: String!
+  franchise: String
+  isPublished: Boolean
+  poster: File
+  preview: File
+  genres: [String!]
+}
+
+"Фильтры каталога: все поля необязательны"
+input AnimeReleaseFilter {
+  "Поиск по названию и оригинальному названию"
+  search: String
+  genreId: Int
+  year: Int
+  "ТВ, ONA, OVA или Фильм"
+  type: String
+  "ongoing, completed или announced"
+  status: String
+  "Точное название франшизы"
+  franchise: String
+}
+
+input AnimeEpisodeInput {
+  id: Int
+  releaseId: Int!
+  number: Int!
+  title: String
+  description: String
+  duration: String
+  publishedAt: Date
+  "Видео файлом в запросе: подходит только для небольших роликов"
+  video: File
+  "Путь уже загруженного видео из /uploads/anime/video: так загружаются целые серии"
+  videoFile: String
+  preview: File
+}
+
+input AnimeScheduleInput {
+  releaseId: Int!
+  episodeNumber: Int!
+  airAt: Date!
+}
+
+input AnimeWatchProgressInput {
+  releaseId: Int!
+  episodeId: Int!
+  "Позиция в серии в секундах"
+  position: Float!
+  "Длительность серии в секундах"
+  duration: Float!
+}
+
+extend type Mutation {
+  "Создать или изменить релиз (нужна роль администратора)"
+  saveAnimeRelease(input: AnimeReleaseInput!): AnimeRelease!
+  "Удалить релиз вместе с сериями и расписанием"
+  deleteAnimeRelease(id: Int!): Boolean!
+  "Добавить или изменить серию; серия убирается из расписания"
+  saveAnimeEpisode(input: AnimeEpisodeInput!): AnimeEpisode!
+  deleteAnimeEpisode(id: Int!): Boolean!
+  "Запланировать выход серии; повтор заменяет дату"
+  saveAnimeSchedule(input: AnimeScheduleInput!): AnimeScheduleEntry!
+  deleteAnimeSchedule(id: Int!): Boolean!
+  "Сохранить, где пользователь остановился в сериале"
+  saveAnimeWatchProgress(input: AnimeWatchProgressInput!): AnimeWatchProgress!
+  "Удалить жанр, который не используется релизами"
+  deleteAnimeGenre(id: Int!): Boolean!
+}
+
+# ---------- Списки, оценки, комментарии, опенинги ----------
+
+extend type AnimeRelease {
+  "Запись текущего пользователя: статус и оценка; null — гость или релиза нет в списках"
+  myList: AnimeListEntry
+  "Средняя оценка и размер списков"
+  rating: AnimeRating!
+  "Похожие релизы: общие жанры, сначала та же франшиза"
+  similar(limit: Int): [AnimeRelease!]!
+}
+
+extend type AnimeEpisode {
+  "Начало и конец опенинга в секундах; оба 0 — отметки нет"
+  openingStart: Float!
+  openingEnd: Float!
+  "Начало и конец эндинга в секундах; оба 0 — отметки нет"
+  endingStart: Float!
+  endingEnd: Float!
+  commentsCount: Int!
+}
+
+"Релиз в списке пользователя"
+type AnimeListEntry {
+  release: AnimeRelease!
+  "watching, planned, completed, dropped; пустая строка — только оценка"
+  status: String!
+  "Оценка 1–10; null — не оценён"
+  score: Int
+  updatedAt: Date!
+}
+
+type AnimeRating {
+  "Средняя оценка с одним знаком после запятой; 0 — оценок нет"
+  average: Float!
+  votes: Int!
+  watching: Int!
+  planned: Int!
+  completed: Int!
+  dropped: Int!
+}
+
+type AnimeListCounts {
+  watching: Int!
+  planned: Int!
+  completed: Int!
+  dropped: Int!
+}
+
+type AnimeEpisodeComment {
+  id: Int!
+  episodeId: Int!
+  text: String!
+  createdAt: Date!
+  author: Owner!
+}
+
+input AnimeEpisodeMarksInput {
+  episodeId: Int!
+  openingStart: Float!
+  openingEnd: Float!
+  endingStart: Float!
+  endingEnd: Float!
+}
+
+extend type Query {
+  "Списки пользователя; status не задан — все списки"
+  animeList(userId: Int!, status: String, limit: Int, offset: Int): [AnimeListEntry!]!
+  animeListCounts(userId: Int!): AnimeListCounts!
+  "Комментарии серии, новые сверху; beforeId — подгрузка старых"
+  animeEpisodeComments(episodeId: Int!, limit: Int, beforeId: Int): [AnimeEpisodeComment!]!
+}
+
+extend type Mutation {
+  "Поставить статус и оценку; пустой статус без оценки убирает релиз из списков (вернётся null)"
+  saveAnimeListEntry(releaseId: Int!, status: String!, score: Int): AnimeListEntry
+  addAnimeEpisodeComment(episodeId: Int!, text: String!): AnimeEpisodeComment!
+  "Удалить комментарий: автор или администратор"
+  deleteAnimeEpisodeComment(id: Int!): Boolean!
+  "Отметить опенинг и эндинг серии (администратор)"
+  saveAnimeEpisodeMarks(input: AnimeEpisodeMarksInput!): AnimeEpisode!
+  "Найти опенинги и эндинги всех готовых серий релиза по повтору звука; вернёт, сколько серий размечено"
+  detectAnimeMarks(releaseId: Int!): Int!
+}
+
+# ---------- Совместный просмотр ----------
+
+"Комната совместного просмотра: участники смотрят одну серию синхронно"
+type WatchParty {
+  "Код-приглашение из 8 символов"
+  code: String!
+  host: Owner!
+  releaseId: Int!
+  episodeId: Int!
+  "Позиция в секундах на момент updatedAt"
+  position: Float!
+  paused: Boolean!
+  updatedAt: Date!
+  members: [Owner!]!
+}
+
+extend type Query {
+  "Комната по коду; null — нет или закрыта"
+  watchParty(code: String!): WatchParty
+}
+
+extend type Mutation {
+  createWatchParty(releaseId: Int!, episodeId: Int!): WatchParty!
+  joinWatchParty(code: String!): WatchParty!
+  "Выйти; ушёл ведущий — комната закрывается"
+  leaveWatchParty(code: String!): Boolean!
+  "Пауза, перемотка или смена серии — остальные получат событие watchParty"
+  syncWatchParty(code: String!, episodeId: Int!, position: Float!, paused: Boolean!): WatchParty!
+}

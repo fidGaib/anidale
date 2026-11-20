@@ -24,26 +24,26 @@ describe('validateUpload: проверка размера до отправки'
     expect(validateUpload([])).toBe('')
   })
 
-  it('видео ровно 100 МБ проходит, больше — нет, и в сообщении есть имя файла', () => {
+  it('видео ровно 2 ГБ проходит, больше — нет, и в сообщении есть имя файла', () => {
     expect(validateUpload([file('ok.mp4', MAX_VIDEO_BYTES)])).toBe('')
     const message = validateUpload([file('большое.mp4', MAX_VIDEO_BYTES + 1)])
     expect(message).toContain('большое.mp4')
-    expect(message).toContain('100 МБ')
+    expect(message).toContain('2 ГБ')
   })
 
-  it('ограничение 100 МБ действует только на видео, а не на картинки', () => {
-    expect(validateUpload([file('photo.png', 105 * MB, 'image/png')])).toBe('')
+  it('видео больше прежних 100 МБ теперь принимается', () => {
+    expect(validateUpload([file('фильм.mp4', 1500 * MB)])).toBe('')
   })
 
   it('общий размер запроса считается вместе с уже выбранными файлами', () => {
-    const chosen = [file('one.mp4', 60 * MB)]
-    expect(validateUpload([file('two.mp4', 40 * MB)], chosen)).toBe('')
-    const message = validateUpload([file('three.mp4', 60 * MB)], chosen)
-    expect(message).toContain('110 МБ')
+    const chosen = [file('one.mp4', 1200 * MB)]
+    expect(validateUpload([file('two.mp4', 800 * MB)], chosen)).toBe('')
+    const message = validateUpload([file('three.mp4', 1000 * MB)], chosen)
+    expect(message).toContain('2100 МБ')
   })
 
-  it('запас на служебные части запроса: ровно 110 МБ уже не принимается', () => {
-    const exactly = [file('a.mp4', 100 * MB), file('b.png', MAX_REQUEST_BYTES - 100 * MB, 'image/png')]
+  it('запас на служебные части запроса: ровно 2100 МБ уже не принимается', () => {
+    const exactly = [file('a.mp4', 1000 * MB), file('b.png', MAX_REQUEST_BYTES - 1000 * MB, 'image/png')]
     expect(validateUpload(exactly)).not.toBe('')
   })
 })
@@ -62,8 +62,12 @@ describe('загрузка серий аниме', () => {
   })
 
   it('отклоняет не-видео, пустые файлы и чужие контейнеры', () => {
-    expect(validateAnimeVideos([file('постер.png', 10, 'image/png')])).toContain('mp4, webm или ogv')
+    expect(validateAnimeVideos([file('постер.png', 10, 'image/png')])).toContain('mp4, mkv, webm или ogv')
     expect(validateAnimeVideos([file('пусто.mp4', 0)])).toContain('пустой')
-    expect(validateAnimeVideos([file('кино.mkv', 10, '')])).toContain('mp4, webm или ogv')
+    expect(validateAnimeVideos([file('кино.avi', 10, '')])).toContain('mp4, mkv, webm или ogv')
+  })
+
+  it('принимает mkv без MIME: сервер сохранит все дорожки', () => {
+    expect(validateAnimeVideos([file('серия.mkv', 10, '')])).toBe('')
   })
 })

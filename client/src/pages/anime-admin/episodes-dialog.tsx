@@ -4,11 +4,13 @@ import { FormEvent, useRef, useState } from 'react'
 import {
   ADMIN_ANIME_EPISODES,
   DELETE_ANIME_EPISODE,
+  DETECT_ANIME_MARKS,
   SAVE_ANIME_EPISODE,
+  SAVE_ANIME_EPISODE_MARKS,
 } from '@/shared/graphql/schema'
 import { Admin_Anime_EpisodesQuery } from '@/shared/graphql/gql/graphql'
 import { storageUrl } from '@/shared/config'
-import { formatDateTime, formatFileSize, toTimestamp } from '@/shared/lib/time'
+import { formatDateTime, formatFileSize, formatMediaTime, toTimestamp } from '@/shared/lib/time'
 import { isVideoFile, validateAnimeVideos } from '@/shared/lib/upload-limits'
 import { deleteUploadedAnimeVideo, uploadAnimeVideo } from '@/shared/lib/upload-video'
 import { Btn } from '@/shared/ui/btn'
@@ -44,6 +46,9 @@ export const EpisodesDialog = ({ releaseId, releaseTitle, onClose, onChanged, st
   const [remove] = useMutation(DELETE_ANIME_EPISODE)
   const [editing, setEditing] = useState<Episode | 'new' | null>(null)
   const [uploading, setUploading] = useState(!!startWithUpload)
+  const [marking, setMarking] = useState<Episode | null>(null)
+  const [detect, detecting] = useMutation(DETECT_ANIME_MARKS)
+  const [detectResult, setDetectResult] = useState('')
   const episodes = data?.adminAnimeEpisodes ?? []
   const nextNumber = episodes.reduce((max, item) => Math.max(max, item.number), 0) + 1
 
@@ -71,6 +76,10 @@ export const EpisodesDialog = ({ releaseId, releaseTitle, onClose, onChanged, st
     )
   }
 
+  if (marking) {
+    return <MarksForm episode={marking} releaseTitle={releaseTitle} onClose={() => setMarking(null)} onSaved={refresh} />
+  }
+
   if (uploading) {
     return (
       <EpisodeUploadForm
@@ -92,8 +101,24 @@ export const EpisodesDialog = ({ releaseId, releaseTitle, onClose, onChanged, st
       footer={
         <div className={cl.formFooter}>
           <FormError>{error?.message}</FormError>
+          {detectResult && <Hint>{detectResult}</Hint>}
           <div className={cl.formActions}>
             <Btn onClick={onClose}>Закрыть</Btn>
+            <Btn
+              disabled={detecting.loading}
+              title='Сравнить звук соседних серий и найти повторяющиеся опенинг и эндинг'
+              onClick={() => {
+                setDetectResult('')
+                void detect({ variables: { releaseId } })
+                  .then(({ data }) => {
+                    setDetectResult(`Размечено серий: ${data?.detectAnimeMarks ?? 0} из ${episodes.length}`)
+                    return refresh()
+                  })
+                  .catch((e: Error) => setDetectResult(e.message))
+              }}
+            >
+              {detecting.loading ? 'Ищем опенинги…' : 'Найти опенинги'}
+            </Btn>
             <Btn onClick={() => setEditing('new')}>Добавить одну серию</Btn>
             <Btn variant='primary' onClick={() => setUploading(true)}>
               Загрузить видео
@@ -118,6 +143,12 @@ export const EpisodesDialog = ({ releaseId, releaseTitle, onClose, onChanged, st
                 {formatDateTime(toTimestamp(episode.publishedAt))}
                 {episode.duration ? ` • ${episode.duration}` : ''}
                 {episode.video ? '' : ' • без видео'}
+                {episode.openingEnd > episode.openingStart
+                  ? ` • OP ${formatMediaTime(episode.openingStart)}–${formatMediaTime(episode.openingEnd)}`
+                  : ''}
+                {episode.endingEnd > episode.endingStart
+                  ? ` • ED ${formatMediaTime(episode.endingStart)}–${formatMediaTime(episode.endingEnd)}`
+                  : ''}
               </small>
             </span>
             {episode.video && (
@@ -125,6 +156,7 @@ export const EpisodesDialog = ({ releaseId, releaseTitle, onClose, onChanged, st
                 Видео
               </a>
             )}
+            <Btn onClick={() => setMarking(episode)}>Опенинг</Btn>
             <Btn onClick={() => setEditing(episode)}>Изменить</Btn>
             <Btn variant='danger' onClick={() => removeEpisode(episode)}>
               Удалить
@@ -251,9 +283,9 @@ const EpisodeForm = ({ releaseId, releaseTitle, episode, nextNumber, onClose, on
         <div className={cl.formRow}>
           <label className={cl.file}>
             {episode ? 'Заменить видео' : 'Видео серии'}
-            <input type='file' accept='video/mp4,video/webm,video/ogg,.mp4,.webm,.ogv' onChange={(e) => setVideo(e.target.files?.[0] ?? null)} />
+            <input type='file' accept='video/mp4,video/webm,video/ogg,video/x-matroska,.mp4,.mkv,.webm,.ogv' onChange={(e) => setVideo(e.target.files?.[0] ?? null)} />
             <small>
-              {video ? video.name : episode?.video ? 'Оставьте пустым, чтобы не менять' : 'mp4, webm или ogv до 2 ГБ'}
+              {video ? video.name : episode?.video ? 'Оставьте пустым, чтобы не менять' : 'mp4, mkv, webm или ogv до 2 ГБ'}
             </small>
           </label>
           <label className={cl.file}>
@@ -300,7 +332,7 @@ const EpisodeUploadForm = ({ releaseId, releaseTitle, nextNumber, onClose, onBac
 
   const addFiles = (list: FileList | File[]) => {
     const files = Array.from(list).filter(isVideoFile)
-    if (!files.length) return setError('Выберите видеофайл: mp4, webm или ogv')
+    if (!files.length) return setError('Выберите видеофайл: mp4, mkv, webm или ogv')
     const problems: string[] = []
     const accepted: UploadEntry[] = []
     for (const file of files) {
@@ -393,7 +425,7 @@ const EpisodeUploadForm = ({ releaseId, releaseTitle, nextNumber, onClose, onBac
       <input
         ref={input}
         type='file'
-        accept='video/mp4,video/webm,video/ogg,.mp4,.webm,.ogv'
+        accept='video/mp4,video/webm,video/ogg,video/x-matroska,.mp4,.mkv,.webm,.ogv'
         multiple
         hidden
         onChange={(e) => {
@@ -472,6 +504,97 @@ const EpisodeUploadForm = ({ releaseId, releaseTitle, nextNumber, onClose, onBac
           label={`Загрузка ${progress.index} из ${progress.total}: ${progress.name}`}
         />
       )}
+    </Dialog>
+  )
+}
+
+/** «1:30» или «90» → секунды; пусто — 0; NaN — ошибка ввода. */
+export const parseClock = (value: string) => {
+  const text = value.trim()
+  if (!text) return 0
+  const parts = text.split(':').map(Number)
+  if (parts.some((p) => !Number.isFinite(p) || p < 0) || parts.length > 3) return NaN
+  return parts.reduce((total, part) => total * 60 + part, 0)
+}
+
+const clock = (seconds: number) => (seconds > 0 ? formatMediaTime(seconds) : '')
+
+type MarkKey = 'openingStart' | 'openingEnd' | 'endingStart' | 'endingEnd'
+
+/** Отметки опенинга и эндинга: в плеере появятся кнопки «Пропустить». */
+const MarksForm = ({
+  episode,
+  releaseTitle,
+  onClose,
+  onSaved,
+}: {
+  episode: Episode
+  releaseTitle: string
+  onClose: () => void
+  onSaved: () => Promise<void>
+}) => {
+  const [values, setValues] = useState<Record<MarkKey, string>>({
+    openingStart: clock(episode.openingStart),
+    openingEnd: clock(episode.openingEnd),
+    endingStart: clock(episode.endingStart),
+    endingEnd: clock(episode.endingEnd),
+  })
+  const [problem, setProblem] = useState('')
+  const [save, { loading, error }] = useMutation(SAVE_ANIME_EPISODE_MARKS)
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    const parsed = {
+      openingStart: parseClock(values.openingStart),
+      openingEnd: parseClock(values.openingEnd),
+      endingStart: parseClock(values.endingStart),
+      endingEnd: parseClock(values.endingEnd),
+    }
+    if (Object.values(parsed).some(Number.isNaN)) return setProblem('Время пишите как 1:30 или 90')
+    setProblem('')
+    try {
+      await save({ variables: { input: { episodeId: episode.id, ...parsed } } })
+      await onSaved()
+      onClose()
+    } catch {
+      // Ошибку покажет error
+    }
+  }
+
+  const field = (key: MarkKey, label: string) => (
+    <Field
+      label={label}
+      value={values[key]}
+      placeholder='0:00'
+      inputMode='numeric'
+      onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.value }))}
+    />
+  )
+
+  return (
+    <Dialog
+      title={`Опенинг и эндинг: ${releaseTitle}, эпизод ${episode.number}`}
+      width={520}
+      onClose={onClose}
+      footer={
+        <div className={cl.formFooter}>
+          <FormError>{problem || error?.message}</FormError>
+          <div className={cl.formActions}>
+            <Btn onClick={onClose}>Отмена</Btn>
+            <Btn variant='primary' type='submit' form='anime-marks-form' disabled={loading}>
+              Сохранить
+            </Btn>
+          </div>
+        </div>
+      }
+    >
+      <Hint>Время как 1:30. Пустые поля — отметки нет. «Найти опенинги» в списке серий размечает всё сама.</Hint>
+      <form id='anime-marks-form' className={cl.marksGrid} onSubmit={(e) => void submit(e)}>
+        {field('openingStart', 'Опенинг: начало')}
+        {field('openingEnd', 'Опенинг: конец')}
+        {field('endingStart', 'Эндинг: начало')}
+        {field('endingEnd', 'Эндинг: конец')}
+      </form>
     </Dialog>
   )
 }

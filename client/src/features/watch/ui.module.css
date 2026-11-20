@@ -119,6 +119,19 @@ input[type='range'].video__controls_volume {
   font-size: 12px;
   cursor: pointer;
 }
+/* Озвучка и субтитры: длинные названия обрезаются */
+.video__controls_track_select {
+  flex: none;
+  max-width: 150px;
+  padding: 3px 4px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 6px;
+  background: rgba(20, 20, 22, 0.72);
+  color: #fff;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
 input[type='range'].video__controls_track {
   flex: 1 1 auto;
   width: auto;

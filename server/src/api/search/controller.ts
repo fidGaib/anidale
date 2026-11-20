@@ -1,8 +1,8 @@
 import CommunityService from '@/api/community/service'
 import MusicController from '@/api/music/controller'
+import { countSearchPosts } from '@/api/post/queries'
 import PostService from '@/api/post/service'
 import UserService from '@/api/user/service'
-import { Post } from '@/db/models/post-model'
 import User from '@/db/models/user-model'
 
 const MAX_QUERY_LENGTH = 100
@@ -34,13 +34,7 @@ class SearchController {
     const pageNum = type === 'all' ? 0 : Math.max(Math.trunc(page) || 0, 0)
     const [usersTotal, postsTotal, musicTotal, communitiesTotal] = await Promise.all([
       User.count({ where: { login: { contains: q, mode: 'insensitive' } } }),
-      Post.count({
-        where: {
-          description: { contains: q, mode: 'insensitive' },
-          suggested: false,
-          OR: [{ communityId: null }, { community: { isClosed: false } }],
-        },
-      }),
+      countSearchPosts(q),
       MusicController.countAll(q),
       CommunityService.countByName(q),
     ])

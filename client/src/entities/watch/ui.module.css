@@ -68,3 +68,84 @@
     transform: rotate(360deg);
   }
 }
+
+/* Пропуск опенинга и эндинга: как в стриминговых сервисах, справа над панелью */
+.skip {
+  position: absolute;
+  right: 20px;
+  bottom: 74px;
+  z-index: 5;
+  padding: 11px 20px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 10px;
+  background: rgba(15, 15, 18, 0.78);
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition: background 0.15s;
+}
+
+.skip:hover {
+  background: #a52a2a;
+}
+
+/* Отсчёт до следующей серии */
+.nextOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+}
+
+.nextCount {
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.nextActions {
+  display: flex;
+  gap: 10px;
+}
+
+.nextNow,
+.nextCancel {
+  padding: 10px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 10px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.nextNow {
+  border-color: transparent;
+  background: #a52a2a;
+}
+
+@media (max-width: 600px) {
+  .skip {
+    right: 10px;
+    bottom: 58px;
+    padding: 8px 12px;
+    font-size: 12px;
+  }
+}
+
+/* Субтитры WebVTT: читаемые поверх любой картинки */
+.video video::cue {
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 1.05em;
+}

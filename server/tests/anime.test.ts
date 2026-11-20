@@ -294,6 +294,65 @@ describe('публичный каталог', () => {
     expect(await AnimeService.release(draft.id)).toBeNull()
   })
 
+  it('даёт жанру на главной постер самого свежего опубликованного релиза', async () => {
+    await createRelease({
+      title: 'Старый',
+      year: 2020,
+      poster: 'anime/posters/old',
+      genres: { connectOrCreate: { where: { name: 'Меха' }, create: { name: 'Меха' } } },
+    })
+    await createRelease({
+      title: 'Новый',
+      year: 2026,
+      poster: 'anime/posters/new',
+      genres: { connectOrCreate: { where: { name: 'Меха' }, create: { name: 'Меха' } } },
+    })
+    await createRelease({
+      title: 'Черновик',
+      year: 2027,
+      poster: 'anime/posters/draft',
+      isPublished: false,
+      genres: { connectOrCreate: { where: { name: 'Меха' }, create: { name: 'Меха' } } },
+    })
+
+    const home = await AnimeService.home(new Date(Date.now() - 86_400_000), new Date(Date.now() + 86_400_000))
+    const genre = home.genres.find((item) => item.name === 'Меха')
+    expect(genre?.poster).toBe('anime/posters/new')
+  })
+
+  it('собирает франшизы на главной: годы, релизы, серии и постер самого свежего релиза', async () => {
+    const first = await createRelease({ title: 'Первая', year: 2019, poster: 'anime/posters/first', franchise: 'Сага' })
+    const second = await createRelease({
+      title: 'Вторая',
+      year: 2024,
+      poster: 'anime/posters/second',
+      franchise: 'Сага',
+    })
+    const draft = await createRelease({ title: 'Черновик', year: 2030, franchise: 'Сага', isPublished: false })
+    await createRelease({ title: 'Одиночка' })
+    await prisma.animeEpisode.createMany({
+      data: [
+        { releaseId: first.id, number: 1 },
+        { releaseId: first.id, number: 2 },
+        { releaseId: second.id, number: 1 },
+        { releaseId: draft.id, number: 1 },
+      ],
+    })
+
+    const home = await AnimeService.home(new Date(Date.now() - 86_400_000), new Date(Date.now() + 86_400_000))
+
+    expect(home.franchises).toEqual([
+      {
+        name: 'Сага',
+        poster: 'anime/posters/second',
+        firstYear: 2019,
+        lastYear: 2024,
+        releasesCount: 2,
+        episodesCount: 3,
+      },
+    ])
+  })
+
   it('фильтрует каталог по франшизе', async () => {
     await createRelease({ title: 'Первая часть', franchise: 'Франшиза' })
     await createRelease({ title: 'Вторая часть', franchise: 'Франшиза' })

@@ -38,7 +38,7 @@ export const FeedVideos = () => {
       <div className={cl.grid}>
         {videos.map((video) => (
           <div key={video.id} className={`playground ${cl.card}`}>
-            <VideoPlayer file={video.file} />
+            <VideoPlayer file={video.file} fileAv1={video.fileAv1} />
             <div className={cl.title}>{video.title}</div>
             <div className={cl.meta}>
               <Author id={video.user.id ?? 0} login={video.user.login ?? ''} avatar={video.user.avatar ?? ''} />

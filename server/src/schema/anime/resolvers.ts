@@ -138,6 +138,8 @@ const AnimeResolvers: Resolvers = {
   },
   AnimeGenre: {
     releasesCount: (genre) => genre.releasesCount ?? 0,
+    // Постер есть только у жанров главной страницы, в остальных списках — пусто
+    poster: (genre) => genre.poster ?? '',
   },
 }
 

@@ -1,0 +1,13 @@
+# Клиенты gRPC сервисов media и search из ../proto: go run github.com/bufbuild/buf/cmd/buf generate
+# protoc не нужен: buf сам разбирает .proto, плагины запускаются через go run (версии — в go.mod).
+# Каталог пакета берётся из go_package в .proto (internal/platform/mediapb, internal/platform/searchpb).
+version: v2
+inputs:
+  - directory: ../proto
+plugins:
+  - local: ["go", "run", "google.golang.org/protobuf/cmd/protoc-gen-go"]
+    out: .
+    opt: [module=anidale]
+  - local: ["go", "run", "google.golang.org/grpc/cmd/protoc-gen-go-grpc"]
+    out: .
+    opt: [module=anidale]

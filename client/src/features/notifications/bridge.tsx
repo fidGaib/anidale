@@ -4,7 +4,7 @@ import { useRefreshStore } from '@/app/providers/routes/model'
 import { useMessagesStore } from '@/features/messages'
 import { useSocket } from '@/shared/hooks/useSocket'
 
-import { AppNotification, toNotification, useNotificationsStore } from './module'
+import { AppNotification, episodeLink, toNotification, useNotificationsStore } from './module'
 import { notificationText } from './text'
 import { Toasts } from './toasts'
 
@@ -37,7 +37,9 @@ export const NotificationsBridge = () => {
       store().pushToast({
         title: n.actor.login || 'Уведомление',
         text: notificationText(n),
-        link: n.communityId
+        link: n.type === 'episode'
+          ? episodeLink(n)
+          : n.communityId
           ? `/community/${n.communityId}`
           : n.type === 'track'
           ? '/music'

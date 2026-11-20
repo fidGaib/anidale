@@ -18,6 +18,7 @@ export const CREATE_ARTICLE = graphql(`
         id
         title
         file
+        fileAv1
         size
         type
         date
@@ -81,6 +82,7 @@ export const CREATE_ARTICLE = graphql(`
           id
           title
           file
+          fileAv1
           size
           type
           postId
@@ -109,6 +111,7 @@ export const EDIT_ARTICLE = graphql(`
         id
         title
         file
+        fileAv1
         size
         type
         date
@@ -172,6 +175,7 @@ export const EDIT_ARTICLE = graphql(`
           id
           title
           file
+          fileAv1
           size
           type
           postId

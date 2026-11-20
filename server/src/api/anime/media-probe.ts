@@ -1,5 +1,6 @@
-import { spawn } from 'node:child_process'
+import { ChildProcess, spawn } from 'node:child_process'
 import { open } from 'node:fs/promises'
+import os from 'node:os'
 
 /**
  * Проверка и подготовка видео внешними ffprobe/ffmpeg.
@@ -19,10 +20,14 @@ export interface VideoInfo {
   height: number
   videoCodec: string
   audioCodec: string
+  /** Формат пикселей видеодорожки, например yuv420p или yuv420p10le. */
+  pixelFormat: string
+  /** Средний битрейт файла в бит/с; 0 — неизвестен. */
+  bitRate: number
 }
 
 const ffprobePath = () => process.env.FFPROBE_PATH?.trim() || 'ffprobe'
-const ffmpegPath = () => process.env.FFMPEG_PATH?.trim() || 'ffmpeg'
+export const ffmpegPath = () => process.env.FFMPEG_PATH?.trim() || 'ffmpeg'
 
 /** Перекладка moov — это копирование без перекодирования, но гигабайт на медленном диске пишется не мгновенно. */
 const PROBE_TIMEOUT = 60_000
@@ -35,16 +40,31 @@ const warnMissing = (tool: string) => {
   console.warn(`${tool} не найден: видео принимается без проверки. Установите ffmpeg или задайте ${tool.toUpperCase()}_PATH`)
 }
 
-interface RunResult {
+export interface RunResult {
   code: number | null
   stdout: string
   stderr: string
 }
 
+export interface RunOptions {
+  /** Понизить приоритет процесса: долгое сжатие не должно тормозить сам сайт. */
+  background?: boolean
+  /** Получает запущенный процесс, чтобы его можно было остановить снаружи. */
+  onSpawn?: (child: ChildProcess) => void
+}
+
 /** Запускает программу; null — программы нет в системе. */
-const run = (command: string, args: string[], timeout: number) =>
+export const run = (command: string, args: string[], timeout: number, options: RunOptions = {}) =>
   new Promise<RunResult | null>((resolve, reject) => {
     const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
+    if (options.background && child.pid) {
+      try {
+        os.setPriority(child.pid, os.constants.priority.PRIORITY_LOW)
+      } catch {
+        // Нет прав менять приоритет — сжимаем с обычным
+      }
+    }
+    options.onSpawn?.(child)
     let stdout = ''
     let stderr = ''
     const timer = setTimeout(() => child.kill('SIGKILL'), timeout)
@@ -52,7 +72,8 @@ const run = (command: string, args: string[], timeout: number) =>
       if (stdout.length < 1_000_000) stdout += chunk
     })
     child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
-      if (stderr.length < 20_000) stderr += chunk
+      // Держим хвост: причина ошибки ffmpeg обычно в последних строках
+      stderr = (stderr + chunk).slice(-20_000)
     })
     child.on('error', (error: NodeJS.ErrnoException) => {
       clearTimeout(timer)
@@ -68,6 +89,7 @@ const run = (command: string, args: string[], timeout: number) =>
 interface ProbeStream {
   codec_type?: string
   codec_name?: string
+  pix_fmt?: string
   width?: number
   height?: number
   duration?: string
@@ -89,7 +111,7 @@ export const probeVideo = async (file: string): Promise<VideoInfo | null> => {
   }
   if (result.code !== 0) throw new VideoProbeError('Файл повреждён или это не видео')
 
-  let parsed: { streams?: ProbeStream[]; format?: { duration?: string } }
+  let parsed: { streams?: ProbeStream[]; format?: { duration?: string; bit_rate?: string } }
   try {
     parsed = JSON.parse(result.stdout)
   } catch {
@@ -105,12 +127,15 @@ export const probeVideo = async (file: string): Promise<VideoInfo | null> => {
   const audio = streams.find((stream) => stream.codec_type === 'audio')
 
   const duration = Number(parsed.format?.duration ?? video.duration ?? 0)
+  const bitRate = Number(parsed.format?.bit_rate ?? 0)
   return {
     duration: Number.isFinite(duration) && duration > 0 ? duration : 0,
     width: video.width ?? 0,
     height: video.height ?? 0,
     videoCodec: video.codec_name ?? '',
     audioCodec: audio?.codec_name ?? '',
+    pixelFormat: video.pix_fmt ?? '',
+    bitRate: Number.isFinite(bitRate) && bitRate > 0 ? bitRate : 0,
   }
 }
 

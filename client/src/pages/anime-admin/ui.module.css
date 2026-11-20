@@ -506,3 +506,72 @@
     min-width: 0;
   }
 }
+
+/* Отметки опенинга и эндинга: два столбца полей */
+.marksGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+/* Жалобы на посты */
+.tabBadge {
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.report {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.2);
+}
+
+.reportImage {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  border-radius: 8px;
+  background: rgba(128, 128, 128, 0.15);
+  object-fit: cover;
+}
+
+.reportText {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.reportLink {
+  display: inline-block;
+  margin-top: 4px;
+  color: #a52a2a;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.reportActions {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+}
+
+@media (max-width: 600px) {
+  .report {
+    flex-wrap: wrap;
+  }
+  .reportActions {
+    flex-direction: row;
+  }
+}

@@ -39,6 +39,8 @@ type AnimeGenre {
   name: String!
   "Сколько релизов используют жанр"
   releasesCount: Int!
+  "Постер свежего релиза в жанре для плитки; пустая строка — постеров нет"
+  poster: String!
 }
 
 type AnimeEpisode {
@@ -48,8 +50,10 @@ type AnimeEpisode {
   number: Int!
   title: String!
   description: String!
-  "Путь видео в хранилище; пустая строка — видео ещё не загружено"
+  "Путь видео в хранилище (H.264, играет везде); пустая строка — видео ещё не загружено"
   video: String!
+  "Та же серия в AV1, вдвое легче; пустая строка — ещё не сжата"
+  videoAv1: String!
   "Путь кадра в хранилище без расширения"
   preview: String!
   "Длительность вида 24:00; пустая строка — не указана"
@@ -76,9 +80,9 @@ type AnimeFranchise {
 
 "Всё для главной страницы каталога"
 type AnimeHome {
-  "Четыре последние вышедшие серии"
+  "Шесть последних вышедших серий"
   newEpisodes: [AnimeEpisode!]!
-  "Три последние серии с видео"
+  "Четыре последние серии с видео"
   videos: [AnimeEpisode!]!
   schedule: [AnimeScheduleEntry!]!
   genres: [AnimeGenre!]!

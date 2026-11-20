@@ -1,0 +1,106 @@
+// Сервис media: тяжёлая работа с файлами, которую Go-сервер отдаёт Rust.
+//
+// Состояния здесь нет: база, очередь сжатия и права доступа остаются в Go-сервере. Media получает
+// картинку или путь к видео, обрабатывает и пишет результат в то же хранилище (STORAGE_DIR),
+// а пути в ответах — относительные, как их хранит база.
+syntax = "proto3";
+
+package media.v1;
+
+option go_package = "anidale/internal/platform/mediapb;mediapb";
+
+service Media {
+  // Картинка → webp: medium (не шире 1920 px) и small (квадрат 320 px; у аватара его нет).
+  rpc SaveImage(SaveImageRequest) returns (SaveImageResponse);
+
+  // Сжатие одного видео: AV1 и, если исходник не годится для любого браузера, запасной H.264.
+  // С hls_dir вместо файла AV1 нарезается HLS: лестница H.264 и AV1 с общим звуком.
+  // Длится долго; отмена вызова (остановка Go-сервера) прерывает ffmpeg.
+  rpc Transcode(TranscodeRequest) returns (TranscodeResponse);
+
+  // Проверка только что загруженного видео: ffprobe (битый файл, нет видеодорожки — InvalidArgument)
+  // и, если просили, переупаковка mp4 с индексом в начале, чтобы браузер начинал играть сразу.
+  // FailedPrecondition — ffprobe нет: проверку можно пропустить.
+  rpc PrepareVideo(PrepareVideoRequest) returns (PrepareVideoResponse);
+
+  // Что умеет этот экземпляр: есть ли ffmpeg и нужные кодеры.
+  rpc Capabilities(CapabilitiesRequest) returns (CapabilitiesResponse);
+  // Опенинг и эндинг серии source: самый длинный кусок звука, общий с серией other того же релиза.
+  rpc FindRepeats(FindRepeatsRequest) returns (FindRepeatsResponse);
+}
+
+message SaveImageRequest {
+  // Содержимое файла как загрузил пользователь (не больше 5 МБ).
+  bytes data = 1;
+  // Каталог в хранилище со слешем на конце: "posts/", "avatars/", "anime/posters/".
+  string dir = 2;
+  // Аватар: только medium, без квадратного small.
+  bool avatar = 3;
+}
+
+message SaveImageResponse {
+  // Пути без расширения (файлы на диске — .webp), как их хранит база.
+  string medium = 1;
+  string small = 2;
+  bool vertical = 3;
+  // Исходный формат: jpg, png, webp...
+  string type = 4;
+}
+
+message TranscodeRequest {
+  // Исходник относительно хранилища: "videos/ab/abc.mp4".
+  string source = 1;
+  // Каталог хранилища для HLS ("anime/hls/"); пусто — без HLS.
+  string hls_dir = 2;
+}
+
+message TranscodeResponse {
+  // Новый запасной файл H.264 или пусто, если исходник и так годится.
+  string compat = 1;
+  // Файл AV1 или пусто, если он не дал выигрыша по размеру.
+  string av1 = 2;
+  // Размер запасного файла (нового или исходника), байт.
+  int64 compat_size = 3;
+  // Каталог HLS ("anime/hls/<uuid>"): в нём master.m3u8 (H.264) и av1.m3u8. Пусто — HLS не просили.
+  string hls = 4;
+}
+
+message PrepareVideoRequest {
+  // Файл относительно хранилища: "anime/incoming/.upload-ab12".
+  string source = 1;
+  // Переупаковать mp4 с индексом в конце (на месте, без перекодирования).
+  bool faststart = 2;
+}
+
+message PrepareVideoResponse {
+  // Длительность, секунд; 0 — неизвестна.
+  double duration = 1;
+  int32 width = 2;
+  int32 height = 3;
+  string video_codec = 4;
+  string audio_codec = 5;
+  // Файл переупакован.
+  bool repacked = 6;
+}
+
+message CapabilitiesRequest {}
+
+message CapabilitiesResponse {
+  bool transcode = 1;
+  // Почему сжатие недоступно: нет ffmpeg, нет кодеров.
+  string reason = 2;
+}
+
+message FindRepeatsRequest {
+  // Ключи видео в хранилище
+  string source = 1;
+  string other = 2;
+}
+
+// Секунды в серии source; начало и конец 0 — не нашлось.
+message FindRepeatsResponse {
+  double opening_start = 1;
+  double opening_end = 2;
+  double ending_start = 3;
+  double ending_end = 4;
+}

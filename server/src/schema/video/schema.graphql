@@ -3,7 +3,10 @@
 type Video {
   id: Int!
   title: String!
+  "Совместимая копия в H.264: играет на любом устройстве"
   file: String!
+  "Та же запись, сжатая в AV1 (примерно вдвое меньше); пустая строка — ещё не сжато"
+  fileAv1: String!
   size: Int!
   type: String!
   date: Date!

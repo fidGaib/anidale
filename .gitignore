@@ -9,3 +9,14 @@ client/playwright-report
 client/test-results
 client/blob-report
 target
+# Нагрузочные тесты: токены тестовых пользователей, создаются loadtest/seed.ts
+loadtest/fixtures.json
+# Сборка Go-сервера
+server-go/bin/
+
+# Индекс сервиса search: производная от базы, пересобирается сам
+search/index/
+
+# Токен администратора для loadtest/import-anime.mjs и его состояние
+loadtest/.anidale-token
+loadtest/import-state.json

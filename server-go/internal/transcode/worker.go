@@ -1,0 +1,266 @@
+// Package transcode — фоновое сжатие всех видео в AV1: серий аниме и роликов пользователей.
+//
+// Очереди как отдельной сущности нет: у записи есть поле transcode (pending → processing → done | failed),
+// новая загрузка получает pending по умолчанию. Само кодирование делает сервис media (Rust, ffmpeg),
+// а здесь — выбор следующего видео, запись результата и уборка файлов. Пока видео не сжато,
+// раздаётся исходник. Видео обрабатываются по одному. Рассчитано на один экземпляр сервера.
+package transcode
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"sync"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
+	"anidale/internal/anime"
+	"anidale/internal/platform/db"
+	"anidale/internal/platform/media"
+	"anidale/internal/platform/storage"
+	"anidale/internal/transcode/transcodedb"
+)
+
+const (
+	pollInterval  = time.Minute
+	retryInterval = 30 * time.Second
+)
+
+type Worker struct {
+	q     *transcodedb.Queries
+	media *media.Client
+	files *storage.Root
+	log   *slog.Logger
+	nudge chan struct{}
+	// episodeDone — серия сжата и нарезана: модуль аниме ищет в ней опенинг и эндинг
+	episodeDone func(ctx context.Context, episodeID int)
+	// parallel — сколько видео сжимается одновременно (TRANSCODE_WORKERS). Больше одного имеет смысл,
+	// когда media нарезает часть серий на видеоядре (HLS_GPU=amf): видеоядро и процессор работают вместе
+	parallel int
+}
+
+// SetParallel задаёт, сколько видео сжимать одновременно (не меньше одного).
+func (w *Worker) SetParallel(n int) { w.parallel = max(n, 1) }
+
+// OnEpisodeDone задаёт, что делать после готовой серии.
+func (w *Worker) OnEpisodeDone(fn func(ctx context.Context, episodeID int)) { w.episodeDone = fn }
+
+func New(pool *pgxpool.Pool, client *media.Client, files *storage.Root, log *slog.Logger) *Worker {
+	return &Worker{q: transcodedb.New(pool), media: client, files: files, log: log, nudge: make(chan struct{}, 1)}
+}
+
+// Nudge — появилось новое видео: проверить очередь сразу, не дожидаясь опроса. Не блокирует.
+func (w *Worker) Nudge() {
+	select {
+	case w.nudge <- struct{}{}:
+	default:
+	}
+}
+
+// Run работает до отмены ctx. Отмена прерывает текущее кодирование: видео вернётся в очередь при запуске.
+func (w *Worker) Run(ctx context.Context) {
+	if !w.waitForMedia(ctx) {
+		return
+	}
+	// После падения или перезапуска часть видео осталась «в работе» — возвращаем их в очередь
+	if err := w.q.ResetEpisodes(ctx); err != nil {
+		w.log.Error("очередь сжатия: не удалось сбросить серии", "err", err)
+	}
+	if err := w.q.ResetVideos(ctx); err != nil {
+		w.log.Error("очередь сжатия: не удалось сбросить видео", "err", err)
+	}
+	w.log.Info("сжатие видео в AV1 включено", "parallel", max(w.parallel, 1))
+	// Несколько одинаковых циклов: ClaimEpisode/ClaimVideo отдают видео только одному из них
+	var wg sync.WaitGroup
+	for range max(w.parallel, 1) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			w.loop(ctx)
+		}()
+	}
+	wg.Wait()
+}
+
+func (w *Worker) loop(ctx context.Context) {
+	timer := time.NewTimer(0)
+	defer timer.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-timer.C:
+		case <-w.nudge:
+		}
+		w.drain(ctx)
+		if !timer.Stop() {
+			select {
+			case <-timer.C:
+			default:
+			}
+		}
+		timer.Reset(pollInterval)
+	}
+}
+
+// waitForMedia ждёт запуска media. false — сжатие недоступно (нет ffmpeg, выключено) или сервер останавливается.
+func (w *Worker) waitForMedia(ctx context.Context) bool {
+	warned := false
+	for {
+		ok, reason, err := w.media.CanTranscode(ctx)
+		if err == nil {
+			if !ok {
+				w.log.Warn("видео не сжимаются в AV1: " + reason)
+			}
+			return ok
+		}
+		if !warned {
+			w.log.Warn("сервис media недоступен, сжатие видео начнётся после его запуска", "err", err)
+			warned = true
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(retryInterval):
+		}
+	}
+}
+
+// drain обрабатывает очередь, пока она не опустеет. Серии идут первыми: их смотрят больше всего.
+func (w *Worker) drain(ctx context.Context) {
+	for ctx.Err() == nil {
+		more, err := w.nextEpisode(ctx)
+		if err == nil && !more {
+			more, err = w.nextVideo(ctx)
+		}
+		if err != nil {
+			if ctx.Err() == nil {
+				w.log.Error("ошибка очереди сжатия видео", "err", err)
+			}
+			return
+		}
+		if !more {
+			return
+		}
+	}
+}
+
+// failState — куда вернуть видео после ошибки. Остановка сервера и недоступный media — не вина файла:
+// видео остаётся в очереди. Отказ media (битый файл) и прочие ошибки — failed, чтобы не крутить его вечно.
+func failState(ctx context.Context, err error) string {
+	if ctx.Err() != nil || status.Code(err) == codes.Unavailable || status.Code(err) == codes.Canceled {
+		return "pending"
+	}
+	return "failed"
+}
+
+func (w *Worker) nextEpisode(ctx context.Context) (bool, error) {
+	ep, err := w.q.NextEpisode(ctx)
+	if db.IsNoRows(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	claimed, err := w.q.ClaimEpisode(ctx, transcodedb.ClaimEpisodeParams{ID: ep.ID, Video: ep.Video})
+	if err != nil || claimed == 0 {
+		return err == nil, err
+	}
+	// Серии раздаются через HLS: лестница качеств вместо отдельного файла AV1
+	out, err := w.media.Transcode(ctx, ep.Video, anime.HLSDir+"/")
+	if err != nil {
+		w.fail(ctx, err, "серию", ep.Video, func(c context.Context, state string) error {
+			return w.q.FailEpisode(c, transcodedb.FailEpisodeParams{State: state, ID: ep.ID, Source: ep.Video})
+		})
+		return failState(ctx, err) == "failed", nil
+	}
+	compat := out.Compat
+	if compat == "" {
+		compat = ep.Video
+	}
+	done, err := w.q.FinishEpisode(context.WithoutCancel(ctx), transcodedb.FinishEpisodeParams{
+		Compat: compat, Av1: out.AV1, Hls: out.HLS, ID: ep.ID, Source: ep.Video})
+	if err != nil || done == 0 {
+		// Пока кодировали, серию удалили или заменили видео: результат никому не нужен
+		w.remove(out.Compat, out.AV1)
+		w.files.RemoveDir(out.HLS)
+		return true, err
+	}
+	if out.Compat != "" {
+		w.remove(ep.Video)
+	}
+	// Прежние AV1-файл и HLS (серия нарезалась заново) больше не нужны
+	if ep.VideoAv1 != out.AV1 {
+		w.remove(ep.VideoAv1)
+	}
+	if ep.Hls != "" && ep.Hls != out.HLS {
+		w.files.RemoveDir(ep.Hls)
+	}
+	w.log.Info("серия сжата", "id", ep.ID, "hls", out.HLS != "")
+	if w.episodeDone != nil {
+		w.episodeDone(ctx, ep.ID)
+	}
+	return true, nil
+}
+
+// nextVideo — видео пользователей сжимаются по файлу: один файл бывает прикреплён к нескольким записям копиями.
+func (w *Worker) nextVideo(ctx context.Context) (bool, error) {
+	file, err := w.q.NextVideo(ctx)
+	if db.IsNoRows(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	claimed, err := w.q.ClaimVideo(ctx, file)
+	if err != nil || claimed == 0 {
+		return err == nil, err
+	}
+	out, err := w.media.Transcode(ctx, file, "")
+	if err != nil {
+		w.fail(ctx, err, "видео", file, func(c context.Context, state string) error {
+			return w.q.FailVideo(c, transcodedb.FailVideoParams{State: state, Source: file})
+		})
+		return failState(ctx, err) == "failed", nil
+	}
+	compat := out.Compat
+	if compat == "" {
+		compat = file
+	}
+	done, err := w.q.FinishVideo(context.WithoutCancel(ctx), transcodedb.FinishVideoParams{
+		Compat: compat, Av1: out.AV1, Source: file, CompatSize: int(out.CompatSize)})
+	if err != nil || done == 0 {
+		w.remove(out.Compat, out.AV1)
+		return true, err
+	}
+	if out.Compat != "" {
+		w.remove(file)
+	}
+	w.log.Info("видео сжато", "file", file, "av1", out.AV1 != "")
+	return true, nil
+}
+
+func (w *Worker) fail(ctx context.Context, err error, what, file string, mark func(context.Context, string) error) {
+	state := failState(ctx, err)
+	if state == "failed" {
+		level := slog.LevelError
+		if errors.Is(err, media.ErrBadVideo) {
+			level = slog.LevelWarn
+		}
+		w.log.Log(ctx, level, "не удалось сжать "+what, "file", file, "err", err)
+	}
+	if err := mark(context.WithoutCancel(ctx), state); err != nil {
+		w.log.Error("не удалось отметить ошибку сжатия", "err", err)
+	}
+}
+
+func (w *Worker) remove(keys ...string) {
+	for _, k := range keys {
+		if k != "" {
+			w.files.Remove(k, "")
+		}
+	}
+}

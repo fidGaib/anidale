@@ -3,7 +3,9 @@ import { useRef, useState } from 'react'
 
 import { storageUrl } from '@/shared/config'
 import { COMMUNITY_PHOTOS, COMMUNITY_VIDEOS, CREATE_COMMUNITY_PHOTO } from '@/shared/graphql/schema'
+import { imageUrl, thumbUrl } from '@/shared/lib/image-source'
 import { ViewerPhoto, openPhotos } from '@/shared/lib/photo-viewer'
+import { pickVideoFile } from '@/shared/lib/video-source'
 import { Btn } from '@/shared/ui/btn'
 import { Empty, FormError } from '@/shared/ui/notice'
 
@@ -20,7 +22,7 @@ interface Photo {
   high: string
 }
 
-const photoSrc = (photo: Photo) => storageUrl(`${photo.medium || photo.small || photo.high}.webp`)
+const photoSrc = (photo: Photo) => imageUrl(photo.medium || photo.small || photo.high)
 
 /** Вкладка «Фото» сообщества: снимки из записей и альбом; администратор добавляет фото в альбом. */
 export const CommunityPhotos = ({ id, canAdd }: { id: number; canAdd: boolean }) => {
@@ -77,7 +79,7 @@ export const CommunityPhotos = ({ id, canAdd }: { id: number; canAdd: boolean })
       <div className={cl.photoGrid}>
         {photos.map((photo, index) => (
           <button key={`${photo.source}-${photo.id}`} type='button' className={cl.photo} onClick={() => open(index)}>
-            <img src={storageUrl(`${photo.small || photo.medium}.webp`)} alt='' loading='lazy' />
+            <img src={thumbUrl(photo.small, photo.medium)} alt='' loading='lazy' />
           </button>
         ))}
       </div>
@@ -120,7 +122,7 @@ export const CommunityVideos = ({ id, canAdd, onAdd }: { id: number; canAdd: boo
       <div className={cl.videoGrid}>
         {videos.map((video) => (
           <figure key={video.id} className={cl.video}>
-            <video src={storageUrl(video.file)} controls preload='metadata' playsInline />
+            <video src={storageUrl(pickVideoFile(video))} controls preload='metadata' playsInline />
             <figcaption>{video.title}</figcaption>
           </figure>
         ))}
