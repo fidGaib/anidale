@@ -32,7 +32,6 @@
     "react-router-dom": "^7.18.5",
     "screenfull": "^6.0.2",
     "styled-components": "^6.1.13",
-    "swiper": "^14.4.0",
     "zustand": "^4.3.6",
     "zxcvbn": "^4.4.2"
   },
