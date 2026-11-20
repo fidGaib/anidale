@@ -1,21 +1,23 @@
 [Unit]
-# AniDale: сервер приложения под systemd.
-# Пути /srv/anidale замените на свои. Установка:
-#   sudo cp deploy/anidale.service /etc/systemd/system/
+# AniDale: сервер приложения (Go) под systemd.
+# Пути /srv/anidale замените на свои. Сборка: cd server-go && go build -o bin/anidale ./cmd/anidale
+# Установка:
+#   sudo cp deploy/anidale.service deploy/anidale-media.service deploy/anidale-search.service /etc/systemd/system/
 #   sudo systemctl daemon-reload
-#   sudo systemctl enable --now anidale
+#   sudo systemctl enable --now anidale-media anidale-search anidale
 Description=AniDale server
-After=network-online.target postgresql.service redis-server.service
+After=network-online.target postgresql.service redis-server.service anidale-media.service anidale-search.service
 Wants=network-online.target
 
 [Service]
 Type=simple
 User=anidale
 Group=anidale
-WorkingDirectory=/srv/anidale/server
-EnvironmentFile=/srv/anidale/server/.env
-Environment=NODE_ENV=production
-ExecStart=/usr/bin/node scripts/start.mjs --prod dist/index.js
+WorkingDirectory=/srv/anidale/server-go
+EnvironmentFile=/srv/anidale/server-go/.env
+Environment=APP_ENV=production
+Environment=STORAGE_DIR=/srv/anidale/storage
+ExecStart=/srv/anidale/server-go/bin/anidale
 Restart=always
 RestartSec=3
 # Сокетам нужно время, чтобы закрыться штатно
@@ -23,12 +25,12 @@ KillSignal=SIGTERM
 TimeoutStopSec=20
 LimitNOFILE=65535
 
-# Сервер пишет только в storage и во временный каталог
+# Сервер пишет только в хранилище и во временный каталог
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/srv/anidale/server/storage
+ReadWritePaths=/srv/anidale/storage
 
 [Install]
 WantedBy=multi-user.target

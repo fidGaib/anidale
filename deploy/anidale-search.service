@@ -1,0 +1,22 @@
+[Unit]
+# AniDale search (Rust, gRPC на 127.0.0.1:50052): полнотекстовый поиск. Индекс — производная от базы,
+# его можно удалить в любой момент: сервер заполнит заново. Сборка: cd search && cargo build --release
+Description=AniDale search
+After=network-online.target
+
+[Service]
+Type=simple
+User=anidale
+Group=anidale
+Environment=SEARCH_DIR=/srv/anidale/search/index
+ExecStart=/srv/anidale/search/target/release/anidale-search
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/anidale/search/index
+
+[Install]
+WantedBy=multi-user.target
