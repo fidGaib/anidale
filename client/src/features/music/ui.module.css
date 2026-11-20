@@ -48,7 +48,7 @@
 .floating {
   position: fixed;
   left: 50%;
-  bottom: 10px;
+  bottom: var(--dock-space);
   transform: translateX(-50%);
   width: min(480px, 92vw);
   margin-top: 0;

@@ -3,7 +3,7 @@
   gap: 10px;
   width: 70%;
   max-width: 1100px;
-  height: calc(100vh - 90px);
+  height: calc(100vh - 90px - var(--dock-space));
   min-height: 400px;
   margin: 10px auto;
 }

@@ -1,0 +1,219 @@
+/* Главное меню внизу по центру: кнопка-лапка и цепочка следов вверх */
+.dock {
+  position: fixed;
+  left: 50%;
+  bottom: 12px;
+  z-index: 900;
+  transform: translateX(-50%);
+}
+
+.paw {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+  transition:
+    transform 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+.paw:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 45%, white);
+  outline-offset: 3px;
+}
+
+.pawIcon {
+  width: 30px;
+  height: 30px;
+  fill: #fff;
+  transition: transform 0.35s ease;
+}
+
+.dock:hover .paw,
+.dock:focus-within .paw,
+.dock[data-open] .paw {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.32);
+}
+
+.dock:hover .pawIcon,
+.dock:focus-within .pawIcon,
+.dock[data-open] .pawIcon {
+  transform: rotate(-12deg);
+}
+
+/* Цепочка следов. Пока меню закрыто, она не ловит мышь и не мешает странице */
+.trail {
+  /* Шаг между следами: 44px, а на невысоком экране меньше — цепочка не уходит за верх окна */
+  --step: min(44px, calc((100vh - 110px) / var(--count)));
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  width: 260px;
+  height: calc(var(--count) * var(--step) + 12px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.dock:hover .trail,
+.dock:focus-within .trail,
+.dock[data-open] .trail {
+  pointer-events: auto;
+}
+
+/* Шаг: ближний к кнопке — первый, дальше вверх, попеременно левой и правой лапой */
+.step {
+  --shift: -20px;
+  --tilt: -14deg;
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--i) * var(--step) + 10px);
+  opacity: 0;
+  transform: translate(calc(-50% + var(--shift)), 14px) scale(0.4);
+  /* Закрываются сверху вниз: дальний след исчезает первым */
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease;
+  transition-delay: calc((var(--count) - var(--i)) * 18ms);
+}
+
+.right {
+  --shift: 20px;
+  --tilt: 14deg;
+}
+
+.dock:hover .step,
+.dock:focus-within .step,
+.dock[data-open] .step {
+  opacity: 1;
+  transform: translate(calc(-50% + var(--shift)), 0) scale(1);
+  /* Открываются снизу вверх, шаг за шагом */
+  transition:
+    opacity 0.22s ease,
+    transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition-delay: calc(var(--i) * 45ms);
+}
+
+.action {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* След: подушечка с иконкой и три пальца над ней */
+.print {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 34px;
+  border-radius: 50% 50% 46% 46%;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+  transform: rotate(var(--tilt));
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.print::before {
+  content: '';
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow:
+    -13px 4px 0 -1px var(--accent),
+    13px 4px 0 -1px var(--accent);
+  opacity: 0.85;
+}
+
+.print img {
+  width: 18px;
+  height: 18px;
+}
+
+.action:hover .print,
+.action:focus-visible .print {
+  transform: rotate(var(--tilt)) scale(1.12);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.action:focus-visible {
+  outline: none;
+}
+
+.action:focus-visible .print {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* Подпись — с внешней стороны следа, текст ровный */
+.label {
+  position: absolute;
+  top: 50%;
+  padding: 3px 9px;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  font-family: var(--font-text-main);
+  font-size: 13px;
+  white-space: nowrap;
+  transform: translateY(-50%);
+  transition: color 0.2s ease;
+}
+
+.left .label {
+  right: calc(100% + 10px);
+}
+
+.right .label {
+  left: calc(100% + 10px);
+}
+
+.action:hover .label,
+.action:focus-visible .label {
+  color: var(--accent);
+}
+
+.badge {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  min-width: 18px;
+  padding: 1px 5px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: bold;
+  line-height: 16px;
+  text-align: center;
+  box-shadow: 0 0 0 2px #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .paw,
+  .pawIcon,
+  .step,
+  .print {
+    transition: none !important;
+  }
+}
