@@ -5,7 +5,7 @@ import { Route, Routes } from 'react-router-dom'
 import NotFound from '@/pages/not-found'
 import { REFRESH } from '@/shared/graphql/schema'
 
-import { useRefreshStore } from './model'
+import { useRefreshStore } from '@/entities/session'
 import { privateRoutes, publicRoutes } from './routes'
 
 const Signin = lazy(() => import('@/pages/auth/signin'))

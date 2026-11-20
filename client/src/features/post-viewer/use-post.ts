@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { client } from '@/app/providers/apollo-client'
+import { client } from '@/shared/api/apollo-client'
 import { Track, toTrack } from '@/features/music/module'
 import { GET_POST, SET_LIKE } from '@/shared/graphql/schema'
 import { useSocket } from '@/shared/hooks/useSocket'

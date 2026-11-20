@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 
-import { useRefreshStore } from '@/app/providers/routes/model'
+import { useRefreshStore } from '@/entities/session'
 import { ArticleCard } from '@/entities/article'
 import { CommunityAvatar } from '@/entities/community'
 import { PostActionWrapp, PostImages, PostVideos } from '@/entities/post'

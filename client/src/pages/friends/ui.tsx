@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@apollo/client'
 import { useEffect, useState } from 'react'
 
-import { useRefreshStore } from '@/app/providers/routes/model'
+import { useRefreshStore } from '@/entities/session'
 import UserList, { FriendUser } from '@/entities/friends/ui'
 import Content from '@/shared/content'
 import { GET_FRIENDS, GET_SUBSCRIBERS, GET_USERS, SUBSCRIBE, UNSUBSCRIBE } from '@/shared/graphql/schema'

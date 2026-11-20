@@ -1,7 +1,7 @@
 import { useQuery } from '@apollo/client'
 import { Link, useParams } from 'react-router-dom'
 
-import { useRefreshStore } from '@/app/providers/routes/model'
+import { useRefreshStore } from '@/entities/session'
 import { articleImageUrl } from '@/entities/article'
 import { ViewMark, useOpenPost } from '@/features/post-viewer'
 import { GET_ARTICLE } from '@/shared/graphql/schema'

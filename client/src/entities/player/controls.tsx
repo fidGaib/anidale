@@ -1,9 +1,9 @@
 import { ChangeEvent, RefObject } from 'react'
 
-import { Seekable, usePayerStore } from '@/pages/watch/module'
+import { Seekable, usePlayerStore } from './module'
 import { formatMediaTime } from '@/shared/lib/time'
 
-import cl from './ui.module.css'
+import cl from './controls.module.css'
 
 /** Озвучка, субтитры или качество из плейлиста HLS. */
 export interface TrackOption {
@@ -12,9 +12,9 @@ export interface TrackOption {
 }
 
 interface ControlsProps {
-  ref__player: RefObject<Seekable>
-  handle_screenfull: () => void
-  handle_pip: () => void
+  playerRef: RefObject<Seekable>
+  toggleFullscreen: () => void
+  togglePip: () => void
   audioTracks?: TrackOption[]
   audioTrack?: number
   onAudio?: (id: number) => void
@@ -35,9 +35,9 @@ const SKIP_SECONDS = 10
 const RATES = [0.5, 0.75, 1, 1.25, 1.5, 2]
 
 export const ControlsVideo = ({
-  ref__player,
-  handle_screenfull,
-  handle_pip,
+  playerRef,
+  toggleFullscreen,
+  togglePip,
   audioTracks = [],
   audioTrack = -1,
   onAudio,
@@ -49,29 +49,29 @@ export const ControlsVideo = ({
   autoQualityName,
   onQuality,
 }: ControlsProps) => {
-  const handle__volume = usePayerStore((store) => store.handle__volume)
-  const handle__play = usePayerStore((store) => store.handle__play)
-  const handle_prodress_track = usePayerStore((store) => store.handle_prodress_track)
-  const toggleMute = usePayerStore((store) => store.toggleMute)
-  const handle__rate = usePayerStore((store) => store.handle__rate)
-  const loadedSeconds = usePayerStore((store) => store.loadedSeconds)
-  const playedSeconds = usePayerStore((store) => store.playedSeconds)
-  const duration = usePayerStore((store) => store.duration)
-  const playing = usePayerStore((store) => store.playing)
-  const volume = usePayerStore((store) => store.volume)
-  const muted = usePayerStore((store) => store.muted)
-  const playbackRate = usePayerStore((store) => store.playbackRate)
+  const onVolumeInput = usePlayerStore((store) => store.onVolumeInput)
+  const togglePlay = usePlayerStore((store) => store.togglePlay)
+  const seekPlayer = usePlayerStore((store) => store.seekPlayer)
+  const toggleMute = usePlayerStore((store) => store.toggleMute)
+  const setRate = usePlayerStore((store) => store.setRate)
+  const loadedSeconds = usePlayerStore((store) => store.loadedSeconds)
+  const playedSeconds = usePlayerStore((store) => store.playedSeconds)
+  const duration = usePlayerStore((store) => store.duration)
+  const playing = usePlayerStore((store) => store.playing)
+  const volume = usePlayerStore((store) => store.volume)
+  const muted = usePlayerStore((store) => store.muted)
+  const playbackRate = usePlayerStore((store) => store.playbackRate)
 
   // Длительность приходит от плеера; до неё перемотка ограничена загруженным фрагментом
   const total = duration || loadedSeconds
   const skip = (delta: number) => {
     const target = Math.min(Math.max(playedSeconds + delta, 0), total)
-    handle_prodress_track(target, ref__player)
+    seekPlayer(target, playerRef)
   }
 
   return (
     <>
-      <div className={cl.video__controls_play} onClick={handle__play}>
+      <div className={cl.video__controls_play} onClick={togglePlay}>
         {playing ? <img src='/icons/pause.svg' alt='' /> : <img src='/icons/play.svg' alt='' />}
       </div>
       <div className={cl.video__controls}>
@@ -80,7 +80,7 @@ export const ControlsVideo = ({
         </button>
         <input
           type='range'
-          onChange={(e: ChangeEvent<HTMLInputElement>) => handle_prodress_track(e.target.value, ref__player)}
+          onChange={(e: ChangeEvent<HTMLInputElement>) => seekPlayer(e.target.value, playerRef)}
           min={0}
           max={total}
           value={Math.min(playedSeconds, total)}
@@ -105,7 +105,7 @@ export const ControlsVideo = ({
         </button>
         <input
           type='range'
-          onChange={handle__volume}
+          onChange={onVolumeInput}
           min={0}
           max={1}
           value={muted ? 0 : volume}
@@ -117,7 +117,7 @@ export const ControlsVideo = ({
           className={cl.video__controls_rate}
           aria-label='Скорость воспроизведения'
           value={playbackRate}
-          onChange={(e) => handle__rate(Number(e.target.value))}
+          onChange={(e) => setRate(Number(e.target.value))}
         >
           {RATES.map((rate) => (
             <option value={rate} key={rate}>
@@ -175,7 +175,7 @@ export const ControlsVideo = ({
         <button
           type='button'
           className={cl.video__controls_icon}
-          onClick={handle_pip}
+          onClick={togglePip}
           aria-label='Картинка в картинке'
           title='Картинка в картинке'
         >
@@ -184,7 +184,7 @@ export const ControlsVideo = ({
         <img
           width={'30px'}
           style={{ marginLeft: '10px', cursor: 'pointer' }}
-          onClick={handle_screenfull}
+          onClick={toggleFullscreen}
           src='/icons/fullscreen.svg'
           alt='На весь экран'
         />

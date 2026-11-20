@@ -1,7 +1,7 @@
 import { useMutation } from '@apollo/client'
 import { DragEvent, useRef, useState } from 'react'
 
-import { useRefreshStore } from '@/app/providers/routes/model'
+import { useRefreshStore } from '@/entities/session'
 import { CREATE_COMMUNITY_VIDEO } from '@/shared/graphql/schema'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
 import { UploadProgressEvent, toPercent } from '@/shared/lib/progress-fetch'

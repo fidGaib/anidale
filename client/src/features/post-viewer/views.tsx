@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useInView } from 'react-intersection-observer'
 
-import { RefreshStore } from '@/app/providers/routes/model'
+import { RefreshStore } from '@/entities/session'
 
 import { trackView } from './track-view'
 

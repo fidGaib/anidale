@@ -3,9 +3,9 @@ import type ReactPlayerType from 'react-player'
 import ReactPlayerLazy from 'react-player/lazy'
 import screenfull from 'screenfull'
 
-import { useDarkModeStore } from '@/app/module'
-import { ControlsVideo, type TrackOption } from '@/features/watch'
-import { usePayerStore } from '@/pages/watch/module'
+import { useDarkModeStore } from '@/shared/lib/theme'
+import { ControlsVideo, type TrackOption } from './controls'
+import { usePlayerStore } from './module'
 
 import cl from './ui.module.css'
 
@@ -100,7 +100,7 @@ interface Props {
   autoNext?: boolean
 }
 
-export const ViedeoWrapper = ({
+export const VideoPlayer = ({
   title,
   src,
   description,
@@ -111,36 +111,36 @@ export const ViedeoWrapper = ({
   marks,
   autoNext = true,
 }: Props) => {
-  const ref__player = useRef<ReactPlayerType>(null)
-  const refScreenfull = useRef<HTMLDivElement>(null)
+  const playerRef = useRef<ReactPlayerType>(null)
+  const fullscreenRef = useRef<HTMLDivElement>(null)
   // Стартовая позиция может прийти позже монтирования (запрос прогресса), поэтому храним её в ref
   const startAtRef = useRef(Math.max(startAt, 0))
   startAtRef.current = Math.max(startAt, 0)
   // store player
-  const playing = usePayerStore((store) => store.playing)
-  const volume = usePayerStore((store) => store.volume)
-  const muted = usePayerStore((store) => store.muted)
-  const playbackRate = usePayerStore((store) => store.playbackRate)
-  const buffering = usePayerStore((store) => store.buffering)
-  const playedSeconds = usePayerStore((store) => store.playedSeconds)
-  const loadedSeconds = usePayerStore((store) => store.loadedSeconds)
-  const duration = usePayerStore((store) => store.duration)
-  const handle__play = usePayerStore((store) => store.handle__play)
-  const setPlaying = usePayerStore((store) => store.setPlaying)
-  const handle__progress = usePayerStore((store) => store.handle__progress)
-  const handle__duration = usePayerStore((store) => store.handle__duration)
-  const handle_prodress_track = usePayerStore((store) => store.handle_prodress_track)
-  const toggleMute = usePayerStore((store) => store.toggleMute)
-  const changeVolume = usePayerStore((store) => store.changeVolume)
-  const setBuffering = usePayerStore((store) => store.setBuffering)
-  const resetProgress = usePayerStore((store) => store.resetProgress)
-  const registerSeek = usePayerStore((store) => store.registerSeek)
-  const handle_screenfull = useCallback(() => {
-    if (refScreenfull.current) screenfull.toggle(refScreenfull.current)
+  const playing = usePlayerStore((store) => store.playing)
+  const volume = usePlayerStore((store) => store.volume)
+  const muted = usePlayerStore((store) => store.muted)
+  const playbackRate = usePlayerStore((store) => store.playbackRate)
+  const buffering = usePlayerStore((store) => store.buffering)
+  const playedSeconds = usePlayerStore((store) => store.playedSeconds)
+  const loadedSeconds = usePlayerStore((store) => store.loadedSeconds)
+  const duration = usePlayerStore((store) => store.duration)
+  const togglePlay = usePlayerStore((store) => store.togglePlay)
+  const setPlaying = usePlayerStore((store) => store.setPlaying)
+  const setProgress = usePlayerStore((store) => store.setProgress)
+  const setDuration = usePlayerStore((store) => store.setDuration)
+  const seekPlayer = usePlayerStore((store) => store.seekPlayer)
+  const toggleMute = usePlayerStore((store) => store.toggleMute)
+  const changeVolume = usePlayerStore((store) => store.changeVolume)
+  const setBuffering = usePlayerStore((store) => store.setBuffering)
+  const resetProgress = usePlayerStore((store) => store.resetProgress)
+  const registerSeek = usePlayerStore((store) => store.registerSeek)
+  const toggleFullscreen = useCallback(() => {
+    if (fullscreenRef.current) screenfull.toggle(fullscreenRef.current)
   }, [])
   // Картинка в картинке: HTML5-видео умеет это само, остальные источники просто игнорируем
-  const handle_pip = useCallback(async () => {
-    const player = ref__player.current as unknown as { getInternalPlayer?: () => HTMLVideoElement | null }
+  const togglePip = useCallback(async () => {
+    const player = playerRef.current as unknown as { getInternalPlayer?: () => HTMLVideoElement | null }
     const video = player?.getInternalPlayer?.()
     if (!video) return
     try {
@@ -153,7 +153,7 @@ export const ViedeoWrapper = ({
 
   // Перемотка без ссылки на плеер: совместный просмотр и кнопки пропуска
   useEffect(() => {
-    registerSeek((seconds) => ref__player.current?.seekTo(seconds, 'seconds'))
+    registerSeek((seconds) => playerRef.current?.seekTo(seconds, 'seconds'))
     return () => registerSeek(null)
   }, [registerSeek])
 
@@ -169,28 +169,28 @@ export const ViedeoWrapper = ({
     const target = startAtRef.current
     if (resumed.current || target <= 1 || knownDuration <= 0) return
     resumed.current = true
-    ref__player.current?.seekTo(Math.min(target, knownDuration))
+    playerRef.current?.seekTo(Math.min(target, knownDuration))
   }, [])
 
   const handleDuration = useCallback(
     (value: number) => {
-      handle__duration(value)
+      setDuration(value)
       tryResume(value)
     },
-    [handle__duration, tryResume],
+    [setDuration, tryResume],
   )
 
   // Прогресс мог загрузиться после метаданных — тогда досылаем перемотку отдельно
   useEffect(() => {
-    tryResume(usePayerStore.getState().duration)
+    tryResume(usePlayerStore.getState().duration)
   }, [startAt, tryResume])
 
   const handleProgress = useCallback(
     (state: { playedSeconds: number; loadedSeconds: number }) => {
-      handle__progress(state)
+      setProgress(state)
       onProgressSave?.(state.playedSeconds, duration)
     },
-    [duration, handle__progress, onProgressSave],
+    [duration, setProgress, onProgressSave],
   )
 
   // Клавиши как в привычных плеерах; поля ввода не перехватываем
@@ -199,10 +199,10 @@ export const ViedeoWrapper = ({
       const target = event.target as HTMLElement | null
       if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
       const total = duration || loadedSeconds
-      const seek = (seconds: number) => handle_prodress_track(Math.min(Math.max(seconds, 0), total), ref__player)
+      const seek = (seconds: number) => seekPlayer(Math.min(Math.max(seconds, 0), total), playerRef)
       if (event.code === 'Space') {
         event.preventDefault()
-        handle__play()
+        togglePlay()
       } else if (event.code === 'ArrowLeft') {
         event.preventDefault()
         seek(playedSeconds - SKIP_SECONDS)
@@ -210,7 +210,7 @@ export const ViedeoWrapper = ({
         event.preventDefault()
         seek(playedSeconds + SKIP_SECONDS)
       } else if (event.key.toLowerCase() === 'f') {
-        handle_screenfull()
+        toggleFullscreen()
       } else if (event.key.toLowerCase() === 'm') {
         toggleMute()
       } else if (event.code === 'ArrowUp') {
@@ -226,9 +226,9 @@ export const ViedeoWrapper = ({
   }, [
     changeVolume,
     duration,
-    handle__play,
-    handle_prodress_track,
-    handle_screenfull,
+    togglePlay,
+    seekPlayer,
+    toggleFullscreen,
     loadedSeconds,
     playedSeconds,
     toggleMute,
@@ -262,7 +262,7 @@ export const ViedeoWrapper = ({
   const hlsRef = useRef<HlsTracks | null>(null)
 
   const handleReady = useCallback(() => {
-    const player = ref__player.current as unknown as { getInternalPlayer?: (key?: string) => unknown }
+    const player = playerRef.current as unknown as { getInternalPlayer?: (key?: string) => unknown }
     const instance = player?.getInternalPlayer?.('hls') as HlsTracks | undefined
     if (!instance || hlsRef.current === instance) return
     hlsRef.current = instance
@@ -387,7 +387,7 @@ export const ViedeoWrapper = ({
   const hasEnding = Boolean(marks && marks.endingEnd > marks.endingStart)
   const inOpening = hasOpening && marks && playedSeconds >= marks.openingStart && playedSeconds < marks.openingEnd - 1
   const inEnding = hasEnding && marks && playedSeconds >= marks.endingStart && playedSeconds < marks.endingEnd - 1
-  const skipTo = (seconds: number) => handle_prodress_track(seconds, ref__player)
+  const skipTo = (seconds: number) => seekPlayer(seconds, playerRef)
 
   // ---------- Следующая серия ----------
   const [countdown, setCountdown] = useState<number | null>(null)
@@ -413,7 +413,7 @@ export const ViedeoWrapper = ({
       <p className={cl.title} style={{ color: `${theme === 'dark' ? 'lightgrey' : '#000'}` }}>
         {title}
       </p>
-      <div className={cl.video__wrapper} ref={refScreenfull}>
+      <div className={cl.video__wrapper} ref={fullscreenRef}>
         {src && playerReady ? (
           <>
             <ReactPlayer
@@ -445,14 +445,14 @@ export const ViedeoWrapper = ({
               onBufferEnd={() => setBuffering(false)}
               onPlay={() => {
                 setBuffering(false)
-                if (!usePayerStore.getState().playing) setPlaying(true)
+                if (!usePlayerStore.getState().playing) setPlaying(true)
               }}
               onPause={() => {
-                if (usePayerStore.getState().playing) setPlaying(false)
+                if (usePlayerStore.getState().playing) setPlaying(false)
               }}
               // eslint-disable-next-line @typescript-eslint/ban-ts-comment
               // @ts-ignore
-              ref={ref__player}
+              ref={playerRef}
               className={cl.video}
             />
             {buffering && (
@@ -488,9 +488,9 @@ export const ViedeoWrapper = ({
               </div>
             )}
             <ControlsVideo
-              ref__player={ref__player}
-              handle_screenfull={handle_screenfull}
-              handle_pip={handle_pip}
+              playerRef={playerRef}
+              toggleFullscreen={toggleFullscreen}
+              togglePip={togglePip}
               audioTracks={audioTracks}
               audioTrack={audioTrack}
               onAudio={chooseAudio}

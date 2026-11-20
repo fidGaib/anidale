@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 
-import { client } from '@/app/providers/apollo-client'
+import { client } from '@/shared/api/apollo-client'
 import { MAX_AUDIO_SIZE, Track, toTrack, useMusicStore } from '@/features/music/module'
 import { ADD_MUSIC, ALL_MUSIC, CREATE_MUSIC, MUSIC_BY_USER, REMOVE_MUSIC } from '@/shared/graphql/schema'
 import { UploadProgressEvent, toPercent } from '@/shared/lib/progress-fetch'

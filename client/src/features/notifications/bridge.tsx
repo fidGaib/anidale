@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 
-import { useRefreshStore } from '@/app/providers/routes/model'
+import { useRefreshStore } from '@/entities/session'
 import { useMessagesStore } from '@/features/messages'
 import { useSocket } from '@/shared/hooks/useSocket'
 

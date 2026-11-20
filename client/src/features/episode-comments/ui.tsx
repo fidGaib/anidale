@@ -2,7 +2,7 @@ import { useMutation, useQuery } from '@apollo/client'
 import { FormEvent, useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { useRefreshStore } from '@/app/providers/routes/model'
+import { useRefreshStore } from '@/entities/session'
 import { plural } from '@/features/anime-list'
 import {
   ADD_ANIME_EPISODE_COMMENT,

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
-import { useRefreshStore } from '@/app/providers/routes/model'
+import { useRefreshStore } from '@/entities/session'
 import { formatShort } from '@/shared/lib/time'
 import { ContextMenu, ContextMenuItem } from '@/shared/ui/context-menu'
 

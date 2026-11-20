@@ -2,8 +2,8 @@ import { useMutation, useQuery } from '@apollo/client'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { useDarkModeStore } from '@/app/module'
-import { useRefreshStore } from '@/app/providers/routes/model'
+import { useDarkModeStore } from '@/shared/lib/theme'
+import { useRefreshStore } from '@/entities/session'
 import Content from '@/shared/content'
 import { AnimeReleaseCardFragment, AnimeScheduleFieldsFragment } from '@/shared/graphql/gql/graphql'
 import {

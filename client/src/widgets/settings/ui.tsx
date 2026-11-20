@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import AvatarEditor from 'react-avatar-editor'
 import Dropzone from 'react-dropzone'
 
-import { useRefreshStore } from '@/app/providers/routes/model'
+import { useRefreshStore } from '@/entities/session'
 import { useSettingsStore } from '@/features/settings/module'
 import { CHANGE_PASSWORD, PROFILE, UPDATE_COVER, UPDATE_PROFILE, updateUserQuery } from '@/shared/graphql/schema'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'

@@ -1,19 +1,10 @@
-import { createContext, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { SOCKET_URL } from '@/shared/config'
 import { RealtimeSocket, realtimeUrl } from '@/shared/lib/realtime'
 
-import { useRefreshStore } from './routes/model'
-
-interface SocketContextType {
-  socket: RealtimeSocket | null
-  isConnected: boolean
-}
-
-export const SocketContext = createContext<SocketContextType>({
-  socket: null,
-  isConnected: false,
-})
+import { useRefreshStore } from '@/entities/session'
+import { SocketContext } from '@/shared/lib/socket-context'
 
 export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
   const [isConnected, setIsConnected] = useState(false)

@@ -2,9 +2,9 @@ import { useMutation } from '@apollo/client'
 import { useContext, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { SocketContext } from '@/app/providers/socket-context'
-import { useRefreshStore } from '@/app/providers/routes/model'
-import { usePayerStore } from '@/pages/watch/module'
+import { SocketContext } from '@/shared/lib/socket-context'
+import { useRefreshStore } from '@/entities/session'
+import { usePlayerStore } from '@/entities/player'
 import { CREATE_WATCH_PARTY, JOIN_WATCH_PARTY, LEAVE_WATCH_PARTY, SYNC_WATCH_PARTY } from '@/shared/graphql/schema'
 import { WatchPartyFieldsFragment } from '@/shared/graphql/gql/graphql'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
@@ -85,7 +85,7 @@ export const WatchPartyPanel = ({ releaseId, episodeId, code, setCode, openEpiso
     applying.current = true
     const elapsed = state.paused ? 0 : Math.max(0, (Date.now() - toTimestamp(state.updatedAt)) / 1000)
     const target = state.position + elapsed
-    const player = usePayerStore.getState()
+    const player = usePlayerStore.getState()
     if (Math.abs(player.playedSeconds - target) > DRIFT) player.seek(target, false)
     player.setPlaying(!state.paused)
     window.setTimeout(() => {
@@ -143,7 +143,7 @@ export const WatchPartyPanel = ({ releaseId, episodeId, code, setCode, openEpiso
     const send = () => {
       window.clearTimeout(timer)
       timer = window.setTimeout(() => {
-        const player = usePayerStore.getState()
+        const player = usePlayerStore.getState()
         void sync({
           variables: { code: party.code, episodeId: episodeRef.current, position: player.playedSeconds, paused: !player.playing },
         }).catch(() => {
@@ -151,7 +151,7 @@ export const WatchPartyPanel = ({ releaseId, episodeId, code, setCode, openEpiso
         })
       }, 150)
     }
-    const unsubscribe = usePayerStore.subscribe((state, prev) => {
+    const unsubscribe = usePlayerStore.subscribe((state, prev) => {
       if (applying.current) return
       if (state.playing !== prev.playing || state.seekVersion !== prev.seekVersion) send()
     })

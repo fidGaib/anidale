@@ -1,8 +1,8 @@
 import { Fragment, ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
-import { client } from '@/app/providers/apollo-client'
-import { useRefreshStore } from '@/app/providers/routes/model'
+import { client } from '@/shared/api/apollo-client'
+import { useRefreshStore } from '@/entities/session'
 import { CommunityAvatar, membersLabel } from '@/entities/community'
 import { Track, toTrack, useMusicStore } from '@/features/music/module'
 import { useOpenPost } from '@/features/post-viewer'

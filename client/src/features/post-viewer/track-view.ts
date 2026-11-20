@@ -1,4 +1,4 @@
-import { client } from '@/app/providers/apollo-client'
+import { client } from '@/shared/api/apollo-client'
 import { VIEW_POSTS } from '@/shared/graphql/schema'
 
 import { usePostSync } from './sync'

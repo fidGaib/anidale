@@ -2,12 +2,11 @@ import { useMutation, useQuery } from '@apollo/client'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
-import { useDarkModeStore } from '@/app/module'
-import { useRefreshStore } from '@/app/providers/routes/model'
-import { ViedeoWrapper } from '@/entities/watch'
+import { useDarkModeStore } from '@/shared/lib/theme'
+import { useRefreshStore } from '@/entities/session'
 import { EpisodeComments } from '@/features/episode-comments'
 import { WatchPartyPanel } from '@/features/watch-party'
-import { usePayerStore } from '@/pages/watch/module'
+import { VideoPlayer, usePlayerStore } from '@/entities/player'
 import { storageUrl } from '@/shared/config'
 import Content from '@/shared/content'
 import { ANIME_RELEASE, ANIME_WATCH_PROGRESS, SAVE_ANIME_WATCH_PROGRESS } from '@/shared/graphql/schema'
@@ -26,7 +25,7 @@ export const Watch = () => {
   const releaseId = Number(id)
   const theme = useDarkModeStore((store) => store.theme)
   const userId = useRefreshStore((store) => store.refreshData.id)
-  const playerDuration = usePayerStore((store) => store.duration)
+  const playerDuration = usePlayerStore((store) => store.duration)
   const validRelease = Number.isFinite(releaseId) && releaseId > 0
 
   const { data, loading, error } = useQuery(ANIME_RELEASE, {
@@ -160,7 +159,7 @@ export const Watch = () => {
             {resumeAt > 0 && (
               <p className={cl.resume}>Продолжаем с {formatMediaTime(resumeAt)} — серия откроется с места остановки</p>
             )}
-            <ViedeoWrapper
+            <VideoPlayer
               key={episode.id}
               title={title}
               src={

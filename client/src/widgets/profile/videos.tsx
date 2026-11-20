@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@apollo/client'
 import { useCallback, useEffect, useState } from 'react'
 
-import { useRefreshStore } from '@/app/providers/routes/model'
+import { useRefreshStore } from '@/entities/session'
 import { usePostSync } from '@/features/post-viewer'
 import { storageUrl } from '@/shared/config'
 import { pickVideoFile } from '@/shared/lib/video-source'

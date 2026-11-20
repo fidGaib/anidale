@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 
-import { useDarkModeStore } from '@/app/module'
+import { useDarkModeStore } from '@/shared/lib/theme'
 import darkLogo from '@/assets/images/dark_logo.png'
 import lightLogo from '@/assets/images/ligth_logo.png'
 import { MenuHeader, NotificationHeader, Search } from '@/features/header'

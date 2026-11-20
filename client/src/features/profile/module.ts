@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-import { client } from '@/app/providers/apollo-client'
+import { client } from '@/shared/api/apollo-client'
 import { toTrack } from '@/features/music/module'
 import { BOOKMARKS, POSTS, POSTS_BY_COMMUNITY, POST_BY_USER } from '@/shared/graphql/schema'
 import { UploadProgressEvent, toPercent } from '@/shared/lib/progress-fetch'

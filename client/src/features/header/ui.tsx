@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 
-import { useDarkModeStore } from '@/app/module'
-import { useRefreshStore } from '@/app/providers/routes/model'
+import { useDarkModeStore } from '@/shared/lib/theme'
+import { useRefreshStore } from '@/entities/session'
 import { useMessagesStore } from '@/features/messages'
 import { NotificationBell } from '@/features/notifications'
 import { assetUrl } from '@/shared/config'

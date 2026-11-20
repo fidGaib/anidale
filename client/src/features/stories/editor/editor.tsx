@@ -1,6 +1,6 @@
 import { DragEvent, PointerEvent, useEffect, useRef, useState } from 'react'
 
-import { useRefreshStore } from '@/app/providers/routes/model'
+import { useRefreshStore } from '@/entities/session'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
 import { Dialog } from '@/shared/ui/dialog'
 

@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 
-import { useDarkModeStore } from '@/app/module'
-import { useRefreshStore } from '@/app/providers/routes/model'
+import { useDarkModeStore } from '@/shared/lib/theme'
+import { useRefreshStore } from '@/entities/session'
 import { Track, useMusicStore } from '@/features/music/module'
 import Content from '@/shared/content'
 import { Btn } from '@/shared/ui/btn'

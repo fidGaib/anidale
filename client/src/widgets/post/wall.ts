@@ -1,4 +1,4 @@
-import type { WallKind } from '@/features/profile/types'
+import type { WallKind } from '@/features/profile'
 
 /**
  * Подходит ли только что опубликованный пост автора под открытую вкладку стены и поиск.

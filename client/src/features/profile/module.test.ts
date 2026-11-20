@@ -4,8 +4,8 @@ import { MAX_POST_TRACKS, usePostStore } from './module'
 import type { CreatePostFn } from './types'
 
 // Сеть и вход заменены заглушками: проверяется только логика черновика записи
-vi.mock('@/app/providers/apollo-client', () => ({ client: { query: vi.fn(), mutate: vi.fn() } }))
-vi.mock('@/app/providers/routes/model', () => {
+vi.mock('@/shared/api/apollo-client', () => ({ client: { query: vi.fn(), mutate: vi.fn() } }))
+vi.mock('@/entities/session', () => {
   const state = { refreshData: { id: 1, login: 'me', avatar: '' } }
   return { RefreshStore: { getState: () => state, subscribe: () => () => undefined } }
 })

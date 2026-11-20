@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { client } from '@/app/providers/apollo-client'
+import { client } from '@/shared/api/apollo-client'
 
 import { usePostSync } from './sync'
 import { FLUSH_DELAY_MS, resetTrackViewForTests, trackView } from './track-view'
 
-vi.mock('@/app/providers/apollo-client', () => ({
+vi.mock('@/shared/api/apollo-client', () => ({
   client: { mutate: vi.fn() },
 }))
 

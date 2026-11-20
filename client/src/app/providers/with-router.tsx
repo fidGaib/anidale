@@ -14,9 +14,9 @@ import { EmailConfirmationBanner } from '@/widgets/email-confirmation'
 import Header from '@/widgets/header'
 
 import GlobalStyles from '../globalStyles'
-import { useDarkModeStore } from '../module'
+import { useDarkModeStore } from '@/shared/lib/theme'
 import { darkTheme, lightTheme } from '../themes'
-import { client } from './apollo-client'
+import { client } from '@/shared/api/apollo-client'
 import { ErrorBoundary } from './error-boundary'
 import { SocketProvider } from './socket-context'
 

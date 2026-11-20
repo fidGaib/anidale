@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { client } from '@/app/providers/apollo-client'
+import { client } from '@/shared/api/apollo-client'
 
 import { Story, StoryGroup, useStoriesStore } from './module'
 
 // Сеть и вход заменены заглушками: проверяется только логика стора
-vi.mock('@/app/providers/apollo-client', () => ({
+vi.mock('@/shared/api/apollo-client', () => ({
   client: { query: vi.fn(), mutate: vi.fn() },
 }))
-vi.mock('@/app/providers/routes/model', () => {
+vi.mock('@/entities/session', () => {
   const state = { refreshData: { id: 1, login: 'me', avatar: '' } }
   return { RefreshStore: { getState: () => state, subscribe: () => () => undefined } }
 })

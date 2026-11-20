@@ -1,7 +1,7 @@
 import { useMutation } from '@apollo/client'
 import { DragEvent, useEffect, useMemo, useRef, useState } from 'react'
 
-import { useRefreshStore } from '@/app/providers/routes/model'
+import { useRefreshStore } from '@/entities/session'
 import { MusicPicker } from '@/features/music'
 import { VideoPicker } from '@/features/video-upload'
 import { CREATE_POST } from '@/shared/graphql/schema'

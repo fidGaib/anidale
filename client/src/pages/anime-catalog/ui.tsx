@@ -2,7 +2,7 @@ import { useQuery } from '@apollo/client'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
-import { useDarkModeStore } from '@/app/module'
+import { useDarkModeStore } from '@/shared/lib/theme'
 import Content from '@/shared/content'
 import { AnimeReleaseCardFragment } from '@/shared/graphql/gql/graphql'
 import { ANIME_CATALOG, ANIME_FILTERS } from '@/shared/graphql/schema'

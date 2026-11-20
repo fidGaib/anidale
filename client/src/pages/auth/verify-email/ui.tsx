@@ -2,7 +2,7 @@ import { useMutation } from '@apollo/client'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
-import { useRefreshStore } from '@/app/providers/routes/model'
+import { useRefreshStore } from '@/entities/session'
 import { RESEND_VERIFICATION, VERIFY_EMAIL } from '@/shared/graphql/schema'
 import Content from '@/shared/content'
 import { ButtonUI } from '@/shared/ui/button/ui'

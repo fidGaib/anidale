@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
-import { client } from '@/app/providers/apollo-client'
-import { RefreshStore } from '@/app/providers/routes/model'
+import { client } from '@/shared/api/apollo-client'
+import { RefreshStore } from '@/entities/session'
 import { useNotificationsStore } from '@/features/notifications/module'
 import { GET_USERS, REPOST_POST, SEND_MESSAGE } from '@/shared/graphql/schema'
 import { copyText } from '@/shared/lib/clipboard'

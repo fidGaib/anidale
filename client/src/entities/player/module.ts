@@ -1,7 +1,7 @@
 import { ChangeEvent, RefObject } from 'react'
 import { create } from 'zustand'
 
-interface ControlVideoTypes {
+interface PlayerState {
   playing: boolean
   volume: number
   muted: boolean
@@ -11,16 +11,16 @@ interface ControlVideoTypes {
   playedSeconds: number
   duration: number
   screenfull: boolean
-  handle__play: () => void
-  handle__volume: (e: ChangeEvent<HTMLInputElement>) => void
+  togglePlay: () => void
+  onVolumeInput: (e: ChangeEvent<HTMLInputElement>) => void
   toggleMute: () => void
   changeVolume: (delta: number) => void
-  handle__rate: (rate: number) => void
+  setRate: (rate: number) => void
   setBuffering: (value: boolean) => void
-  handle__progress: (state: ProgressState) => void
-  handle__duration: (seconds: number) => void
+  setProgress: (state: ProgressState) => void
+  setDuration: (seconds: number) => void
   resetProgress: () => void
-  handle_prodress_track: (seconds: string | number, ref__player: RefObject<Seekable>) => void
+  seekPlayer: (seconds: string | number, playerRef: RefObject<Seekable>) => void
   setPlaying: (playing: boolean) => void
   /** Растёт при каждой перемотке пользователем: совместный просмотр пересылает её остальным. */
   seekVersion: number
@@ -64,7 +64,7 @@ const persist = (key: string, value: number) => {
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max)
 const round = (value: number) => Math.round(value * 100) / 100
 
-export const usePayerStore = create<ControlVideoTypes>()((set, get) => ({
+export const usePlayerStore = create<PlayerState>()((set, get) => ({
   playing: false,
   // Не начинаем с нулевой громкости: иначе серия «не работает» без звука
   volume: readNumber(VOLUME_KEY, 1, 0, 1),
@@ -75,12 +75,12 @@ export const usePayerStore = create<ControlVideoTypes>()((set, get) => ({
   playedSeconds: 0,
   duration: 0,
   screenfull: false,
-  handle__play() {
+  togglePlay() {
     set(() => ({
       playing: !get().playing,
     }))
   },
-  handle__volume(e) {
+  onVolumeInput(e) {
     const volume = clamp(Number(e.target.value), 0, 1)
     persist(VOLUME_KEY, volume)
     set(() => ({
@@ -106,7 +106,7 @@ export const usePayerStore = create<ControlVideoTypes>()((set, get) => ({
       muted: volume === 0,
     }))
   },
-  handle__rate(rate) {
+  setRate(rate) {
     const playbackRate = clamp(rate, 0.25, 3)
     persist(RATE_KEY, playbackRate)
     set(() => ({ playbackRate }))
@@ -114,18 +114,18 @@ export const usePayerStore = create<ControlVideoTypes>()((set, get) => ({
   setBuffering(buffering) {
     set(() => ({ buffering }))
   },
-  handle__progress({ playedSeconds, loadedSeconds }) {
+  setProgress({ playedSeconds, loadedSeconds }) {
     set(() => ({ playedSeconds, loadedSeconds }))
   },
-  handle__duration(duration) {
+  setDuration(duration) {
     set(() => ({ duration }))
   },
   resetProgress() {
     set(() => ({ playedSeconds: 0, loadedSeconds: 1, duration: 0, buffering: false }))
   },
-  handle_prodress_track(seconds, ref__player) {
+  seekPlayer(seconds, playerRef) {
     const target = Number(seconds)
-    ref__player.current?.seekTo(target)
+    playerRef.current?.seekTo(target)
     set((state) => ({ seekVersion: state.seekVersion + 1, seekTarget: target, playedSeconds: target }))
   },
   setPlaying(playing) {

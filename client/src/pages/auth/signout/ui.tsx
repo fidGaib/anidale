@@ -2,7 +2,7 @@ import { useQuery } from '@apollo/client'
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 
-import { useRefreshStore } from '@/app/providers/routes/model'
+import { useRefreshStore } from '@/entities/session'
 import { SIGNOUT } from '@/shared/graphql/schema'
 
 export const Signout = () => {

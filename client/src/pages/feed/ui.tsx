@@ -1,4 +1,4 @@
-import { MeshBlockFeed } from '@/features/feed'
+import { MeshBlockFeed } from '@/widgets/feed'
 import Content from '@/shared/content'
 
 import cl from './ui.module.css'

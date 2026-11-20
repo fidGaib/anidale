@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-import { RefreshStore } from '@/app/providers/routes/model'
+import { RefreshStore } from '@/entities/session'
 
 /** Черновики: недописанный текст по собеседникам. Хранятся в localStorage отдельно для каждого пользователя. */
 const storageKey = (myId: number) => `anidale:drafts:${myId}`

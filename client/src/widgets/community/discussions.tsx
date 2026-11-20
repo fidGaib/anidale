@@ -2,7 +2,7 @@ import { useMutation, useQuery } from '@apollo/client'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { useRefreshStore } from '@/app/providers/routes/model'
+import { useRefreshStore } from '@/entities/session'
 import {
   ADD_DISCUSSION_MESSAGE,
   CREATE_DISCUSSION_TOPIC,

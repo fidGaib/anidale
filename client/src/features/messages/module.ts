@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 
-import { client } from '@/app/providers/apollo-client'
-import { RefreshStore } from '@/app/providers/routes/model'
+import { client } from '@/shared/api/apollo-client'
+import { RefreshStore } from '@/entities/session'
 import {
   CONVERSATIONS,
   CONVERSATION_SETTINGS,
