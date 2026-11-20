@@ -3,36 +3,52 @@ import { useState } from 'react'
 import { ProfileMusicList } from '@/features/music'
 import { StoriesRow } from '@/features/stories'
 import { assetUrl } from '@/shared/config'
-import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import Posts from '@/widgets/post'
 
+import { FeedAnimeSide, FeedAnimeStrip } from './anime-side'
 import cl from './ui.module.css'
 import { FeedVideos } from './videos'
 
-const meshBlock = [
-  { icon: assetUrl('icons/note.svg'), text: 'посты', layout: 1 },
-  { icon: assetUrl('icons/music.svg'), text: 'музыка', layout: 3 },
-  { icon: assetUrl('icons/video.svg'), text: 'видео', layout: 4 },
+const tabs = [
+  { icon: 'note.svg', text: 'Посты', layout: 1 },
+  { icon: 'music.svg', text: 'Музыка', layout: 3 },
+  { icon: 'video.svg', text: 'Видео', layout: 4 },
 ]
 
+/** Лента: истории, переключатель «посты / музыка / видео», справа — аниме (на узком экране — полоса постеров). */
 export const MeshBlockFeed = () => {
   const [layout, setLayout] = useState(1)
   return (
-    <>
-      <div className={cl.meshBlock}>
-        {meshBlock.map((mesh) => {
-          return (
-            <div key={mesh.icon} className={cl.mesh} onClick={() => setLayout(mesh.layout)}>
-              <ImageLoading src={mesh.icon} className={cl.meshIcon} />
-              <p>{mesh.text}</p>
-            </div>
-          )
-        })}
+    <div className={cl.layout}>
+      <div className={cl.main}>
+        <div className={`playground ${cl.stories}`}>
+          <StoriesRow />
+        </div>
+        <div className={cl.stripOnly}>
+          <FeedAnimeStrip />
+        </div>
+        <div className={`playground ${cl.tabs}`} role='tablist' aria-label='Что показывать'>
+          {tabs.map((tab) => (
+            <button
+              key={tab.layout}
+              type='button'
+              role='tab'
+              aria-selected={layout === tab.layout}
+              className={`${cl.tab} ${layout === tab.layout ? cl.tabActive : ''}`}
+              onClick={() => setLayout(tab.layout)}
+            >
+              <img src={assetUrl('icons/' + tab.icon)} alt='' />
+              {tab.text}
+            </button>
+          ))}
+        </div>
+        {layout === 1 && <Posts />}
+        {layout === 3 && <ProfileMusicList scope='all' canAdd={false} />}
+        {layout === 4 && <FeedVideos />}
       </div>
-      <StoriesRow />
-      {layout === 1 ? <Posts /> : <></>}
-      {layout === 3 ? <ProfileMusicList scope='all' canAdd={false} /> : <></>}
-      {layout === 4 ? <FeedVideos /> : <></>}
-    </>
+      <div className={cl.sideOnly}>
+        <FeedAnimeSide />
+      </div>
+    </div>
   )
 }

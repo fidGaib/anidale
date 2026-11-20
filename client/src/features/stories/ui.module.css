@@ -11,7 +11,7 @@
 }
 @media (min-width: 1600px) and (max-width: 3000px) {
   .row {
-    width: 70%;
+    width: var(--feed-post-width, 70%);
   }
 }
 .item {

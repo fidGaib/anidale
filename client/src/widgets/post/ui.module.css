@@ -24,7 +24,7 @@
 
 @media (min-width: 1600px) and (max-width: 3000px) {
   .wrapper {
-    width: 70%;
+    width: var(--feed-post-width, 70%);
   }
 }
 

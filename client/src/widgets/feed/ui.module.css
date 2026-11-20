@@ -1,27 +1,97 @@
-.meshBlock {
-  width: 100%;
-  justify-content: center;
-  display: flex;
-  margin-bottom: 5px;
+/* Лента: основная колонка и справа аниме; на узком экране — одна колонка */
+.layout {
+  /* Посты и истории в ленте во всю ширину колонки (на профиле они уже) */
+  --feed-post-width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  width: min(640px, 100% - 16px);
+  margin: 0 auto;
 }
-.mesh {
+
+.main {
+  min-width: 0;
+}
+
+.sideOnly {
+  display: none;
+}
+
+@media (min-width: 1100px) {
+  .layout {
+    grid-template-columns: minmax(0, 620px) 320px;
+    justify-content: center;
+    width: min(1000px, 100% - 32px);
+  }
+
+  .sideOnly {
+    display: block;
+  }
+
+  .stripOnly {
+    display: none;
+  }
+}
+
+.stories {
+  padding: 4px 0;
+}
+
+/* Переключатель «посты / музыка / видео»: сегменты, выбранный подсвечен */
+.tabs {
   display: flex;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 4px;
+}
+
+.tab {
+  display: flex;
+  flex: 1;
   align-items: center;
-  padding: 5px 10px;
+  justify-content: center;
+  gap: 7px;
+  height: 36px;
+  border: 0;
   border-radius: 8px;
-  margin: 0 5px;
-  cursor: pointer;
-}
-.mesh .meshIcon {
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  margin: 0;
-}
-.mesh .meshIcon p {
-  color: var(--color-text-main);
+  background: none;
+  color: #8a8a8a;
   font-family: var(--font-text-main);
-  font-size: var(--size-text-main);
-  padding-left: 10px;
-  font-weight: 500;
+  font-size: 14px;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.tab img {
+  width: 18px;
+  height: 18px;
+  filter: grayscale(1) opacity(0.6);
+}
+
+.tab:hover {
+  background: var(--hover);
+}
+
+.tabActive,
+.tabActive:hover {
+  background: rgba(165, 42, 42, 0.13);
+  color: var(--accent);
+  font-weight: bold;
+}
+
+.tabActive img {
+  filter: none;
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+
+
+.stories:empty {
+  display: none;
 }
