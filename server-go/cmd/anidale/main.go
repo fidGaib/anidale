@@ -3,6 +3,7 @@
 //	anidale                  запустить сервер (миграции применяются при старте)
 //	anidale migrate          только применить миграции
 //	anidale migrate status   показать, какие миграции применены
+//	anidale admin <логин>     выдать роль администратора (см. tools.go: backup, storage report|prune)
 package main
 
 import (
@@ -46,7 +47,7 @@ import (
 
 func main() {
 	if err := run(); err != nil {
-		slog.Error("сервер остановлен с ошибкой", "err", err)
+		slog.Error("завершено с ошибкой", "err", err)
 		os.Exit(1)
 	}
 }
@@ -85,6 +86,10 @@ func run() error {
 			return nil
 		}
 		return db.Migrate(ctx, pool, log)
+	}
+
+	if handled, err := runTool(ctx, pool, cfg, args); handled {
+		return err
 	}
 
 	if err := db.Migrate(ctx, pool, log); err != nil {

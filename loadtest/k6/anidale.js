@@ -22,7 +22,7 @@ import { Counter, Rate, Trend } from 'k6/metrics'
 const BASE_URL = __ENV.BASE_URL || 'http://localhost:5000'
 /** Несколько процессов сервера без балансировщика: BASE_URLS=http://localhost:5000,http://localhost:5001 */
 const BASE_URLS = (__ENV.BASE_URLS || BASE_URL).split(',').map((url) => url.trim())
-const TARGET = __ENV.TARGET || 'node'
+const TARGET = __ENV.TARGET || 'go'
 const PROFILE = __ENV.PROFILE || 'smoke'
 const RATE = Number(__ENV.RATE) || 100
 /** Профиль breakpoint: поток растёт от from до to страниц/с за seconds секунд. */
