@@ -1,17 +1,14 @@
 node_modules
 .env
-server/**/uploads/**/*
-server/src/schema/resolvers-types.ts
 /storage/*
 !/storage/.gitkeep
 !/storage/files-site/
-server/dist
-server/backups
+server-go/backups/
 client/playwright-report
 client/test-results
 client/blob-report
 target
-# Нагрузочные тесты: токены тестовых пользователей, создаются loadtest/seed.ts
+# Нагрузочные тесты: токены тестовых пользователей, создаются server-go/cmd/loadtest-seed
 loadtest/fixtures.json
 # Сборка Go-сервера
 server-go/bin/

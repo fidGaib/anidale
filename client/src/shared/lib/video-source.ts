@@ -6,7 +6,7 @@
  * телевизоров его не воспроизводят, им достаётся H.264. Пока видео не сжато, AV1-файла нет.
  */
 
-/** 10-битный AV1 Main с AAC в mp4 — именно так кодирует сервер (см. server/src/media/encode.ts). */
+/** 10-битный AV1 Main с AAC в mp4 — именно так кодирует сервер (SVT-AV1 в media/src/video.rs). */
 export const AV1_MIME = 'video/mp4; codecs="av01.0.08M.10, mp4a.40.2"'
 
 let av1Support: boolean | null = null

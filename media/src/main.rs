@@ -9,7 +9,7 @@
 //!   FFMPEG_PATH, FFPROBE_PATH   пути к ffmpeg и ffprobe, если их нет в PATH
 //!   AV1_PRESET (0–13, 6), AV1_CRF (1–63, 40)   скорость и качество SVT-AV1
 //!   MEDIA_TRANSCODE=off   не сжимать видео
-//!   HLS_GPU=amf           серии нарезаются на видеоядре AMD (HLS_GPU_SLOTS за раз), остальные — на процессоре
+//!   HLS_GPU=amf           AV1 серий кодирует видеоядро AMD (HLS_GPU_SLOTS серий за раз); без него — SVT-AV1 на процессоре
 //!   HLS_COPY=off          кодировать в AV1 и HEVC-исходники (по умолчанию HEVC копируется как есть)
 //!
 //! `anidale-media backfill` — один раз дополнить старые картинки файлами AVIF и вариантами по ширине.

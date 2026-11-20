@@ -3,7 +3,6 @@ package graph
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -49,17 +48,8 @@ func NewHandler(r *Resolver, production bool, log *slog.Logger) http.Handler {
 		return next(ctx)
 	})
 
-	// Ещё не перенесённые резолверы — заглушки gqlgen с panic("not implemented: …").
-	// Вместо «внутренней ошибки» клиент получает понятный ответ, остальные паники уходят в лог.
-	srv.SetRecoverFunc(func(ctx context.Context, p any) error {
-		if err, ok := p.(error); ok && strings.HasPrefix(err.Error(), "not implemented") {
-			field := graphql.GetFieldContext(ctx)
-			name := ""
-			if field != nil {
-				name = field.Field.Name
-			}
-			return apperr.New(fmt.Sprintf("Ещё не перенесено на Go-сервер: %s", name))
-		}
+	// Паника в резолвере: клиент получает «внутреннюю ошибку», подробности — в лог.
+	srv.SetRecoverFunc(func(_ context.Context, p any) error {
 		log.Error("паника в резолвере", "panic", p)
 		return errors.New("internal")
 	})

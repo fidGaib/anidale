@@ -1,16 +1,15 @@
 /**
- * Нагрузочный тест AniDale. Сервер — чёрный ящик: GraphQL по HTTP, поэтому тот же сценарий
- * без изменений гоняется против Node и против Go.
+ * Нагрузочный тест AniDale. Сервер — чёрный ящик: GraphQL по HTTP (раньше тот же сценарий гонялся и против Node).
  *
  * Одна итерация — один просмотр страницы: набор запросов, который шлёт настоящая страница клиента.
- * Тексты запросов — из ../queries.json (заморожены из клиента), данные — из ../fixtures.json (seed.ts).
+ * Тексты запросов — из ../queries.json (заморожены из клиента), данные — из ../fixtures.json (server-go/cmd/loadtest-seed).
  *
- *   k6 run -e TARGET=node -e PROFILE=load loadtest/k6/anidale.js
+ *   k6 run -e PROFILE=load loadtest/k6/anidale.js
  *
  * Переменные:
  *   BASE_URL — адрес сервера, по умолчанию http://localhost:5000 (мимо nginx: у него свой limit_req)
  *   BASE_URLS — несколько процессов через запятую: запросы делятся между ними по очереди
- *   TARGET   — метка для файла результатов: node, go…
+ *   TARGET   — метка для файла результатов (по умолчанию go)
  *   PROFILE  — smoke | load | stress | soak (см. PROFILES ниже)
  *   RATE     — для load/soak: просмотров страниц в секунду на плато
  */
