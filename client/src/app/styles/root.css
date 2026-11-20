@@ -3,6 +3,6 @@
   --size-text-main: 14px;
   --font-text-main: Calibri;
   --accent: brown;
-  /* Место под кнопку главного меню (лапка внизу по центру): контент и нижние панели над ней */
-  --dock-space: 78px;
+  /* Место под панель вкладок внизу экрана: контент и нижние панели — над ней */
+  --dock-space: calc(56px + env(safe-area-inset-bottom));
 }
