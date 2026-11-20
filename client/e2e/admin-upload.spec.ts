@@ -81,7 +81,7 @@ test('в админке видно, где загружать видео сер�
   await page.route('**/graphql', mockGraphql)
   await page.goto('/admin/anime')
 
-  await expect(page.getByRole('heading', { name: 'Управление каталогом' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Управление сайтом' })).toBeVisible()
   await expect(page.getByText('Видео серий загружается в «Серии и видео»')).toBeVisible()
 
   // Кнопка у релиза сразу открывает загрузку видео, а не список серий
