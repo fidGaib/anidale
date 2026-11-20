@@ -16,20 +16,10 @@ interface PawItem {
   badge?: number
 }
 
-/** Отпечаток лапы: подушечка и четыре пальца. */
-const PawIcon = () => (
-  <svg viewBox='0 0 64 64' aria-hidden='true' className={cl.pawIcon}>
-    <ellipse cx='32' cy='42' rx='14' ry='12' />
-    <ellipse cx='14' cy='26' rx='6' ry='8' transform='rotate(-20 14 26)' />
-    <ellipse cx='26' cy='16' rx='6' ry='8' transform='rotate(-6 26 16)' />
-    <ellipse cx='38' cy='16' rx='6' ry='8' transform='rotate(6 38 16)' />
-    <ellipse cx='50' cy='26' rx='6' ry='8' transform='rotate(20 50 26)' />
-  </svg>
-)
-
 /**
- * Главное меню: кнопка-лапка внизу по центру. При наведении (или нажатии на телефоне) пункты
- * «вышагивают» вверх цепочкой следов — по очереди, то левой, то правой лапой.
+ * Главное меню: кнопка внизу по центру. При наведении (или нажатии на телефоне) пункты — следы лап —
+ * по очереди выходят радугой над кнопкой: слева направо, то левой, то правой лапой.
+ * Подписей нет: название пункта — во всплывающей подсказке и для экранного диктора.
  */
 export const PawMenu = () => {
   const refreshData = useRefreshStore((state) => state.refreshData)
@@ -85,27 +75,41 @@ export const PawMenu = () => {
   return (
     <div className={cl.dock} ref={dockRef} data-open={open || undefined}>
       <nav aria-label='Главное меню'>
-        <ul id={listId} className={cl.trail} style={{ '--count': items.length } as CSSProperties}>
+        <ul id={listId} className={cl.arc} style={{ '--count': items.length } as CSSProperties}>
           {items.map((item, i) => {
-            const side = i % 2 === 0 ? cl.left : cl.right
-            const content = (
-              <>
-                <span className={`playground ${cl.print}`}>
-                  <img src={assetUrl('icons/' + item.icon)} alt='' />
-                  {item.badge ? <span className={cl.badge}>{item.badge > 99 ? '99+' : item.badge}</span> : null}
-                </span>
-                <span className={`playground ${cl.label}`}>{item.text}</span>
-              </>
+            // Место на дуге: 180° — левый край радуги, 0° — правый
+            const angle = items.length > 1 ? 180 - (i * 180) / (items.length - 1) : 90
+            const print = (
+              <span className={`playground ${cl.print}`}>
+                <img src={assetUrl('icons/' + item.icon)} alt='' />
+                {item.badge ? <span className={cl.badge}>{item.badge > 99 ? '99+' : item.badge}</span> : null}
+              </span>
             )
             return (
-              <li key={item.text} className={`${cl.step} ${side}`} style={{ '--i': i } as CSSProperties}>
+              <li
+                key={item.text}
+                className={`${cl.step} ${i % 2 === 0 ? cl.left : cl.right}`}
+                style={{ '--i': i, '--a': `${angle}deg` } as CSSProperties}
+              >
                 {item.link ? (
-                  <Link to={item.link} className={cl.action} onClick={() => setOpen(false)}>
-                    {content}
+                  <Link
+                    to={item.link}
+                    className={cl.action}
+                    title={item.text}
+                    aria-label={item.text}
+                    onClick={() => setOpen(false)}
+                  >
+                    {print}
                   </Link>
                 ) : (
-                  <button type='button' className={cl.action} onClick={item.onClick}>
-                    {content}
+                  <button
+                    type='button'
+                    className={cl.action}
+                    title={item.text}
+                    aria-label={item.text}
+                    onClick={item.onClick}
+                  >
+                    {print}
                   </button>
                 )}
               </li>
@@ -115,13 +119,13 @@ export const PawMenu = () => {
       </nav>
       <button
         type='button'
-        className={cl.paw}
+        className={`playground ${cl.menuButton}`}
         aria-label='Главное меню'
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => setOpen((value) => !value)}
       >
-        <PawIcon />
+        <img className={cl.menuIcon} src={assetUrl('icons/menu.svg')} alt='' />
         {signedIn && unread > 0 && <span className={cl.badge}>{unread > 99 ? '99+' : unread}</span>}
       </button>
     </div>
