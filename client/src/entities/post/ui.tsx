@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { useDarkModeStore } from '@/shared/lib/theme'
 import { useRefreshStore } from '@/entities/session'
 import { CommunityAvatar } from '@/entities/community'
-import { assetUrl, storageUrl } from '@/shared/config'
+import { storageUrl } from '@/shared/config'
 import { SAVE_VIDEO } from '@/shared/graphql/schema'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
@@ -13,6 +13,7 @@ import { imageSrcSet, imageUrl } from '@/shared/lib/image-source'
 import { openPhotos } from '@/shared/lib/photo-viewer'
 import { VideoFiles, pickVideoFile } from '@/shared/lib/video-source'
 
+import { CommentIcon, HeartIcon, ShareIcon, ViewsIcon } from './action-icons'
 import cl from './ui.module.css'
 
 interface PostOwnerData {
@@ -76,26 +77,35 @@ export const PostActionWrapp = ({
 }: ActionProps) => {
   return (
     <div className={cl.wrappActions}>
-      <div
+      <button
+        type='button'
         className={`${cl.icon} ${liked ? cl.liked : ''}`}
         title={canLike ? (liked ? 'Убрать лайк' : 'Нравится') : 'Войдите, чтобы ставить лайки'}
+        aria-pressed={liked}
+        aria-disabled={!canLike}
         onClick={canLike ? onLike : undefined}
       >
-        <ImageLoading src={assetUrl('icons/like.svg')} alt='anidale like icon' />
+        <HeartIcon filled={liked} />
         <span className={cl.count}>{likesCount > 0 ? likesCount : ''}</span>
-      </div>
-      <div className={`${cl.icon} ${commentsOpen ? cl.iconActive : ''}`} title='Комментарии' onClick={onToggleComments}>
-        <ImageLoading src={assetUrl('icons/comm.svg')} alt='anidale comments icon' />
+      </button>
+      <button
+        type='button'
+        className={`${cl.icon} ${commentsOpen ? cl.iconActive : ''}`}
+        title='Комментарии'
+        aria-expanded={commentsOpen}
+        onClick={onToggleComments}
+      >
+        <CommentIcon />
         <span className={cl.count}>{commentsCount > 0 ? commentsCount : ''}</span>
-      </div>
+      </button>
       {onShare && (
-        <div className={cl.icon} title='Поделиться' onClick={onShare}>
-          <span className={cl.glyph}>↪</span>
+        <button type='button' className={cl.icon} title='Поделиться' onClick={onShare}>
+          <ShareIcon />
           <span className={cl.count}>{repostsCount > 0 ? repostsCount : ''}</span>
-        </div>
+        </button>
       )}
       <div className={`${cl.icon} ${cl.views}`} title='Просмотры'>
-        <span className={cl.glyph}>👁</span>
+        <ViewsIcon />
         <span className={cl.count}>{views}</span>
       </div>
     </div>
