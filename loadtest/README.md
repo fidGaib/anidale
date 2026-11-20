@@ -1,41 +1,40 @@
 # Нагрузочные тесты
 
-Сервер для тестов — чёрный ящик: GraphQL по HTTP. Поэтому один и тот же сценарий гоняется
-против нынешнего Node-сервера и против будущего Go-сервера, а результаты сравниваются один к одному.
+Сервер для тестов — чёрный ящик: GraphQL по HTTP. Тот же сценарий гонялся против прежнего Node-сервера
+(разделы «Node» ниже — его итоги; сам сервер удалён), теперь — против Go-сервера.
 
 | Файл | Что делает |
 |---|---|
 | `extract-queries.mjs` | замораживает тексты запросов клиента в `queries.json` — оба сервера получают одинаковые запросы |
-| `seed.ts` | заполняет базу тестовыми данными, пишет `fixtures.json` (id и токены сессий, в git не попадает) |
+| `server-go/cmd/loadtest-seed` | заполняет базу тестовыми данными, пишет `fixtures.json` (id и токены сессий, в git не попадает) |
 | `k6/anidale.js` | сценарий k6: одна итерация — один просмотр страницы с теми же запросами, что шлёт клиент |
 | `compare.mjs` | таблица по итогам одного прогона или сравнение двух |
 | `sample-process.ps1` | память и процессор процесса сервера во время теста, в CSV |
 | `sample-machine.ps1` | кто съедает процессор машины: node, postgres, k6, memurai |
-| `results/` | итоги прогонов |
+| `results/` | итоги прогонов (в git не попадают) |
 
 ## Как запускать
 
 Нужен [k6](https://k6.io) (`winget install GrafanaLabs.k6`).
 
 ```powershell
-cd server; npx vite-node ../loadtest/seed.ts; cd ..
+cd server-go; go run ./cmd/loadtest-seed; cd ..
 ```
 
 ```powershell
-cd server; npm run build; $env:MEDIA_TRANSCODE = 'off'; node scripts/start.mjs --prod dist/index.js
+cd server-go; go build -o binanidale.exe .cmdanidale; .inanidale.exe
 ```
 
 ```powershell
-k6 run -e TARGET=node -e PROFILE=load loadtest/k6/anidale.js
+k6 run -e TARGET=go -e PROFILE=load loadtest/k6/anidale.js
 ```
 
 ```powershell
-node loadtest/compare.mjs loadtest/results/node-load-<время>.json loadtest/results/go-load-<время>.json
+node loadtest/compare.mjs loadtest/results/go-load-<время1>.json loadtest/results/go-load-<время2>.json
 ```
 
 Тест идёт прямо на `:5000`, мимо nginx: у nginx свой `limit_req`, он мерил бы сам себя.
-Сервер — собранный (`--prod`), а не `npm run dev`: dev-режим компилирует TypeScript на лету и следит за файлами.
-`MEDIA_TRANSCODE=off`, чтобы сжатие видео не забирало процессор посреди замера.
+Сервис media на время замера не запускайте: нарезка видео забирала бы процессор посреди замера.
 
 Профили (`-e PROFILE=…`):
 
@@ -84,7 +83,7 @@ Socket.IO (сообщения в реальном времени, «печата
 
 - **`_count` у Prisma** (лайки, комментарии, репосты в ленте, на стене, в поиске) присоединял
   `GROUP BY` по *всей* таблице `Like` и `Comment` ради 15 постов страницы: за минуту — ~200 млн прочитанных строк лайков.
-  Теперь счётчики считаются одним запросом по id страницы (`server/src/api/post/queries.ts`, `postCounts`), по индексам;
+  Теперь счётчики считаются одним запросом по id страницы (`postCounts`), по индексам;
   добавлен индекс `Post.repostOfId` (миграция `20261119000000_post_repost_index`).
 - **`VIEW_POSTS`**: вместо отдельной транзакции на каждый пост — один запрос
   (`INSERT … ON CONFLICT DO NOTHING RETURNING` + рост `views` только у новых записей, строки блокируются по возрастанию id).
@@ -93,7 +92,7 @@ Socket.IO (сообщения в реальном времени, «печата
   (PostgreSQL 17+; на 16 — обычный `lower()`). Триграммный индекс не помог бы: слова из теста есть в 65% постов.
 - **Главная аниме**: франшизы собираются одним запросом вместо двух на каждую франшизу.
 
-Условия обоих прогонов одинаковые: 1 процесс, `DB_POOL_SIZE=40`, свежий `seed.ts` + `VACUUM ANALYZE` перед каждым прогоном,
+Условия обоих прогонов одинаковые: 1 процесс, `DB_POOL_SIZE=40`, свежий сид + `VACUUM ANALYZE` перед каждым прогоном,
 короткий `smoke` для прогрева. «До» — та же сборка с прежними запросами.
 
 | Прогон | До | После |
@@ -119,12 +118,11 @@ p95 операций на `steady` 200 страниц/с:
 и в его хвост попала перегрузка при намного большем потоке. Сравнивать по `breakpoint` стоит предел и пропускную способность.
 
 Теперь при 200 страницах/с node тратит процессора больше, чем PostgreSQL: дальше предел ставит уже сам сервер,
-и сравнение с Go станет показательным. Итоги: `results/node-before-*` и `results/node-after-*`
-(`node loadtest/compare.mjs results/node-before-steady-….json results/node-after-steady-….json`).
+и сравнение с Go станет показательным.
 
 ## Чтобы сравнение с Go было честным
 
-- та же база и тот же `seed.ts` (данные детерминированы), тот же `queries.json`;
+- та же база и тот же сид (данные детерминированы), тот же `queries.json`;
 - Go-сервер принимает те же refresh-токены: та же таблица `Token` и тот же `JWT_REFRESH_SECRET`;
 - тот же размер пула соединений, что у Node в сравниваемом прогоне;
 - одинаковые профили, `TARGET=go` в имени результата, ничего тяжёлого в фоне;

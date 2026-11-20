@@ -20,3 +20,6 @@ search/index/
 # Токен администратора для loadtest/import-anime.mjs и его состояние
 loadtest/.anidale-token
 loadtest/import-state.json
+
+# Итоги нагрузочных прогонов
+loadtest/results/
