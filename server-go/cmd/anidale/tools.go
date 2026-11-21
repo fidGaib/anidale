@@ -6,12 +6,15 @@ package main
 //	anidale backup                     pg_dump базы и архив хранилища (BACKUP_DIR, BACKUP_KEEP_DAYS, BACKUP_DB_ONLY, PG_DUMP)
 //	anidale storage report             место по папкам хранилища; код 1, если больше STORAGE_WARN_GB (20)
 //	anidale storage prune [--apply]    видео и каталоги HLS, на которые не ссылается база (старше PRUNE_HOURS, 24 ч)
+//	anidale storage s3-sync [--remove] [папки…]  отправить файлы с диска в бакет S3; --remove — потом удалить с диска
+//	anidale storage s3-cors <origin…>  разрешить сайту читать бакет из браузера (CORS)
 
 import (
 	"context"
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"net/url"
 	"os"
 	"os/exec"
@@ -26,6 +29,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"anidale/internal/config"
+	"anidale/internal/platform/storage"
 )
 
 func envInt(key string, fallback int) int {
@@ -349,8 +353,58 @@ func runTool(ctx context.Context, pool *pgxpool.Pool, cfg *config.Config, args [
 			return true, storageReport(cfg)
 		case len(args) > 1 && args[1] == "prune":
 			return true, storagePrune(ctx, pool, cfg, len(args) > 2 && args[2] == "--apply")
+		case len(args) > 1 && args[1] == "s3-sync":
+			return true, s3Sync(ctx, cfg, args[2:])
+		case len(args) > 2 && args[1] == "s3-cors":
+			files := storage.New(cfg.StorageDir, slog.Default())
+			if err := files.UseS3(cfg.S3); err != nil {
+				return true, err
+			}
+			return true, files.AllowOrigins(ctx, args[2:])
 		}
-		return true, errors.New("использование: anidale storage report | anidale storage prune [--apply]")
+		return true, errors.New("использование: anidale storage report | prune [--apply] | s3-sync [--remove] [папки…] | s3-cors <origin…>")
 	}
 	return false, nil
+}
+
+// s3Sync переносит хранилище в бакет: файл, который уже там с тем же размером, не загружается заново,
+// поэтому команду можно прерывать и запускать снова. Без папок — все, кроме временных (tmp, anime/incoming).
+func s3Sync(ctx context.Context, cfg *config.Config, args []string) error {
+	remove := false
+	var dirs []string
+	for _, a := range args {
+		if a == "--remove" {
+			remove = true
+		} else {
+			dirs = append(dirs, a)
+		}
+	}
+	files := storage.New(cfg.StorageDir, slog.Default())
+	if err := files.UseS3(cfg.S3); err != nil {
+		return err
+	}
+	if len(dirs) == 0 {
+		entries, err := os.ReadDir(cfg.StorageDir)
+		if err != nil {
+			return err
+		}
+		for _, e := range entries {
+			if e.IsDir() && e.Name() != "tmp" && e.Name() != "files-site" {
+				dirs = append(dirs, e.Name())
+			}
+		}
+	}
+	var count, total int64
+	started, last := time.Now(), time.Now()
+	err := files.Sync(ctx, dirs, remove, func(rel string, size int64) {
+		count++
+		total += size
+		if time.Since(last) > 5*time.Second {
+			last = time.Now()
+			fmt.Printf("%d файлов, %.1f ГБ, %.0f МБ/с — %s\n", count, float64(total)/(1<<30),
+				float64(total)/(1<<20)/time.Since(started).Seconds(), rel)
+		}
+	})
+	fmt.Printf("Готово: %d файлов, %.1f ГБ\n", count, float64(total)/(1<<30))
+	return err
 }

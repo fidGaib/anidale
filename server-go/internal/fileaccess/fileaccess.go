@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"path"
 	"strconv"
 	"strings"
@@ -211,12 +212,14 @@ func (s *Service) AuthHandler() http.Handler {
 }
 
 // FileHandler — /storage/… при разработке, когда файлы отдаёт сам сервер, а не nginx.
-func (s *Service) FileHandler(root string) http.Handler {
+// Файла нет на диске, но есть бакет — перенаправление туда (права уже проверены).
+func (s *Service) FileHandler(files *storage.Root) http.Handler {
+	root := files.Full(".")
 	// Плейлисты и сегменты HLS: без этого Safari не узнает плейлист, а остальные получат text/plain
 	_ = mime.AddExtensionType(".m3u8", "application/vnd.apple.mpegurl")
 	_ = mime.AddExtensionType(".m4s", "video/iso.segment")
 	_ = mime.AddExtensionType(".avif", "image/avif")
-	files := http.FileServer(http.Dir(root))
+	server := http.FileServer(http.Dir(root))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rel := relFromURL(r.URL.Path)
 		if rel == "" || !s.Allowed(r.Context(), rel, s.users.OptionalID(r.Context())) {
@@ -228,8 +231,14 @@ func (s *Service) FileHandler(root string) http.Handler {
 			http.NotFound(w, r)
 			return
 		}
+		if _, err := os.Stat(files.Full(rel)); err != nil {
+			if u := files.PublicURL(rel); u != "" {
+				http.Redirect(w, r, u, http.StatusFound)
+				return
+			}
+		}
 		r2 := r.Clone(r.Context())
 		r2.URL.Path = "/" + rel
-		files.ServeHTTP(w, r2)
+		server.ServeHTTP(w, r2)
 	})
 }

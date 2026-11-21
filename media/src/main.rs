@@ -7,9 +7,10 @@
 //!   STORAGE_DIR      корень хранилища (тот же, что у Go-сервера), обязательно
 //!   MEDIA_ADDR       адрес gRPC, по умолчанию 127.0.0.1:50051 — только локальная машина
 //!   FFMPEG_PATH, FFPROBE_PATH   пути к ffmpeg и ffprobe, если их нет в PATH
-//!   AV1_PRESET (0–13, 6), AV1_CRF (1–63, 40)   скорость и качество SVT-AV1
+//!   AV1_PRESET (0–13, 8), AV1_CRF (1–63, 34)   скорость и качество SVT-AV1
 //!   MEDIA_TRANSCODE=off   не сжимать видео
 //!   HLS_GPU=amf           AV1 серий кодирует видеоядро AMD (HLS_GPU_SLOTS серий за раз); без него — SVT-AV1 на процессоре
+//!   STORAGE_PUBLIC_URL    публичный адрес бакета S3: серии, которых нет на диске, читаются оттуда
 //!   HLS_COPY=off          кодировать в AV1 и HEVC-исходники (по умолчанию HEVC копируется как есть)
 //!
 //! `anidale-media backfill` — один раз дополнить старые картинки файлами AVIF и вариантами по ширине.
@@ -350,8 +351,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let tools = video::Tools {
         ffmpeg: std::env::var("FFMPEG_PATH").unwrap_or_else(|_| "ffmpeg".into()),
         ffprobe: std::env::var("FFPROBE_PATH").unwrap_or_else(|_| "ffprobe".into()),
-        av1_preset: env_int("AV1_PRESET", 6, 0, 13),
-        av1_crf: env_int("AV1_CRF", 40, 1, 63),
+        av1_preset: env_int("AV1_PRESET", 8, 0, 13),
+        av1_crf: env_int("AV1_CRF", 34, 1, 63),
         hls_copy: std::env::var("HLS_COPY").map(|v| v.trim() != "off").unwrap_or(true),
         gpu: (std::env::var("HLS_GPU").map(|v| v.trim() == "amf").unwrap_or(false))
             .then(|| Arc::new(Semaphore::new(env_int("HLS_GPU_SLOTS", 1, 1, 4) as usize))),

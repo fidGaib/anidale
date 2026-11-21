@@ -1,0 +1,332 @@
+package storage
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"mime"
+	"net/url"
+	"os"
+	"path"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/minio/minio-go/v7"
+	"github.com/minio/minio-go/v7/pkg/cors"
+	"github.com/minio/minio-go/v7/pkg/credentials"
+)
+
+// S3Config — бакет, где файлы живут постоянно. Локальный каталог тогда — только рабочий: загрузки,
+// нарезка и сжатие идут на диске, готовый файл уходит в бакет и с диска удаляется.
+type S3Config struct {
+	Endpoint  string // s3.ru-7.storage.selcloud.ru
+	Region    string
+	Bucket    string
+	AccessKey string
+	SecretKey string
+	// PublicURL — адрес, по которому бакет открыт на чтение (домен Selectel). Через него nginx и сервер
+	// отдают файлы, а клиент берёт публичные папки напрямую.
+	PublicURL string
+}
+
+func (c S3Config) Enabled() bool {
+	return c.Endpoint != "" && c.Bucket != "" && c.AccessKey != "" && c.SecretKey != ""
+}
+
+type remote struct {
+	c         *minio.Client
+	bucket    string
+	publicURL string
+}
+
+func init() {
+	// Без этого плейлисты HLS ушли бы в бакет как application/octet-stream, и Safari бы их не открыл
+	_ = mime.AddExtensionType(".m3u8", "application/vnd.apple.mpegurl")
+	_ = mime.AddExtensionType(".m4s", "video/iso.segment")
+	_ = mime.AddExtensionType(".avif", "image/avif")
+	_ = mime.AddExtensionType(".vtt", "text/vtt")
+	_ = mime.AddExtensionType(".webp", "image/webp")
+	_ = mime.AddExtensionType(".mp4", "video/mp4")
+}
+
+// UseS3 подключает бакет. Без него Root работает только с диском, как раньше.
+func (r *Root) UseS3(cfg S3Config) error {
+	if !cfg.Enabled() {
+		return nil
+	}
+	endpoint := strings.TrimPrefix(strings.TrimPrefix(cfg.Endpoint, "https://"), "http://")
+	c, err := minio.New(endpoint, &minio.Options{
+		Creds:  credentials.NewStaticV4(cfg.AccessKey, cfg.SecretKey, ""),
+		Secure: !strings.HasPrefix(cfg.Endpoint, "http://"),
+		Region: cfg.Region,
+	})
+	if err != nil {
+		return err
+	}
+	r.s3 = &remote{c: c, bucket: cfg.Bucket, publicURL: strings.TrimRight(cfg.PublicURL, "/")}
+	return nil
+}
+
+// Remote — подключён ли бакет.
+func (r *Root) Remote() bool { return r.s3 != nil }
+
+// PublicURL — адрес файла в бакете ("" — бакета нет).
+func (r *Root) PublicURL(rel string) string {
+	if r.s3 == nil || r.s3.publicURL == "" {
+		return ""
+	}
+	return r.s3.publicURL + "/" + (&url.URL{Path: rel}).EscapedPath()
+}
+
+func contentType(rel string) string {
+	if t := mime.TypeByExtension(path.Ext(rel)); t != "" {
+		return t
+	}
+	// Файлы без расширения (вложения сообщений) — только на скачивание
+	return "application/octet-stream"
+}
+
+func (r *Root) upload(ctx context.Context, rel string) error {
+	opts := minio.PutObjectOptions{ContentType: contentType(rel)}
+	// Плейлисты меняются при перенарезке, остальное с тем же именем не меняется никогда
+	if path.Ext(rel) == ".m3u8" {
+		opts.CacheControl = "public, max-age=60"
+	} else {
+		opts.CacheControl = "public, max-age=31536000, immutable"
+	}
+	_, err := r.s3.c.FPutObject(ctx, r.s3.bucket, rel, r.Full(rel), opts)
+	return err
+}
+
+// Publish отправляет готовые файлы и каталоги (HLS) в бакет и удаляет их с диска. Без бакета ничего не делает.
+// Отсутствующий на диске путь пропускается: значит, он уже в бакете или его не было.
+func (r *Root) Publish(ctx context.Context, rels ...string) error {
+	if r.s3 == nil {
+		return nil
+	}
+	for _, rel := range rels {
+		if rel = Clean(rel); rel == "" {
+			continue
+		}
+		info, err := os.Stat(r.Full(rel))
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if !info.IsDir() {
+			if err := r.upload(ctx, rel); err != nil {
+				return fmt.Errorf("загрузка %s в бакет: %w", rel, err)
+			}
+			r.removeLocal(rel)
+			continue
+		}
+		var files []string
+		err = filepath.WalkDir(r.Full(rel), func(p string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return err
+			}
+			sub, err := filepath.Rel(r.dir, p)
+			if err == nil {
+				files = append(files, filepath.ToSlash(sub))
+			}
+			return err
+		})
+		if err != nil {
+			return err
+		}
+		// Плейлисты — последними: пока сегменты не залиты, плеер не должен увидеть новый плейлист
+		for _, last := range []bool{false, true} {
+			for _, f := range files {
+				if (path.Ext(f) == ".m3u8") != last {
+					continue
+				}
+				if err := r.upload(ctx, f); err != nil {
+					return fmt.Errorf("загрузка %s в бакет: %w", f, err)
+				}
+			}
+		}
+		if err := os.RemoveAll(r.Full(rel)); err != nil {
+			r.log.Warn("каталог в бакете, но с диска не удалился", "dir", rel, "err", err)
+		}
+	}
+	return nil
+}
+
+// PublishImage — Publish для картинки по пути без расширения: webp, AVIF, варианты и оригинал.
+func (r *Root) PublishImage(ctx context.Context, stem string) error {
+	if r.s3 == nil || Clean(stem) == "" {
+		return nil
+	}
+	return r.Publish(ctx, append(ImageFiles(stem), localOriginals(r.dir, stem)...)...)
+}
+
+// PublishAsync — Publish в фоне для вызовов, которым незачем ждать загрузки (видео перед сжатием).
+// Ошибка — в журнал: файл остаётся на диске и будет отправлен при следующей попытке (s3-sync).
+func (r *Root) PublishAsync(rels ...string) {
+	if r.s3 == nil {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Hour)
+		defer cancel()
+		if err := r.Publish(ctx, rels...); err != nil {
+			r.log.Error("не удалось отправить файлы в бакет", "files", rels, "err", err)
+		}
+	}()
+}
+
+// Copy — загрузить файл в бакет, оставив его на диске (исходник видео: он ещё нужен для сжатия,
+// а смотреть его можно уже сейчас).
+func (r *Root) Copy(ctx context.Context, rel string) error {
+	if r.s3 == nil || Clean(rel) == "" {
+		return nil
+	}
+	return r.upload(ctx, Clean(rel))
+}
+
+// Local — файл на диске: если его там нет, он скачивается из бакета (видео для перенарезки).
+func (r *Root) Local(ctx context.Context, rel string) (string, error) {
+	clean := Clean(rel)
+	if clean == "" {
+		return "", errors.New("неверный путь в хранилище")
+	}
+	full := r.Full(clean)
+	if _, err := os.Stat(full); err == nil || r.s3 == nil {
+		return full, nil
+	}
+	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+		return "", err
+	}
+	if err := r.s3.c.FGetObject(ctx, r.s3.bucket, clean, full, minio.GetObjectOptions{}); err != nil {
+		return "", fmt.Errorf("скачивание %s из бакета: %w", clean, err)
+	}
+	return full, nil
+}
+
+func (r *Root) removeLocal(rel string) {
+	if err := os.Remove(r.Full(rel)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		go r.retryRemove(rel, err)
+	}
+}
+
+// removeRemote удаляет объекты из бакета; prefix — каталог целиком (HLS).
+func (r *Root) removeRemote(keys []string, prefix string) {
+	if r.s3 == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	objects := make(chan minio.ObjectInfo)
+	go func() {
+		defer close(objects)
+		for _, k := range keys {
+			objects <- minio.ObjectInfo{Key: k}
+		}
+		if prefix != "" {
+			for o := range r.s3.c.ListObjects(ctx, r.s3.bucket, minio.ListObjectsOptions{Prefix: prefix, Recursive: true}) {
+				if o.Err != nil {
+					r.log.Error("не удалось перечислить каталог в бакете", "dir", prefix, "err", o.Err)
+					break
+				}
+				objects <- o
+			}
+		}
+	}()
+	for e := range r.s3.c.RemoveObjects(ctx, r.s3.bucket, objects, minio.RemoveObjectsOptions{}) {
+		if e.Err != nil {
+			r.log.Error("не удалось удалить файл из бакета", "file", e.ObjectName, "err", e.Err)
+		}
+	}
+}
+
+// remoteOriginals — оригиналы картинки в бакете (<stem>-orig.*).
+func (r *Root) remoteOriginals(stem string) []string {
+	if r.s3 == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	var out []string
+	for o := range r.s3.c.ListObjects(ctx, r.s3.bucket, minio.ListObjectsOptions{Prefix: stem + "-orig."}) {
+		if o.Err != nil {
+			r.log.Error("не удалось найти оригинал картинки в бакете", "stem", stem, "err", o.Err)
+			break
+		}
+		out = append(out, o.Key)
+	}
+	return out
+}
+
+// Sync отправляет в бакет всё, что лежит на диске в каталогах dirs (перенос старого хранилища,
+// досылка после сбоев). Временные и недокачанные файлы пропускаются. progress — после каждого файла.
+func (r *Root) Sync(ctx context.Context, dirs []string, remove bool, progress func(rel string, size int64)) error {
+	if r.s3 == nil {
+		return errors.New("бакет не настроен (S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY, S3_SECRET_KEY)")
+	}
+	for _, dir := range dirs {
+		err := filepath.WalkDir(r.Full(dir), func(p string, d fs.DirEntry, err error) error {
+			if errors.Is(err, os.ErrNotExist) {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			name := d.Name()
+			if d.IsDir() {
+				// Служебные каталоги (.a480-new перенарезки) и загрузки, ещё не привязанные к серии
+				sub, _ := filepath.Rel(r.dir, p)
+				if p != r.Full(dir) && (strings.HasPrefix(name, ".") || filepath.ToSlash(sub) == "anime/incoming") {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			if strings.HasPrefix(name, ".") || strings.HasSuffix(name, ".part") || strings.HasSuffix(name, ".tmp") {
+				return nil
+			}
+			sub, err := filepath.Rel(r.dir, p)
+			if err != nil {
+				return err
+			}
+			rel := filepath.ToSlash(sub)
+			info, err := d.Info()
+			if err != nil {
+				return err
+			}
+			if st, err := r.s3.c.StatObject(ctx, r.s3.bucket, rel, minio.StatObjectOptions{}); err != nil || st.Size != info.Size() {
+				if err := r.upload(ctx, rel); err != nil {
+					return fmt.Errorf("загрузка %s: %w", rel, err)
+				}
+			}
+			if remove {
+				r.removeLocal(rel)
+			}
+			if progress != nil {
+				progress(rel, info.Size())
+			}
+			return ctx.Err()
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// AllowOrigins разрешает сайту читать файлы бакета из браузера (hls.js качает плейлисты и сегменты
+// через fetch, оригиналы картинок — с прогрессом). Без CORS браузер отдаст плееру ошибку сети.
+func (r *Root) AllowOrigins(ctx context.Context, origins []string) error {
+	if r.s3 == nil {
+		return errors.New("бакет не настроен")
+	}
+	return r.s3.c.SetBucketCors(ctx, r.s3.bucket, cors.NewConfig([]cors.Rule{{
+		AllowedOrigin: origins,
+		AllowedMethod: []string{"GET", "HEAD"},
+		AllowedHeader: []string{"*"},
+		ExposeHeader:  []string{"Content-Length", "Content-Range", "ETag"},
+		MaxAgeSeconds: 86400,
+	}}))
+}

@@ -6,9 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
-	"os"
 	"path"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -50,7 +48,7 @@ type Service struct {
 	communities *community.Access
 	notify      *notify.Service
 	limiter     *ratelimit.Limiter
-	storage     string
+	storage     *platformstorage.Root
 	log         *slog.Logger
 	attach      Attachments
 	hub         *realtime.Hub
@@ -60,7 +58,7 @@ type Service struct {
 func (s *Service) SetRealtime(hub *realtime.Hub) { s.hub = hub }
 
 func NewService(pool *pgxpool.Pool, users *user.Service, communities *community.Access, notifications *notify.Service,
-	limiter *ratelimit.Limiter, storageRoot string, attach Attachments, log *slog.Logger) *Service {
+	limiter *ratelimit.Limiter, storageRoot *platformstorage.Root, attach Attachments, log *slog.Logger) *Service {
 	return &Service{db: pool, q: postdb.New(pool), users: users, communities: communities, notify: notifications,
 		limiter: limiter, storage: storageRoot, attach: attach, log: log}
 }
@@ -579,13 +577,18 @@ func (s *Service) remove(ctx context.Context, id int) (bool, error) {
 	}
 	// Картинку удаляем, только если её не использует другая запись (репост, копия)
 	var orphanImages [][]string
+	var originals []string
 	for _, img := range images {
 		used, err := s.q.ImageUsedElsewhere(ctx, postdb.ImageUsedElsewhereParams{Medium: img.Medium, PostId: id})
 		if err != nil {
 			return false, err
 		}
 		if !used {
+			// Оригинал без сжатия — по пути из базы: искать <medium>-orig.* в бакете дольше и ненадёжно
 			orphanImages = append(orphanImages, []string{img.High, img.Medium, img.Small})
+			if img.Original != "" {
+				originals = append(originals, img.Original)
+			}
 		}
 	}
 	err = db.InTx(ctx, s.db, func(tx pgx.Tx) error {
@@ -608,6 +611,9 @@ func (s *Service) remove(ctx context.Context, id int) (bool, error) {
 		for _, f := range files {
 			s.removeStorageFile(f, ".webp")
 		}
+	}
+	for _, f := range originals {
+		s.removeStorageFile(f, "")
 	}
 	for _, v := range videos {
 		s.attach.Videos.RemoveFilesIfUnused(ctx, v.File, v.FileAv1, v.Hls)
@@ -640,16 +646,8 @@ func (s *Service) removeStorageFile(rel, ext string) {
 	if clean == "" || strings.HasPrefix(clean, "..") {
 		return
 	}
-	files := []string{clean + ext}
-	if ext == ".webp" {
-		// картинка — вместе с AVIF, вариантами по ширине и оригиналом без сжатия
-		files = append(platformstorage.ImageFiles(clean), platformstorage.Originals(s.storage, clean)...)
-	}
-	for _, f := range files {
-		if err := os.Remove(filepath.Join(s.storage, filepath.FromSlash(f))); err != nil && !os.IsNotExist(err) {
-			s.log.Error("не удалось удалить файл записи", "file", f, "err", err)
-		}
-	}
+	// картинка (.webp) удаляется вместе с AVIF, вариантами по ширине и оригиналом без сжатия — с диска и из бакета
+	s.storage.Remove(clean, ext)
 }
 
 // ---------- Лайки и комментарии ----------

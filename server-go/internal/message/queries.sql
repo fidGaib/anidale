@@ -143,7 +143,7 @@ RETURNING "clearedA", "clearedB", "lastMessageId";
 DELETE FROM "Conversation" WHERE id = $1;
 
 -- name: ConversationAttachments :many
-SELECT a.kind, a.file, a.thumb FROM "Attachment" a JOIN "Message" m ON m.id = a."messageId"
+SELECT a.kind, a.file, a.thumb, a.original FROM "Attachment" a JOIN "Message" m ON m.id = a."messageId"
 WHERE m."conversationId" = $1;
 
 -- name: AttachmentFileUsed :one

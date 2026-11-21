@@ -4,6 +4,7 @@
 package config
 
 import (
+	platformstorage "anidale/internal/platform/storage"
 	"fmt"
 	"net/url"
 	"os"
@@ -44,6 +45,8 @@ type Config struct {
 	TrustProxy bool
 
 	SMTP SMTP
+	// S3 — бакет для файлов; без него файлы живут в StorageDir.
+	S3 platformstorage.S3Config
 }
 
 type SMTP struct {
@@ -98,6 +101,14 @@ func Load() (*Config, error) {
 	}
 	cfg.StorageDir = storage
 
+	cfg.S3 = platformstorage.S3Config{
+		Endpoint:  env("S3_ENDPOINT", ""),
+		Region:    env("S3_REGION", ""),
+		Bucket:    env("S3_BUCKET", ""),
+		AccessKey: env("S3_ACCESS_KEY", ""),
+		SecretKey: os.Getenv("S3_SECRET_KEY"),
+		PublicURL: env("S3_PUBLIC_URL", ""),
+	}
 	port, _ := strconv.Atoi(env("SMTP_PORT", "465"))
 	cfg.SMTP = SMTP{
 		Host: env("SMTP_HOST", ""),

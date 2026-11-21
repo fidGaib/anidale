@@ -111,16 +111,24 @@ func run() error {
 
 	limiter := ratelimit.New(pool, rdb, log)
 	// Сервис media (Rust, gRPC): картинки и сжатие видео. Соединение ленивое: media может стартовать позже
-	images, err := media.Dial(cfg.MediaAddr, storage.New(cfg.StorageDir, log), log)
+	// Файлы: рабочий каталог на диске и, если настроен, бакет S3, где готовые файлы живут постоянно
+	files := storage.New(cfg.StorageDir, log)
+	if err := files.UseS3(cfg.S3); err != nil {
+		return err
+	}
+	if files.Remote() {
+		log.Info("файлы хранятся в бакете S3", "bucket", cfg.S3.Bucket)
+	}
+	images, err := media.Dial(cfg.MediaAddr, files, log)
 	if err != nil {
 		return err
 	}
 	defer images.Close()
 	mailer := mail.New(cfg.SMTP, cfg.ClientURL, log)
 	users := user.NewService(cfg, pool, limiter, mailer, log)
-	files := storage.New(cfg.StorageDir, log)
 	users.SetImages(images, files)
 	animeService := anime.NewService(pool, rdb, users, cfg.StorageDir, images, log)
+	animeService.SetFiles(files)
 	animeService.SetImages(images)
 	// Сжатие видео в AV1: очередь здесь, кодирование — в сервисе media
 	transcoder := transcode.New(pool, images, files, log)
@@ -142,7 +150,7 @@ func run() error {
 	videos.SetTranscoder(transcoder)
 	tracks := music.NewService(pool, rdb, users, communities, notifications, files, log)
 	photos := photo.NewService(pool, users, communities, files, images, limiter)
-	posts := post.NewService(pool, users, communities, notifications, limiter, cfg.StorageDir,
+	posts := post.NewService(pool, users, communities, notifications, limiter, files,
 		post.Attachments{Videos: videos, Music: tracks, Images: images}, log)
 	// Фото, видео и музыке нужна проверка видимости записей; модуль записей создаётся после них
 	posts.SetRealtime(hub)
@@ -193,7 +201,7 @@ func run() error {
 			Upload:      animeService.UploadHandler(),
 			StorageAuth: access.AuthHandler(),
 			Realtime:    hub.Handler(users, cfg.AllowedOrigins()),
-			Storage:     access.FileHandler(cfg.StorageDir),
+			Storage:     access.FileHandler(files),
 			Started:     time.Now(),
 		}),
 		ReadHeaderTimeout: 10 * time.Second,

@@ -23,6 +23,7 @@ const MaxUserFile = 2<<30 - 1
 type Root struct {
 	dir string
 	log *slog.Logger
+	s3  *remote
 }
 
 func New(dir string, log *slog.Logger) *Root { return &Root{dir: dir, log: log} }
@@ -49,9 +50,13 @@ func ImageFiles(stem string) []string {
 	return []string{stem + ".webp", stem + ".avif", stem + "-960.webp", stem + "-960.avif", stem + "-480.webp", stem + "-480.avif"}
 }
 
-// Originals — оригиналы без сжатия картинки stem (<stem>-orig.<формат>) в хранилище dir:
-// формат у каждого свой, поэтому файлы ищутся на диске. Пути — относительно хранилища.
-func Originals(dir, stem string) []string {
+// Originals — оригиналы без сжатия картинки stem (<stem>-orig.<формат>) на диске и в бакете:
+// формат у каждого свой, поэтому файлы ищутся. Пути — относительно хранилища.
+func (r *Root) Originals(stem string) []string {
+	return append(localOriginals(r.dir, stem), r.remoteOriginals(stem)...)
+}
+
+func localOriginals(dir, stem string) []string {
 	found, _ := filepath.Glob(filepath.Join(dir, filepath.FromSlash(stem)) + "-orig.*")
 	var out []string
 	for _, f := range found {
@@ -64,7 +69,7 @@ func Originals(dir, stem string) []string {
 
 // Remove удаляет файл (ext добавляется к пути: картинки в базе хранятся без .webp).
 // Для картинки (ext == ".webp") удаляются и все её варианты, и оригинал без сжатия (<путь>-orig.*).
-// Отсутствующий файл — не ошибка.
+// Удаляется и с диска, и из бакета. Отсутствующий файл — не ошибка.
 func (r *Root) Remove(rel, ext string) {
 	clean := Clean(rel)
 	if clean == "" {
@@ -72,13 +77,12 @@ func (r *Root) Remove(rel, ext string) {
 	}
 	files := []string{clean + ext}
 	if ext == ".webp" {
-		files = append(ImageFiles(clean), Originals(r.dir, clean)...)
+		files = append(ImageFiles(clean), r.Originals(clean)...)
 	}
 	for _, f := range files {
-		if err := os.Remove(r.Full(f)); err != nil && !errors.Is(err, os.ErrNotExist) {
-			go r.retryRemove(f, err)
-		}
+		r.removeLocal(f)
 	}
+	r.removeRemote(files, "")
 }
 
 // retryDelay — пауза между попытками удалить занятый файл.
@@ -109,7 +113,7 @@ func (r *Root) Move(from, to string) error {
 	return os.Rename(r.Full(from), r.Full(to))
 }
 
-// RemoveDir удаляет каталог со всем содержимым (HLS серии). Корень и каталоги верхнего уровня не трогает.
+// RemoveDir удаляет каталог со всем содержимым (HLS серии) с диска и из бакета. Корень и каталоги верхнего уровня не трогает.
 func (r *Root) RemoveDir(rel string) {
 	clean := Clean(rel)
 	if clean == "" || strings.Count(clean, "/") < 2 {
@@ -118,6 +122,7 @@ func (r *Root) RemoveDir(rel string) {
 	if err := os.RemoveAll(r.Full(clean)); err != nil {
 		r.log.Error("не удалось удалить каталог", "dir", clean, "err", err)
 	}
+	r.removeRemote(nil, clean+"/")
 }
 
 // Format — что за файл: расширение, которое выбирает сервер, и MIME.

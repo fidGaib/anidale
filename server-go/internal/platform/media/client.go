@@ -72,7 +72,21 @@ func (c *Client) SaveImage(ctx context.Context, src io.Reader, dir string, avata
 	if temp != "" {
 		c.files.Remove(temp, "")
 	}
+	if err == nil {
+		err = c.publish(ctx, img)
+	}
 	return img, err
+}
+
+// publish отправляет готовую картинку (все размеры и оригинал) в бакет, если он подключён.
+func (c *Client) publish(ctx context.Context, img SavedImage) error {
+	if err := c.files.PublishImage(ctx, img.Medium); err != nil {
+		return err
+	}
+	if img.Small != img.Medium {
+		return c.files.PublishImage(ctx, img.Small)
+	}
+	return nil
 }
 
 // SaveOriginal — как SaveImage, но исходный файл тоже остаётся, байт в байт: его открывают по клику
@@ -91,7 +105,7 @@ func (c *Client) SaveOriginal(ctx context.Context, src io.Reader, dir string) (S
 		return SavedImage{}, err
 	}
 	img.Original = original
-	return img, nil
+	return img, c.publish(ctx, img)
 }
 
 // process пишет загрузку во временный файл и отдаёт его media. temp — путь временного файла (удаляет вызывающий).

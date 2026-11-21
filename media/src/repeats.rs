@@ -6,7 +6,7 @@
 //! одинаковые биты даже под другой громкостью и сжатием, а случайные кадры совпадают редко.
 //! Дальше перебираем все сдвиги между сериями и ищем самую длинную диагональ совпадений.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use crate::hls::parse_source;
@@ -217,10 +217,18 @@ impl Tools {
 
     /// Опенинг и эндинг серии `source` по совпадению с серией `other` того же релиза.
     pub async fn find_repeats(&self, root: &Path, source: &str, other: &str) -> Result<Marks, VideoError> {
+        // Серии, уже отправленные в бакет S3, ffmpeg читает по публичному адресу (STORAGE_PUBLIC_URL):
+        // нужна только пара минут звука в начале и в конце
+        let public = std::env::var("STORAGE_PUBLIC_URL").ok().filter(|u| !u.trim().is_empty());
         let resolve = |key: &str| {
-            storage::resolve(root, key)
-                .filter(|p| p.is_file())
-                .ok_or_else(|| VideoError::Rejected("Файл серии не найден".into()))
+            let local = storage::resolve(root, key).ok_or_else(|| VideoError::Rejected("Файл серии не найден".into()))?;
+            if local.is_file() {
+                return Ok(local);
+            }
+            match &public {
+                Some(base) => Ok(PathBuf::from(format!("{}/{key}", base.trim_end_matches('/')))),
+                None => Err(VideoError::Rejected("Файл серии не найден".into())),
+            }
         };
         let (a, b) = (resolve(source)?, resolve(other)?);
         let (track_a, dur_a) = self.audio_info(&a).await?;

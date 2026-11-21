@@ -171,7 +171,7 @@ func (w *Worker) nextEpisode(ctx context.Context) (bool, error) {
 		return err == nil, err
 	}
 	// Серии раздаются через HLS: лестница качеств вместо отдельного файла AV1
-	out, err := w.media.Transcode(ctx, ep.Video, anime.HLSDir+"/", false)
+	out, err := w.transcode(ctx, ep.Video, anime.HLSDir+"/", false)
 	if err != nil {
 		w.fail(ctx, err, "серию", ep.Video, func(c context.Context, state string) error {
 			return w.q.FailEpisode(c, transcodedb.FailEpisodeParams{State: state, ID: ep.ID, Source: ep.Video})
@@ -192,6 +192,8 @@ func (w *Worker) nextEpisode(ctx context.Context) (bool, error) {
 	}
 	if out.Compat != "" {
 		w.remove(ep.Video)
+	} else {
+		w.files.PublishAsync(ep.Video)
 	}
 	// Прежние AV1-файл и HLS (серия нарезалась заново) больше не нужны
 	if ep.VideoAv1 != out.AV1 {
@@ -222,7 +224,7 @@ func (w *Worker) nextVideo(ctx context.Context) (bool, error) {
 		return err == nil, err
 	}
 	// HLS с лестницей качеств и запасной mp4 в H.264 для браузеров без AV1
-	out, err := w.media.Transcode(ctx, file, video.HLSDir+"/", true)
+	out, err := w.transcode(ctx, file, video.HLSDir+"/", true)
 	if err != nil {
 		w.fail(ctx, err, "видео", file, func(c context.Context, state string) error {
 			return w.q.FailVideo(c, transcodedb.FailVideoParams{State: state, Source: file})
@@ -242,6 +244,8 @@ func (w *Worker) nextVideo(ctx context.Context) (bool, error) {
 	}
 	if out.Compat != "" {
 		w.remove(file)
+	} else {
+		w.files.PublishAsync(file)
 	}
 	// Видео нарезали заново: прежние файл AV1 и HLS больше не нужны (все копии получили новые)
 	if next.FileAv1 != "" && next.FileAv1 != out.AV1 {
@@ -266,6 +270,24 @@ func (w *Worker) fail(ctx context.Context, err error, what, file string, mark fu
 	if err := mark(context.WithoutCancel(ctx), state); err != nil {
 		w.log.Error("не удалось отметить ошибку сжатия", "err", err)
 	}
+}
+
+// transcode — сжатие с бакетом: исходник, которого нет на диске (перенарезка), скачивается из бакета,
+// а результат уходит в бакет до того, как видео отмечено готовым, — клиент сразу найдёт файлы.
+func (w *Worker) transcode(ctx context.Context, source, hlsDir string, userVideo bool) (media.TranscodeResult, error) {
+	if _, err := w.files.Local(ctx, source); err != nil {
+		return media.TranscodeResult{}, err
+	}
+	out, err := w.media.Transcode(ctx, source, hlsDir, userVideo)
+	if err != nil {
+		return out, err
+	}
+	if err := w.files.Publish(ctx, out.HLS, out.Compat, out.AV1); err != nil {
+		w.remove(out.Compat, out.AV1)
+		w.files.RemoveDir(out.HLS)
+		return media.TranscodeResult{}, status.Error(codes.Unavailable, err.Error())
+	}
+	return out, nil
 }
 
 func (w *Worker) remove(keys ...string) {

@@ -1,6 +1,7 @@
 package anime
 
 import (
+	platformstorage "anidale/internal/platform/storage"
 	"context"
 	"fmt"
 	"io"
@@ -56,6 +57,9 @@ func (s *Service) SetTranscoder(t Nudger) { s.transcoder = t }
 type noNudge struct{}
 
 func (noNudge) Nudge() {}
+
+// SetFiles подключает общее хранилище: удаление файлов серий идёт и из бакета S3.
+func (s *Service) SetFiles(files *platformstorage.Root) { s.files.shared = files }
 
 // SetImages подключает сервис media: постеры и кадры.
 func (s *Service) SetImages(images *media.Client) { s.images = images }

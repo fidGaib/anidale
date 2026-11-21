@@ -365,14 +365,15 @@ func (q *Queries) ImageUsedElsewhere(ctx context.Context, arg ImageUsedElsewhere
 
 const imagesOfPost = `-- name: ImagesOfPost :many
 
-SELECT id, high, medium, small FROM "PostImage" WHERE "postId" = $1
+SELECT id, high, medium, small, original FROM "PostImage" WHERE "postId" = $1
 `
 
 type ImagesOfPostRow struct {
-	ID     int
-	High   string
-	Medium string
-	Small  string
+	ID       int
+	High     string
+	Medium   string
+	Small    string
+	Original string
 }
 
 // ---------- Удаление ----------
@@ -390,6 +391,7 @@ func (q *Queries) ImagesOfPost(ctx context.Context, postid int) ([]ImagesOfPostR
 			&i.High,
 			&i.Medium,
 			&i.Small,
+			&i.Original,
 		); err != nil {
 			return nil, err
 		}

@@ -101,14 +101,15 @@ func (q *Queries) ClearHistory(ctx context.Context, arg ClearHistoryParams) (Cle
 }
 
 const conversationAttachments = `-- name: ConversationAttachments :many
-SELECT a.kind, a.file, a.thumb FROM "Attachment" a JOIN "Message" m ON m.id = a."messageId"
+SELECT a.kind, a.file, a.thumb, a.original FROM "Attachment" a JOIN "Message" m ON m.id = a."messageId"
 WHERE m."conversationId" = $1
 `
 
 type ConversationAttachmentsRow struct {
-	Kind  string
-	File  string
-	Thumb string
+	Kind     string
+	File     string
+	Thumb    string
+	Original string
 }
 
 func (q *Queries) ConversationAttachments(ctx context.Context, conversationid int) ([]ConversationAttachmentsRow, error) {
@@ -120,7 +121,12 @@ func (q *Queries) ConversationAttachments(ctx context.Context, conversationid in
 	items := []ConversationAttachmentsRow{}
 	for rows.Next() {
 		var i ConversationAttachmentsRow
-		if err := rows.Scan(&i.Kind, &i.File, &i.Thumb); err != nil {
+		if err := rows.Scan(
+			&i.Kind,
+			&i.File,
+			&i.Thumb,
+			&i.Original,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

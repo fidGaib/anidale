@@ -266,6 +266,7 @@ func (s *Service) saveAttachment(ctx context.Context, f File) (Attachment, error
 		if err != nil {
 			return Attachment{}, err
 		}
+		s.files.PublishAsync(saved.File)
 		return Attachment{Kind: "audio", Name: name, Size: int(saved.Size), File: saved.File}, nil
 	}
 	anyFile := func([]byte) (storage.Format, bool) { return storage.Format{}, true }
@@ -273,6 +274,7 @@ func (s *Service) saveAttachment(ctx context.Context, f File) (Attachment, error
 	if err != nil {
 		return Attachment{}, err
 	}
+	s.files.PublishAsync(saved.File)
 	return Attachment{Kind: "file", Name: name, Size: int(saved.Size), File: saved.File}, nil
 }
 
@@ -340,7 +342,7 @@ func (s *Service) Send(ctx context.Context, to int, text *string, files []File, 
 // с уже отправленными, поэтому удаляется только то, на что не ссылается ни одно сообщение.
 func (s *Service) releaseNew(ctx context.Context, list []Attachment) {
 	for _, a := range list {
-		s.releaseFile(context.WithoutCancel(ctx), a.Kind, a.File, a.Thumb)
+		s.releaseFile(context.WithoutCancel(ctx), a.Kind, a.File, a.Thumb, a.Original)
 	}
 }
 
@@ -576,20 +578,24 @@ func (s *Service) purge(ctx context.Context, conversationID int) error {
 		return err
 	}
 	for _, a := range attachments {
-		s.releaseFile(ctx, a.Kind, a.File, a.Thumb)
+		s.releaseFile(ctx, a.Kind, a.File, a.Thumb, a.Original)
 	}
 	return nil
 }
 
 // releaseFile удаляет файл вложения, если на него больше не ссылается ни одно сообщение
 // (пересылка не копирует файлы, а делает их общими).
-func (s *Service) releaseFile(ctx context.Context, kind, file, thumb string) {
+// original — оригинал без сжатия по пути из базы (так надёжнее, чем искать <file>-orig.* в бакете).
+func (s *Service) releaseFile(ctx context.Context, kind, file, thumb, original string) {
 	if used, err := s.q.AttachmentFileUsed(ctx, file); err != nil || used {
 		return
 	}
 	if kind == "image" {
 		s.files.Remove(file, ".webp")
 		s.files.Remove(thumb, ".webp")
+		if strings.HasPrefix(original, "messages/") {
+			s.files.Remove(original, "")
+		}
 		return
 	}
 	if strings.HasPrefix(file, "messages/") {
@@ -685,7 +691,7 @@ func (s *Service) erase(ctx context.Context, row messagedb.MessageWithConversati
 	}
 	if m != nil {
 		for _, a := range m.Attachments {
-			s.releaseFile(ctx, a.Kind, a.File, a.Thumb)
+			s.releaseFile(ctx, a.Kind, a.File, a.Thumb, a.Original)
 		}
 	}
 	last, err := s.q.LastMessage(ctx, row.ConversationID)

@@ -46,13 +46,13 @@ fn rung_name(height: u32) -> String {
     format!("a{height}")
 }
 
-/// Битрейт AV1 на видеоядре по ступени: цель и потолок, кбит/с.
-/// Замер на BD-рипе: 720p при 0,9 Мбит/с — VMAF 95 (H.264 на видеоядре для того же нужно 1,5 Мбит/с).
+/// Битрейт AV1 на видеоядре по ступени: цель и потолок, кбит/с (у SVT-AV1 потолок вдвое выше — mbr).
+/// 480p при 500/750 на динамичных сценах рассыпалась на блоки: кодер AMD упирался в потолок.
 fn av1_rate(height: u32) -> (u32, u32) {
     match height {
-        h if h >= 1080 => (1800, 2700),
-        h if h >= 720 => (900, 1350),
-        _ => (500, 750),
+        h if h >= 1080 => (2000, 3000),
+        h if h >= 720 => (1100, 1800),
+        _ => (800, 1300),
     }
 }
 
@@ -279,8 +279,9 @@ pub fn av1_cpu_args(tools: &Tools, input: &Path, out: &Path, h: u32, fps: f64) -
         // Ключевой кадр ровно раз в сегмент, закрытая группа: каждый сегмент декодируется сам по себе
         "-g".into(),
         gop.to_string(),
+        // mbr — потолок битрейта при CRF: динамичная сцена не раздувает сегмент так, что плеер не успеет его скачать
         "-svtav1-params".into(),
-        "irefresh-type=2:scd=0".into(),
+        format!("irefresh-type=2:scd=0:mbr={}", av1_rate(h).1 * 2),
     ]);
     args.extend(hls_tail(out));
     args
@@ -333,7 +334,7 @@ pub fn av1_ladder_args_amf(input: &Path, outs: &[(PathBuf, u32)], size: (u32, u3
             "-c:v".into(),
             "av1_amf".into(),
             "-quality".into(),
-            "speed".into(),
+            "quality".into(),
             "-rc".into(),
             "vbr_peak".into(),
             "-b:v".into(),
@@ -959,7 +960,7 @@ mod tests {
         assert!(args.starts_with("-v error -y -i src.mkv"));
         assert!(!args.contains("hwaccel") && !args.contains("vpp_amf"));
         assert!(args.contains("[s0]scale=1280:720:flags=bicubic,format=nv12[v0]"));
-        assert!(args.contains("-map [v0] -c:v av1_amf -quality speed -rc vbr_peak -b:v 900k -maxrate 1350k -bufsize 2700k -g 96"));
+        assert!(args.contains("-map [v0] -c:v av1_amf -quality quality -rc vbr_peak -b:v 1100k -maxrate 1800k -bufsize 3600k -g 96"));
     }
 
     #[test]

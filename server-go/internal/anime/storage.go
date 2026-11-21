@@ -36,6 +36,8 @@ type storage struct {
 	root  string
 	media *media.Client
 	log   *slog.Logger
+	// shared — общее хранилище с бакетом; nil — только диск (тесты)
+	shared *platformstorage.Root
 }
 
 // Video — загруженный и проверенный видеофайл.
@@ -69,6 +71,10 @@ func (s *storage) removeImage(rel string) {
 	if rel = inside(rel, animeDir); rel == "" {
 		return
 	}
+	if s.shared != nil {
+		s.shared.Remove(rel, ".webp")
+		return
+	}
 	for _, f := range platformstorage.ImageFiles(rel) {
 		if err := os.Remove(s.full(f)); err != nil && !errors.Is(err, os.ErrNotExist) {
 			s.log.Error("не удалось удалить картинку аниме", "file", f, "err", err)
@@ -80,6 +86,10 @@ func (s *storage) removeImage(rel string) {
 func (s *storage) removeHLS(rel string) {
 	rel = inside(rel, HLSDir)
 	if rel == "" || strings.Count(rel, "/") != 2 {
+		return
+	}
+	if s.shared != nil {
+		s.shared.RemoveDir(rel)
 		return
 	}
 	if err := os.RemoveAll(s.full(rel)); err != nil {
@@ -96,7 +106,9 @@ func (s *storage) removeVideo(rel string) {
 	if _, ok := media.TypeByExt(strings.TrimPrefix(path.Ext(rel), ".")); !ok {
 		return
 	}
-	if err := os.Remove(s.full(rel)); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if s.shared != nil {
+		s.shared.Remove(rel, "")
+	} else if err := os.Remove(s.full(rel)); err != nil && !errors.Is(err, os.ErrNotExist) {
 		s.log.Error("не удалось удалить видео аниме", "file", rel, "err", err)
 		return
 	}

@@ -104,11 +104,15 @@ func DetectAudio(b []byte) (storage.Format, bool) {
 	return storage.Format{}, false
 }
 
-// Store сохраняет аудиофайл в music/.
+// Store сохраняет аудиофайл в music/ и отправляет его в бакет (в фоне: пока не ушёл, отдаётся с диска).
 func (s *Service) Store(src io.Reader) (storage.Saved, error) {
-	return s.files.Save(src, "music", MaxSize, DetectAudio,
+	saved, err := s.files.Save(src, "music", MaxSize, DetectAudio,
 		"Размер файла больше 2 ГБ",
 		"Можно загружать только аудио (mp3, ogg, wav, flac, m4a, aac, webm)")
+	if err == nil {
+		s.files.PublishAsync(saved.File)
+	}
+	return saved, err
 }
 
 func cut(s string) string {

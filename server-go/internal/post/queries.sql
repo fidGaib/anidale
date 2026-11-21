@@ -159,7 +159,7 @@ SELECT id, views FROM "Post" WHERE id = ANY(sqlc.arg(ids)::int[]);
 -- ---------- Удаление ----------
 
 -- name: ImagesOfPost :many
-SELECT id, high, medium, small FROM "PostImage" WHERE "postId" = $1;
+SELECT id, high, medium, small, original FROM "PostImage" WHERE "postId" = $1;
 
 -- name: ImageUsedElsewhere :one
 SELECT EXISTS (SELECT 1 FROM "PostImage" WHERE medium = $1 AND "postId" <> $2);

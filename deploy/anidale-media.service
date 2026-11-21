@@ -9,7 +9,9 @@ Type=simple
 User=anidale
 Group=anidale
 Environment=STORAGE_DIR=/srv/anidale/storage
-# Видеоядро AMD для AV1: HLS_GPU=amf и HLS_GPU_SLOTS=2. Без него AV1 кодирует процессор (SVT-AV1)
+# Публичный домен бакета S3 (как S3_PUBLIC_URL у сервера): поиск опенинга читает оттуда уже отправленные серии
+Environment=STORAGE_PUBLIC_URL=https://<uuid>.selstorage.ru
+# AV1 на процессоре (SVT-AV1); видеоядро AMD — HLS_GPU=amf и HLS_GPU_SLOTS=2
 ExecStart=/srv/anidale/media/target/release/anidale-media
 Restart=always
 RestartSec=3
