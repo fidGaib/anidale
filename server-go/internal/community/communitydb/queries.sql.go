@@ -330,12 +330,13 @@ func (q *Queries) CommunityStoryFiles(ctx context.Context, communityid *int) ([]
 }
 
 const communityVideoFiles = `-- name: CommunityVideoFiles :many
-SELECT file, "fileAv1" FROM "Video" WHERE "communityId" = $1
+SELECT file, "fileAv1", hls FROM "Video" WHERE "communityId" = $1
 `
 
 type CommunityVideoFilesRow struct {
 	File    string
 	FileAv1 string
+	Hls     string
 }
 
 func (q *Queries) CommunityVideoFiles(ctx context.Context, communityid *int) ([]CommunityVideoFilesRow, error) {
@@ -347,7 +348,7 @@ func (q *Queries) CommunityVideoFiles(ctx context.Context, communityid *int) ([]
 	items := []CommunityVideoFilesRow{}
 	for rows.Next() {
 		var i CommunityVideoFilesRow
-		if err := rows.Scan(&i.File, &i.FileAv1); err != nil {
+		if err := rows.Scan(&i.File, &i.FileAv1, &i.Hls); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

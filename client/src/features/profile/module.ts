@@ -3,13 +3,13 @@ import { create } from 'zustand'
 import { client } from '@/shared/api/apollo-client'
 import { toTrack } from '@/features/music/module'
 import { BOOKMARKS, POSTS, POSTS_BY_COMMUNITY, POST_BY_USER } from '@/shared/graphql/schema'
+import { originalFields } from '@/shared/lib/original-image'
 import { UploadProgressEvent, toPercent } from '@/shared/lib/progress-fetch'
 import { toTimestamp } from '@/shared/lib/time'
-import { validateUpload } from '@/shared/lib/upload-limits'
+import { MAX_FILE_BYTES, validateUpload } from '@/shared/lib/upload-limits'
 
 import { PickedTrack, PickedVideo, Post, PostStore, WallKind } from './types'
 
-const MAX_AUDIO_SIZE = 15 * 1024 * 1024
 /** Сколько треков можно прикрепить к записи (как на сервере). */
 export const MAX_POST_TRACKS = 10
 
@@ -48,6 +48,10 @@ type RawTrackLike = Parameters<typeof toTrack>[0]
 interface RawImage {
   id?: number | null
   high?: string | null
+  original?: string | null
+  originalSize?: number | null
+  width?: number | null
+  height?: number | null
   small?: string | null
   medium?: string | null
   type?: string | null
@@ -58,6 +62,8 @@ interface RawVideo {
   id?: number | null
   title?: string | null
   file?: string | null
+  fileAv1?: string | null
+  hls?: string | null
   size?: number | null
   type?: string | null
   date?: unknown
@@ -77,6 +83,7 @@ const toImages = (images?: (RawImage | null)[] | null) =>
             medium: image.medium ?? '',
             type: image.type ?? '',
             saved: !!image.saved,
+            ...originalFields(image),
           },
         ]
       : [],
@@ -90,6 +97,8 @@ const toVideos = (videos?: (RawVideo | null)[] | null) =>
             id: video.id ?? 0,
             title: video.title ?? '',
             file: video.file ?? '',
+            fileAv1: video.fileAv1 ?? '',
+            hls: video.hls ?? '',
             size: video.size ?? 0,
             type: video.type ?? '',
             date: video.date,
@@ -148,6 +157,8 @@ export const toPost = (post: RawPost): Post => ({
 export const usePostStore = create<PostStore>()((set, get) => ({
   description: '',
   images: [],
+  uncompressed: false,
+  setUncompressed: (value) => set({ uncompressed: value }),
   videos: [],
   music: [],
   pickedMusic: [],
@@ -197,12 +208,12 @@ export const usePostStore = create<PostStore>()((set, get) => ({
   },
   setFiles: async (fileList) => {
     get().setError('')
+    // Сжимаем при отправке: до неё можно включить «Без сжатия»
     const files = Array.from(fileList)
-    const compressed = await Promise.all(files.map((f) => compress(f)))
     // Картинки тоже входят в тот же запрос, что и видео
-    const problem = validateUpload(compressed, [...get().images, ...get().videos])
+    const problem = validateUpload(files, [...get().images, ...get().videos])
     if (problem) return get().setError(problem)
-    set((state) => ({ images: [...state.images, ...compressed] }))
+    set((state) => ({ images: [...state.images, ...files] }))
   },
 
   removeImage: (image) => {
@@ -226,8 +237,8 @@ export const usePostStore = create<PostStore>()((set, get) => ({
     const files = Array.from(fileList)
     const notAudio = files.find((file) => !file.type.startsWith('audio/'))
     if (notAudio) return get().setError(`«${notAudio.name}» — это не аудио`)
-    const tooBig = files.find((file) => file.size > MAX_AUDIO_SIZE)
-    if (tooBig) return get().setError(`«${tooBig.name}» больше ${MAX_AUDIO_SIZE / 1024 / 1024} МБ`)
+    const tooBig = files.find((file) => file.size > MAX_FILE_BYTES)
+    if (tooBig) return get().setError(`«${tooBig.name}» больше 2 ГБ`)
     if (get().music.length + get().pickedMusic.length + files.length > MAX_POST_TRACKS) {
       return get().setError(`К записи можно прикрепить не больше ${MAX_POST_TRACKS} треков`)
     }
@@ -261,11 +272,14 @@ export const usePostStore = create<PostStore>()((set, get) => ({
     // Прогресс показываем только когда есть что загружать
     if (hasUploads) set({ uploadProgress: 0 })
     try {
+      const uncompressed = get().uncompressed && hasImages
+      const images = uncompressed ? get().images : await Promise.all(get().images.map((f) => compressSafe(f)))
       const res = await schemaFn({
         variables: {
           owner,
           description: get().description,
-          images: get().images,
+          images,
+          uncompressed,
           videos: get().videos,
           communityId,
           music: get().music,
@@ -282,6 +296,7 @@ export const usePostStore = create<PostStore>()((set, get) => ({
       set(() => ({
         description: '',
         images: [],
+        uncompressed: false,
         videos: [],
         music: [],
         pickedMusic: [],
@@ -307,6 +322,15 @@ export const usePostStore = create<PostStore>()((set, get) => ({
     if (key === 'Enter' && !shiftKey) return get().send(createPost, owner)
   },
 }))
+/** Сжатие, которое не мешает отправке: формат, который браузер не открывает (heic и т. п.), уходит как есть. */
+async function compressSafe(file: File): Promise<File> {
+  try {
+    return await compress(file)
+  } catch {
+    return file
+  }
+}
+
 async function compress(file: File, maxSide = 1920, quality = 0.8): Promise<File> {
   if (file.type === 'image/gif') return file // gif не трогаем, анимацию испортим
 

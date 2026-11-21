@@ -22,6 +22,7 @@ import (
 	"anidale/internal/platform/media"
 	"anidale/internal/platform/storage"
 	"anidale/internal/transcode/transcodedb"
+	"anidale/internal/video"
 )
 
 const (
@@ -170,7 +171,7 @@ func (w *Worker) nextEpisode(ctx context.Context) (bool, error) {
 		return err == nil, err
 	}
 	// Серии раздаются через HLS: лестница качеств вместо отдельного файла AV1
-	out, err := w.media.Transcode(ctx, ep.Video, anime.HLSDir+"/")
+	out, err := w.media.Transcode(ctx, ep.Video, anime.HLSDir+"/", false)
 	if err != nil {
 		w.fail(ctx, err, "серию", ep.Video, func(c context.Context, state string) error {
 			return w.q.FailEpisode(c, transcodedb.FailEpisodeParams{State: state, ID: ep.ID, Source: ep.Video})
@@ -208,18 +209,20 @@ func (w *Worker) nextEpisode(ctx context.Context) (bool, error) {
 
 // nextVideo — видео пользователей сжимаются по файлу: один файл бывает прикреплён к нескольким записям копиями.
 func (w *Worker) nextVideo(ctx context.Context) (bool, error) {
-	file, err := w.q.NextVideo(ctx)
+	next, err := w.q.NextVideo(ctx)
 	if db.IsNoRows(err) {
 		return false, nil
 	}
 	if err != nil {
 		return false, err
 	}
+	file := next.File
 	claimed, err := w.q.ClaimVideo(ctx, file)
 	if err != nil || claimed == 0 {
 		return err == nil, err
 	}
-	out, err := w.media.Transcode(ctx, file, "")
+	// HLS с лестницей качеств и запасной mp4 в H.264 для браузеров без AV1
+	out, err := w.media.Transcode(ctx, file, video.HLSDir+"/", true)
 	if err != nil {
 		w.fail(ctx, err, "видео", file, func(c context.Context, state string) error {
 			return w.q.FailVideo(c, transcodedb.FailVideoParams{State: state, Source: file})
@@ -231,15 +234,23 @@ func (w *Worker) nextVideo(ctx context.Context) (bool, error) {
 		compat = file
 	}
 	done, err := w.q.FinishVideo(context.WithoutCancel(ctx), transcodedb.FinishVideoParams{
-		Compat: compat, Av1: out.AV1, Source: file, CompatSize: int(out.CompatSize)})
+		Compat: compat, Av1: out.AV1, Hls: out.HLS, Source: file, CompatSize: int(out.CompatSize)})
 	if err != nil || done == 0 {
 		w.remove(out.Compat, out.AV1)
+		w.files.RemoveDir(out.HLS)
 		return true, err
 	}
 	if out.Compat != "" {
 		w.remove(file)
 	}
-	w.log.Info("видео сжато", "file", file, "av1", out.AV1 != "")
+	// Видео нарезали заново: прежние файл AV1 и HLS больше не нужны (все копии получили новые)
+	if next.FileAv1 != "" && next.FileAv1 != out.AV1 {
+		w.remove(next.FileAv1)
+	}
+	if next.Hls != "" && next.Hls != out.HLS {
+		w.files.RemoveDir(next.Hls)
+	}
+	w.log.Info("видео сжато", "file", file, "hls", out.HLS != "")
 	return true, nil
 }
 

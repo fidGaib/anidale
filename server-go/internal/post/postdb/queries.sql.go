@@ -449,15 +449,20 @@ func (q *Queries) InsertPost(ctx context.Context, arg InsertPostParams) (int, er
 }
 
 const insertPostImage = `-- name: InsertPostImage :exec
-INSERT INTO "PostImage" ("postId", high, medium, small, vertical, type) VALUES ($1, '', $2, $3, $4, $5)
+INSERT INTO "PostImage" ("postId", high, medium, small, vertical, type, original, "originalSize", width, height)
+VALUES ($1, '', $2, $3, $4, $5, $6, $7, $8, $9)
 `
 
 type InsertPostImageParams struct {
-	PostId   int
-	Medium   string
-	Small    string
-	Vertical bool
-	Type     string
+	PostId       int
+	Medium       string
+	Small        string
+	Vertical     bool
+	Type         string
+	Original     string
+	OriginalSize int
+	Width        int
+	Height       int
 }
 
 func (q *Queries) InsertPostImage(ctx context.Context, arg InsertPostImageParams) error {
@@ -467,6 +472,10 @@ func (q *Queries) InsertPostImage(ctx context.Context, arg InsertPostImageParams
 		arg.Small,
 		arg.Vertical,
 		arg.Type,
+		arg.Original,
+		arg.OriginalSize,
+		arg.Width,
+		arg.Height,
 	)
 	return err
 }
@@ -497,8 +506,8 @@ func (q *Queries) InsertPostMusic(ctx context.Context, arg InsertPostMusicParams
 }
 
 const insertPostVideo = `-- name: InsertPostVideo :exec
-INSERT INTO "Video" ("ownerId", "postId", title, file, size, type, "fileAv1", transcode)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO "Video" ("ownerId", "postId", title, file, size, type, "fileAv1", transcode, hls)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 `
 
 type InsertPostVideoParams struct {
@@ -510,6 +519,7 @@ type InsertPostVideoParams struct {
 	Type      string
 	FileAv1   string
 	Transcode string
+	Hls       string
 }
 
 // Видео записи: новые файлы встают в очередь сжатия, копии своих видео берут готовый результат.
@@ -523,6 +533,7 @@ func (q *Queries) InsertPostVideo(ctx context.Context, arg InsertPostVideoParams
 		arg.Type,
 		arg.FileAv1,
 		arg.Transcode,
+		arg.Hls,
 	)
 	return err
 }
@@ -605,7 +616,7 @@ func (q *Queries) MusicFilesOfPost(ctx context.Context, postid *int) ([]string, 
 }
 
 const ownVideos = `-- name: OwnVideos :many
-SELECT title, file, size, type, "fileAv1", transcode FROM "Video"
+SELECT title, file, size, type, "fileAv1", transcode, hls FROM "Video"
 WHERE id = ANY($1::int[]) AND "ownerId" = $2::int AND "postId" IS NULL AND "communityId" IS NULL
 `
 
@@ -621,6 +632,7 @@ type OwnVideosRow struct {
 	Type      string
 	FileAv1   string
 	Transcode string
+	Hls       string
 }
 
 // Свои видео из коллекции для прикрепления копиями (файл общий).
@@ -640,6 +652,7 @@ func (q *Queries) OwnVideos(ctx context.Context, arg OwnVideosParams) ([]OwnVide
 			&i.Type,
 			&i.FileAv1,
 			&i.Transcode,
+			&i.Hls,
 		); err != nil {
 			return nil, err
 		}
@@ -747,6 +760,7 @@ func (q *Queries) PostCounts(ctx context.Context, ids []int) ([]PostCountsRow, e
 
 const postImages = `-- name: PostImages :many
 SELECT i.id, i.high, i.medium, i.small, i.type, i.vertical, i.date, i."postId",
+       i.original, i."originalSize", i.width, i.height,
        EXISTS (SELECT 1 FROM "SavedPhoto" s WHERE s."postImageId" = i.id AND s."userId" = $1::int) AS saved
 FROM "PostImage" i
 WHERE i."postId" = ANY($2::int[])
@@ -759,15 +773,19 @@ type PostImagesParams struct {
 }
 
 type PostImagesRow struct {
-	ID       int
-	High     string
-	Medium   string
-	Small    string
-	Type     string
-	Vertical bool
-	Date     time.Time
-	PostId   int
-	Saved    bool
+	ID           int
+	High         string
+	Medium       string
+	Small        string
+	Type         string
+	Vertical     bool
+	Date         time.Time
+	PostId       int
+	Original     string
+	OriginalSize int
+	Width        int
+	Height       int
+	Saved        bool
 }
 
 func (q *Queries) PostImages(ctx context.Context, arg PostImagesParams) ([]PostImagesRow, error) {
@@ -788,6 +806,10 @@ func (q *Queries) PostImages(ctx context.Context, arg PostImagesParams) ([]PostI
 			&i.Vertical,
 			&i.Date,
 			&i.PostId,
+			&i.Original,
+			&i.OriginalSize,
+			&i.Width,
+			&i.Height,
 			&i.Saved,
 		); err != nil {
 			return nil, err
@@ -855,7 +877,7 @@ func (q *Queries) PostMusic(ctx context.Context, ids []int) ([]PostMusicRow, err
 }
 
 const postVideos = `-- name: PostVideos :many
-SELECT v.id, v.title, v.file, v."fileAv1", v.size, v.type, v.date, v."postId", v."ownerId",
+SELECT v.id, v.title, v.file, v."fileAv1", v.hls, v.size, v.type, v.date, v."postId", v."ownerId",
        u.login AS owner_login, u.avatar AS owner_avatar,
        EXISTS (SELECT 1 FROM "SavedVideo" s WHERE s."videoId" = v.id AND s."userId" = $1::int) AS saved
 FROM "Video" v JOIN "User" u ON u.id = v."ownerId"
@@ -873,6 +895,7 @@ type PostVideosRow struct {
 	Title       string
 	File        string
 	FileAv1     string
+	Hls         string
 	Size        int
 	Type        string
 	Date        time.Time
@@ -897,6 +920,7 @@ func (q *Queries) PostVideos(ctx context.Context, arg PostVideosParams) ([]PostV
 			&i.Title,
 			&i.File,
 			&i.FileAv1,
+			&i.Hls,
 			&i.Size,
 			&i.Type,
 			&i.Date,
@@ -1185,12 +1209,13 @@ func (q *Queries) UpsertReport(ctx context.Context, arg UpsertReportParams) erro
 }
 
 const videoFilesOfPost = `-- name: VideoFilesOfPost :many
-SELECT file, "fileAv1" FROM "Video" WHERE "postId" = $1
+SELECT file, "fileAv1", hls FROM "Video" WHERE "postId" = $1
 `
 
 type VideoFilesOfPostRow struct {
 	File    string
 	FileAv1 string
+	Hls     string
 }
 
 func (q *Queries) VideoFilesOfPost(ctx context.Context, postid *int) ([]VideoFilesOfPostRow, error) {
@@ -1202,7 +1227,7 @@ func (q *Queries) VideoFilesOfPost(ctx context.Context, postid *int) ([]VideoFil
 	items := []VideoFilesOfPostRow{}
 	for rows.Next() {
 		var i VideoFilesOfPostRow
-		if err := rows.Scan(&i.File, &i.FileAv1); err != nil {
+		if err := rows.Scan(&i.File, &i.FileAv1, &i.Hls); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

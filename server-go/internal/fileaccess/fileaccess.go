@@ -55,12 +55,12 @@ func NewService(pool *pgxpool.Pool, users *user.Service, communities *community.
 	return &Service{q: fileaccessdb.New(pool), users: users, communities: communities, posts: posts, decisions: map[string]decision{}}
 }
 
-// stem — путь без расширения и без суффикса варианта по ширине (-480, -960): в базе картинки хранятся именно так.
+// stem — путь без расширения и без суффикса варианта (-480, -960, оригинал -orig): в базе картинки хранятся именно так.
 func stem(rel string) string {
 	if ext := path.Ext(rel); ext != "" {
 		rel = strings.TrimSuffix(rel, ext)
 	}
-	for _, suffix := range []string{"-480", "-960"} {
+	for _, suffix := range []string{"-480", "-960", "-orig"} {
 		if strings.HasSuffix(rel, suffix) {
 			return strings.TrimSuffix(rel, suffix)
 		}
@@ -137,7 +137,12 @@ func (s *Service) decide(ctx context.Context, rel string, viewer int) (bool, err
 		}
 		return s.communityFile(ctx, communityID, viewer)
 	case "videos":
-		row, err := s.q.VideoByFile(ctx, rel)
+		key := rel
+		// Сегменты и плейлисты HLS проверяются по каталогу видео: videos/hls/<uuid>
+		if len(parts) == 3 && parts[1] == "hls" {
+			key = "videos/hls/" + strings.SplitN(parts[2], "/", 2)[0]
+		}
+		row, err := s.q.VideoByFile(ctx, key)
 		if err != nil {
 			return notFound(err)
 		}

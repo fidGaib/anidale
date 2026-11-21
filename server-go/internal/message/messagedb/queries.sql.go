@@ -22,19 +22,23 @@ func (q *Queries) AttachmentFileUsed(ctx context.Context, file string) (bool, er
 }
 
 const attachmentsOf = `-- name: AttachmentsOf :many
-SELECT id, "messageId", kind, name, size, file, thumb, high FROM "Attachment"
+SELECT id, "messageId", kind, name, size, file, thumb, high, original, "originalSize", width, height FROM "Attachment"
 WHERE "messageId" = ANY($1::int[]) ORDER BY id
 `
 
 type AttachmentsOfRow struct {
-	ID        int
-	MessageId int
-	Kind      string
-	Name      string
-	Size      int
-	File      string
-	Thumb     string
-	High      string
+	ID           int
+	MessageId    int
+	Kind         string
+	Name         string
+	Size         int
+	File         string
+	Thumb        string
+	High         string
+	Original     string
+	OriginalSize int
+	Width        int
+	Height       int
 }
 
 func (q *Queries) AttachmentsOf(ctx context.Context, ids []int) ([]AttachmentsOfRow, error) {
@@ -55,6 +59,10 @@ func (q *Queries) AttachmentsOf(ctx context.Context, ids []int) ([]AttachmentsOf
 			&i.File,
 			&i.Thumb,
 			&i.High,
+			&i.Original,
+			&i.OriginalSize,
+			&i.Width,
+			&i.Height,
 		); err != nil {
 			return nil, err
 		}
@@ -306,17 +314,22 @@ func (q *Queries) HideMessage(ctx context.Context, arg HideMessageParams) error 
 }
 
 const insertAttachment = `-- name: InsertAttachment :exec
-INSERT INTO "Attachment" ("messageId", kind, name, size, file, thumb, high) VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO "Attachment" ("messageId", kind, name, size, file, thumb, high, original, "originalSize", width, height)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 `
 
 type InsertAttachmentParams struct {
-	MessageId int
-	Kind      string
-	Name      string
-	Size      int
-	File      string
-	Thumb     string
-	High      string
+	MessageId    int
+	Kind         string
+	Name         string
+	Size         int
+	File         string
+	Thumb        string
+	High         string
+	Original     string
+	OriginalSize int
+	Width        int
+	Height       int
 }
 
 func (q *Queries) InsertAttachment(ctx context.Context, arg InsertAttachmentParams) error {
@@ -328,6 +341,10 @@ func (q *Queries) InsertAttachment(ctx context.Context, arg InsertAttachmentPara
 		arg.File,
 		arg.Thumb,
 		arg.High,
+		arg.Original,
+		arg.OriginalSize,
+		arg.Width,
+		arg.Height,
 	)
 	return err
 }

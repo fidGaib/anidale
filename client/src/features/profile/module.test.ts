@@ -42,7 +42,7 @@ describe('треки в черновике записи', () => {
   it('не аудио и слишком большой файл отклоняются с понятной ошибкой', () => {
     store.getState().setMusicFiles([new File(['x'], 'a.txt', { type: 'text/plain' })])
     expect(store.getState().error_create).toContain('не аудио')
-    store.getState().setMusicFiles([audio('big.mp3', 16 * 1024 * 1024)])
+    store.getState().setMusicFiles([audio('big.mp3', 3 * 1024 ** 3)])
     expect(store.getState().error_create).toContain('больше')
     expect(store.getState().music).toEqual([])
   })

@@ -111,7 +111,7 @@ func run() error {
 
 	limiter := ratelimit.New(pool, rdb, log)
 	// Сервис media (Rust, gRPC): картинки и сжатие видео. Соединение ленивое: media может стартовать позже
-	images, err := media.Dial(cfg.MediaAddr, log)
+	images, err := media.Dial(cfg.MediaAddr, storage.New(cfg.StorageDir, log), log)
 	if err != nil {
 		return err
 	}

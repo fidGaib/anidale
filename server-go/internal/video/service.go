@@ -21,9 +21,11 @@ import (
 	"anidale/internal/video/videodb"
 )
 
-// MaxSize — видео к записи или в альбом: до 2 ГБ, как серия аниме. Совсем без предела
-// один запрос мог бы занять весь диск.
-const MaxSize = 2 << 30
+// MaxSize — видео к записи или в альбом: до 2 ГБ, как любой файл пользователя (storage.MaxUserFile).
+const MaxSize = storage.MaxUserFile
+
+// HLSDir — каталог HLS видео пользователей: videos/hls/<uuid>/{av1.m3u8, a1080/…, a0/…}.
+const HLSDir = "videos/hls"
 
 // PostVisibility — видна ли запись (её даёт модуль записей; интерфейс, чтобы не было цикла пакетов).
 type PostVisibility interface {
@@ -80,8 +82,8 @@ func (s *Service) Count(ctx context.Context, id int) (int, error) {
 	return s.q.CountProfileVideos(ctx, videodb.CountProfileVideosParams{Owner: id, Viewer: s.users.OptionalID(ctx)})
 }
 
-func card(id int, title, file, av1 string, size int, typ string, ownerID int, login, avatar string, postID *int) content.Video {
-	return content.Video{ID: id, Title: title, File: file, FileAv1: av1, Size: size, Type: typ, PostID: postID,
+func card(id int, title, file, av1, hls string, size int, typ string, ownerID int, login, avatar string, postID *int) content.Video {
+	return content.Video{ID: id, Title: title, File: file, FileAv1: av1, Hls: hls, Size: size, Type: typ, PostID: postID,
 		User: content.Owner{ID: ownerID, Login: login, Avatar: avatar}}
 }
 
@@ -97,7 +99,7 @@ func (s *Service) Profile(ctx context.Context, id int, limit, offset *int) ([]co
 	}
 	list := make([]content.Video, len(rows))
 	for i, r := range rows {
-		list[i] = card(r.ID, r.Title, r.File, r.FileAv1, r.Size, r.Type, r.OwnerId, r.OwnerLogin, r.OwnerAvatar, r.PostId)
+		list[i] = card(r.ID, r.Title, r.File, r.FileAv1, r.Hls, r.Size, r.Type, r.OwnerId, r.OwnerLogin, r.OwnerAvatar, r.PostId)
 		list[i].Date, list[i].Saved = r.Date, r.Saved
 	}
 	return list, nil
@@ -116,7 +118,7 @@ func (s *Service) Community(ctx context.Context, id int, limit, offset *int) ([]
 	}
 	list := make([]content.Video, len(rows))
 	for i, r := range rows {
-		list[i] = card(r.ID, r.Title, r.File, r.FileAv1, r.Size, r.Type, r.OwnerId, r.OwnerLogin, r.OwnerAvatar, r.PostId)
+		list[i] = card(r.ID, r.Title, r.File, r.FileAv1, r.Hls, r.Size, r.Type, r.OwnerId, r.OwnerLogin, r.OwnerAvatar, r.PostId)
 		list[i].Date, list[i].Saved = r.Date, r.Saved
 	}
 	return list, nil
@@ -131,7 +133,7 @@ func (s *Service) All(ctx context.Context, limit, offset *int) ([]content.Video,
 	}
 	list := make([]content.Video, len(rows))
 	for i, r := range rows {
-		list[i] = card(r.ID, r.Title, r.File, r.FileAv1, r.Size, r.Type, r.OwnerId, r.OwnerLogin, r.OwnerAvatar, r.PostId)
+		list[i] = card(r.ID, r.Title, r.File, r.FileAv1, r.Hls, r.Size, r.Type, r.OwnerId, r.OwnerLogin, r.OwnerAvatar, r.PostId)
 		list[i].Date, list[i].Saved = r.Date, r.Saved
 	}
 	return list, nil
@@ -150,7 +152,7 @@ func (s *Service) Saved(ctx context.Context, limit, offset *int) ([]content.Vide
 	}
 	list := make([]content.Video, len(rows))
 	for i, r := range rows {
-		list[i] = card(r.ID, r.Title, r.File, r.FileAv1, r.Size, r.Type, r.OwnerId, r.OwnerLogin, r.OwnerAvatar, r.PostId)
+		list[i] = card(r.ID, r.Title, r.File, r.FileAv1, r.Hls, r.Size, r.Type, r.OwnerId, r.OwnerLogin, r.OwnerAvatar, r.PostId)
 		savedAt := r.SavedAt
 		list[i].Date, list[i].Saved, list[i].SavedAt = r.Date, true, &savedAt
 	}
@@ -234,7 +236,7 @@ func (s *Service) Create(ctx context.Context, src io.Reader, name string, title 
 		return nil, err
 	}
 	s.transcoder.Nudge()
-	v := card(row.ID, videoTitle, stored.File, "", stored.Size, stored.Type, sess.ID, sess.Login, sess.Avatar, nil)
+	v := card(row.ID, videoTitle, stored.File, "", "", stored.Size, stored.Type, sess.ID, sess.Login, sess.Avatar, nil)
 	v.Date = row.Date
 	return &v, nil
 }
@@ -265,17 +267,22 @@ func (s *Service) Remove(ctx context.Context, id int) (bool, error) {
 	if err := s.q.DeleteVideo(ctx, id); err != nil {
 		return false, err
 	}
-	s.RemoveFilesIfUnused(ctx, v.File, v.FileAv1)
+	s.RemoveFilesIfUnused(ctx, v.File, v.FileAv1, v.Hls)
 	return true, nil
 }
 
-// RemoveFilesIfUnused удаляет файлы видео, которые больше не нужны ни одной записи.
+// RemoveFilesIfUnused удаляет файлы видео (и каталоги HLS), которые больше не нужны ни одной записи.
 func (s *Service) RemoveFilesIfUnused(ctx context.Context, files ...string) {
 	for _, f := range files {
 		if f == "" {
 			continue
 		}
-		if used, err := s.q.VideoFileUsed(ctx, f); err == nil && !used {
+		if used, err := s.q.VideoFileUsed(ctx, f); err != nil || used {
+			continue
+		}
+		if strings.HasPrefix(f, HLSDir+"/") {
+			s.files.RemoveDir(f)
+		} else {
 			s.files.Remove(f, "")
 		}
 	}

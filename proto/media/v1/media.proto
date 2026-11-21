@@ -30,12 +30,14 @@ service Media {
 }
 
 message SaveImageRequest {
-  // Содержимое файла как загрузил пользователь (не больше 5 МБ).
+  // Содержимое файла как загрузил пользователь. Пусто, если задан source.
   bytes data = 1;
   // Каталог в хранилище со слешем на конце: "posts/", "avatars/", "anime/posters/".
   string dir = 2;
   // Аватар: только medium, без квадратного small.
   bool avatar = 3;
+  // Файл в хранилище вместо data: большие картинки и оригиналы не гоняются через gRPC целиком.
+  string source = 4;
 }
 
 message SaveImageResponse {
@@ -45,6 +47,9 @@ message SaveImageResponse {
   bool vertical = 3;
   // Исходный формат: jpg, png, webp...
   string type = 4;
+  // Размер исходной картинки, px.
+  int32 width = 5;
+  int32 height = 6;
 }
 
 message TranscodeRequest {
@@ -52,6 +57,9 @@ message TranscodeRequest {
   string source = 1;
   // Каталог хранилища для HLS ("anime/hls/"); пусто — без HLS.
   string hls_dir = 2;
+  // Видео пользователя: в HLS вся лестница AV1 1080/720/480 (HEVC не копируется, чтобы было из чего выбрать),
+  // и рядом запасной mp4 в H.264 для браузеров без AV1 (compat), если исходник сам не годится.
+  bool user_video = 3;
 }
 
 message TranscodeResponse {
@@ -61,7 +69,7 @@ message TranscodeResponse {
   string av1 = 2;
   // Размер запасного файла (нового или исходника), байт.
   int64 compat_size = 3;
-  // Каталог HLS ("anime/hls/<uuid>"): в нём master.m3u8 (H.264) и av1.m3u8. Пусто — HLS не просили.
+  // Каталог HLS ("anime/hls/<uuid>"): в нём master.m3u8 и av1.m3u8 (и hevc.m3u8 у серий). Пусто — HLS не просили.
   string hls = 4;
 }
 

@@ -13,8 +13,8 @@ import (
 )
 
 // SendMessage is the resolver for the sendMessage field.
-func (r *mutationResolver) SendMessage(ctx context.Context, to int, text *string, files []graphql.Upload, replyTo *int) (*message.Message, error) {
-	return r.Messages.Send(ctx, to, text, messageFiles(files), replyTo)
+func (r *mutationResolver) SendMessage(ctx context.Context, to int, text *string, files []graphql.Upload, replyTo *int, uncompressed *bool) (*message.Message, error) {
+	return r.Messages.Send(ctx, to, text, messageFiles(files, boolOr(uncompressed)), replyTo)
 }
 
 // DeleteConversation is the resolver for the deleteConversation field.

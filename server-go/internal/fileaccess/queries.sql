@@ -10,7 +10,7 @@ SELECT "communityId" FROM "Photo" WHERE high = $1 OR medium = $1 OR small = $1 L
 SELECT "communityId" FROM "Story" WHERE high = $1 OR medium = $1 OR small = $1 LIMIT 1;
 
 -- name: VideoByFile :one
-SELECT "postId", "communityId" FROM "Video" WHERE file = $1 OR "fileAv1" = $1 LIMIT 1;
+SELECT "postId", "communityId" FROM "Video" WHERE file = $1 OR "fileAv1" = $1 OR hls = $1 LIMIT 1;
 
 -- name: MusicByFile :one
 SELECT "postId", "communityId" FROM "Music" WHERE file = $1 LIMIT 1;

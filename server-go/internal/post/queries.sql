@@ -51,13 +51,14 @@ WHERE p.id = ANY(sqlc.arg(ids)::int[]);
 
 -- name: PostImages :many
 SELECT i.id, i.high, i.medium, i.small, i.type, i.vertical, i.date, i."postId",
+       i.original, i."originalSize", i.width, i.height,
        EXISTS (SELECT 1 FROM "SavedPhoto" s WHERE s."postImageId" = i.id AND s."userId" = sqlc.arg(viewer)::int) AS saved
 FROM "PostImage" i
 WHERE i."postId" = ANY(sqlc.arg(ids)::int[])
 ORDER BY i.id;
 
 -- name: PostVideos :many
-SELECT v.id, v.title, v.file, v."fileAv1", v.size, v.type, v.date, v."postId", v."ownerId",
+SELECT v.id, v.title, v.file, v."fileAv1", v.hls, v.size, v.type, v.date, v."postId", v."ownerId",
        u.login AS owner_login, u.avatar AS owner_avatar,
        EXISTS (SELECT 1 FROM "SavedVideo" s WHERE s."videoId" = v.id AND s."userId" = sqlc.arg(viewer)::int) AS saved
 FROM "Video" v JOIN "User" u ON u.id = v."ownerId"
@@ -164,7 +165,7 @@ SELECT id, high, medium, small FROM "PostImage" WHERE "postId" = $1;
 SELECT EXISTS (SELECT 1 FROM "PostImage" WHERE medium = $1 AND "postId" <> $2);
 
 -- name: VideoFilesOfPost :many
-SELECT file, "fileAv1" FROM "Video" WHERE "postId" = $1;
+SELECT file, "fileAv1", hls FROM "Video" WHERE "postId" = $1;
 
 -- name: MusicFilesOfPost :many
 SELECT file FROM "Music" WHERE "postId" = $1;
@@ -213,15 +214,15 @@ INSERT INTO "Post" (owner, description, "communityId", suggested) VALUES ($1, $2
 
 -- Видео записи: новые файлы встают в очередь сжатия, копии своих видео берут готовый результат.
 -- name: InsertPostVideo :exec
-INSERT INTO "Video" ("ownerId", "postId", title, file, size, type, "fileAv1", transcode)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
+INSERT INTO "Video" ("ownerId", "postId", title, file, size, type, "fileAv1", transcode, hls)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
 
 -- name: InsertPostMusic :exec
 INSERT INTO "Music" (owner, "postId", title, artist, file, size) VALUES ($1, $2, $3, $4, $5, $6);
 
 -- Свои видео из коллекции для прикрепления копиями (файл общий).
 -- name: OwnVideos :many
-SELECT title, file, size, type, "fileAv1", transcode FROM "Video"
+SELECT title, file, size, type, "fileAv1", transcode, hls FROM "Video"
 WHERE id = ANY(sqlc.arg(ids)::int[]) AND "ownerId" = sqlc.arg(owner)::int AND "postId" IS NULL AND "communityId" IS NULL;
 
 -- name: CommentsCount :one
@@ -257,7 +258,8 @@ WHERE CASE WHEN sqlc.arg(indexed)::boolean THEN p.id = ANY(sqlc.arg(hits)::int[]
   AND NOT p.suggested AND (p."communityId" IS NULL OR NOT c."isClosed");
 
 -- name: InsertPostImage :exec
-INSERT INTO "PostImage" ("postId", high, medium, small, vertical, type) VALUES ($1, '', $2, $3, $4, $5);
+INSERT INTO "PostImage" ("postId", high, medium, small, vertical, type, original, "originalSize", width, height)
+VALUES ($1, '', $2, $3, $4, $5, $6, $7, $8, $9);
 
 -- Картинка с тем же содержимым — тот же файл: удалять его можно, только если он больше нигде не нужен.
 -- name: ImageFileUsed :one

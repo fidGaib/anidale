@@ -326,12 +326,16 @@ type ComplexityRoot struct {
 	}
 
 	MessageAttachment struct {
-		File  func(childComplexity int) int
-		ID    func(childComplexity int) int
-		Kind  func(childComplexity int) int
-		Name  func(childComplexity int) int
-		Size  func(childComplexity int) int
-		Thumb func(childComplexity int) int
+		File         func(childComplexity int) int
+		Height       func(childComplexity int) int
+		ID           func(childComplexity int) int
+		Kind         func(childComplexity int) int
+		Name         func(childComplexity int) int
+		Original     func(childComplexity int) int
+		OriginalSize func(childComplexity int) int
+		Size         func(childComplexity int) int
+		Thumb        func(childComplexity int) int
+		Width        func(childComplexity int) int
 	}
 
 	MessageReaction struct {
@@ -421,7 +425,7 @@ type ComplexityRoot struct {
 		SaveAnimeWatchProgress    func(childComplexity int, input model.AnimeWatchProgressInput) int
 		SavePhoto                 func(childComplexity int, source string, id int, saved bool) int
 		SaveVideo                 func(childComplexity int, id int, saved bool) int
-		SendMessage               func(childComplexity int, to int, text *string, files []graphql.Upload, replyTo *int) int
+		SendMessage               func(childComplexity int, to int, text *string, files []graphql.Upload, replyTo *int, uncompressed *bool) int
 		SetCommunityContacts      func(childComplexity int, id int, contacts []community.ContactInput) int
 		SetCommunityLinks         func(childComplexity int, id int, links []community.LinkInput) int
 		SetCommunityRole          func(childComplexity int, id int, userID int, role string) int
@@ -497,15 +501,19 @@ type ComplexityRoot struct {
 	}
 
 	PostImages struct {
-		Date     func(childComplexity int) int
-		High     func(childComplexity int) int
-		ID       func(childComplexity int) int
-		Medium   func(childComplexity int) int
-		PostID   func(childComplexity int) int
-		Saved    func(childComplexity int) int
-		Small    func(childComplexity int) int
-		Type     func(childComplexity int) int
-		Vertical func(childComplexity int) int
+		Date         func(childComplexity int) int
+		Height       func(childComplexity int) int
+		High         func(childComplexity int) int
+		ID           func(childComplexity int) int
+		Medium       func(childComplexity int) int
+		Original     func(childComplexity int) int
+		OriginalSize func(childComplexity int) int
+		PostID       func(childComplexity int) int
+		Saved        func(childComplexity int) int
+		Small        func(childComplexity int) int
+		Type         func(childComplexity int) int
+		Vertical     func(childComplexity int) int
+		Width        func(childComplexity int) int
 	}
 
 	PostReportReason struct {
@@ -690,6 +698,7 @@ type ComplexityRoot struct {
 		Date    func(childComplexity int) int
 		File    func(childComplexity int) int
 		FileAv1 func(childComplexity int) int
+		Hls     func(childComplexity int) int
 		ID      func(childComplexity int) int
 		PostID  func(childComplexity int) int
 		Saved   func(childComplexity int) int
@@ -779,7 +788,7 @@ type MutationResolver interface {
 	SetCommunityContacts(ctx context.Context, id int, contacts []community.ContactInput) (*community.Community, error)
 	Subscribe(ctx context.Context, userID int) (*friend.State, error)
 	Unsubscribe(ctx context.Context, userID int) (*friend.State, error)
-	SendMessage(ctx context.Context, to int, text *string, files []graphql.Upload, replyTo *int) (*message.Message, error)
+	SendMessage(ctx context.Context, to int, text *string, files []graphql.Upload, replyTo *int, uncompressed *bool) (*message.Message, error)
 	DeleteConversation(ctx context.Context, userID int, forEveryone *bool) (bool, error)
 	MarkRead(ctx context.Context, userID int) (bool, error)
 	EditMessage(ctx context.Context, id int, text string) (*message.Message, error)
@@ -2084,6 +2093,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.MessageAttachment.File(childComplexity), true
+	case "MessageAttachment.height":
+		if e.ComplexityRoot.MessageAttachment.Height == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MessageAttachment.Height(childComplexity), true
 	case "MessageAttachment.id":
 		if e.ComplexityRoot.MessageAttachment.ID == nil {
 			break
@@ -2102,6 +2117,18 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.MessageAttachment.Name(childComplexity), true
+	case "MessageAttachment.original":
+		if e.ComplexityRoot.MessageAttachment.Original == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MessageAttachment.Original(childComplexity), true
+	case "MessageAttachment.originalSize":
+		if e.ComplexityRoot.MessageAttachment.OriginalSize == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MessageAttachment.OriginalSize(childComplexity), true
 	case "MessageAttachment.size":
 		if e.ComplexityRoot.MessageAttachment.Size == nil {
 			break
@@ -2114,6 +2141,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.MessageAttachment.Thumb(childComplexity), true
+	case "MessageAttachment.width":
+		if e.ComplexityRoot.MessageAttachment.Width == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MessageAttachment.Width(childComplexity), true
 
 	case "MessageReaction.emoji":
 		if e.ComplexityRoot.MessageReaction.Emoji == nil {
@@ -2942,7 +2975,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Mutation.SendMessage(childComplexity, args["to"].(int), args["text"].(*string), args["files"].([]graphql.Upload), args["replyTo"].(*int)), true
+		return e.ComplexityRoot.Mutation.SendMessage(childComplexity, args["to"].(int), args["text"].(*string), args["files"].([]graphql.Upload), args["replyTo"].(*int), args["uncompressed"].(*bool)), true
 	case "Mutation.setCommunityContacts":
 		if e.ComplexityRoot.Mutation.SetCommunityContacts == nil {
 			break
@@ -3389,6 +3422,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.PostImages.Date(childComplexity), true
+	case "PostImages.height":
+		if e.ComplexityRoot.PostImages.Height == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PostImages.Height(childComplexity), true
 	case "PostImages.high":
 		if e.ComplexityRoot.PostImages.High == nil {
 			break
@@ -3407,6 +3446,18 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.PostImages.Medium(childComplexity), true
+	case "PostImages.original":
+		if e.ComplexityRoot.PostImages.Original == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PostImages.Original(childComplexity), true
+	case "PostImages.originalSize":
+		if e.ComplexityRoot.PostImages.OriginalSize == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PostImages.OriginalSize(childComplexity), true
 	case "PostImages.postId":
 		if e.ComplexityRoot.PostImages.PostID == nil {
 			break
@@ -3437,6 +3488,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.PostImages.Vertical(childComplexity), true
+	case "PostImages.width":
+		if e.ComplexityRoot.PostImages.Width == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PostImages.Width(childComplexity), true
 
 	case "PostReportReason.count":
 		if e.ComplexityRoot.PostReportReason.Count == nil {
@@ -4582,6 +4639,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Video.FileAv1(childComplexity), true
+	case "Video.hls":
+		if e.ComplexityRoot.Video.Hls == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Video.Hls(childComplexity), true
 	case "Video.id":
 		if e.ComplexityRoot.Video.ID == nil {
 			break
@@ -5447,8 +5510,8 @@ extend type Mutation {
   getPeerRead(userId: Int!): Int!
 }
 extend type Mutation {
-  "replyTo — id сообщения этого же диалога, на которое отвечаем"
-  sendMessage(to: Int!, text: String, files: [File!], replyTo: Int): Message!
+  "replyTo — id сообщения этого же диалога, на которое отвечаем. uncompressed — картинки без сжатия: исходный файл сохраняется и открывается по клику"
+  sendMessage(to: Int!, text: String, files: [File!], replyTo: Int, uncompressed: Boolean): Message!
   "Удалить диалог у себя (по умолчанию). С forEveryone: true переписка и файлы стираются у обоих сразу. Когда у себя удалили оба, она тоже стирается окончательно"
   deleteConversation(userId: Int!, forEveryone: Boolean): Boolean!
   markRead(userId: Int!): Boolean!
@@ -5520,6 +5583,12 @@ type MessageAttachment {
   size: Int!
   file: String!
   thumb: String!
+  "Исходная картинка без сжатия (путь с расширением) или пусто"
+  original: String!
+  originalSize: Int!
+  "Размер исходной картинки, px; 0 — неизвестен"
+  width: Int!
+  height: Int!
 }
 `, BuiltIn: false},
 	{Name: "../schema/music.graphqls", Input: `extend type Query {
@@ -5654,6 +5723,8 @@ input CreatePost {
   owner: Int!
   description: String
   images: [File]
+  "Картинки без сжатия: исходный файл сохраняется и открывается по клику (как «отправить файлом» в Телеграме)"
+  uncompressed: Boolean
   videos: [File]
   "Опубликовать на стене сообщества (нужны права администратора)"
   communityId: Int
@@ -5716,6 +5787,13 @@ type PostImages {
   date: Date
   "Сохранил ли картинку в «Сохранённые» текущий пользователь"
   saved: Boolean
+  "Исходный файл без сжатия (путь с расширением) или пусто"
+  original: String!
+  "Размер исходного файла, байт"
+  originalSize: Int!
+  "Размер исходной картинки, px; 0 — неизвестен (загружена до появления поля)"
+  width: Int!
+  height: Int!
 }
 
 # ---------- Модерация жалоб (администратор) ----------
@@ -5926,6 +6004,8 @@ type Video {
   file: String!
   "Та же запись, сжатая в AV1 (примерно вдвое меньше); пустая строка — ещё не сжато"
   fileAv1: String!
+  "Каталог HLS: av1.m3u8 с качествами 1080/720/480; пустая строка — видео ещё не нарезано"
+  hls: String!
   size: Int!
   type: String!
   date: Date!
@@ -6529,6 +6609,14 @@ func (ec *executionContext) childFields_MessageAttachment(ctx context.Context, f
 		return ec.fieldContext_MessageAttachment_file(ctx, field)
 	case "thumb":
 		return ec.fieldContext_MessageAttachment_thumb(ctx, field)
+	case "original":
+		return ec.fieldContext_MessageAttachment_original(ctx, field)
+	case "originalSize":
+		return ec.fieldContext_MessageAttachment_originalSize(ctx, field)
+	case "width":
+		return ec.fieldContext_MessageAttachment_width(ctx, field)
+	case "height":
+		return ec.fieldContext_MessageAttachment_height(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type MessageAttachment", field.Name)
 }
@@ -6699,6 +6787,14 @@ func (ec *executionContext) childFields_PostImages(ctx context.Context, field gr
 		return ec.fieldContext_PostImages_date(ctx, field)
 	case "saved":
 		return ec.fieldContext_PostImages_saved(ctx, field)
+	case "original":
+		return ec.fieldContext_PostImages_original(ctx, field)
+	case "originalSize":
+		return ec.fieldContext_PostImages_originalSize(ctx, field)
+	case "width":
+		return ec.fieldContext_PostImages_width(ctx, field)
+	case "height":
+		return ec.fieldContext_PostImages_height(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type PostImages", field.Name)
 }
@@ -6927,6 +7023,8 @@ func (ec *executionContext) childFields_Video(ctx context.Context, field graphql
 		return ec.fieldContext_Video_file(ctx, field)
 	case "fileAv1":
 		return ec.fieldContext_Video_fileAv1(ctx, field)
+	case "hls":
+		return ec.fieldContext_Video_hls(ctx, field)
 	case "size":
 		return ec.fieldContext_Video_size(ctx, field)
 	case "type":
@@ -8452,6 +8550,14 @@ func (ec *executionContext) field_Mutation_sendMessage_args(ctx context.Context,
 		return nil, err
 	}
 	args["replyTo"] = arg3
+	arg4, err := graphql.ProcessArgField(ctx, rawArgs, "uncompressed",
+		func(ctx context.Context, v any) (*bool, error) {
+			return ec.unmarshalOBoolean2ᚖbool(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["uncompressed"] = arg4
 	return args, nil
 }
 
@@ -15128,6 +15234,98 @@ func (ec *executionContext) fieldContext_MessageAttachment_thumb(_ context.Conte
 	return graphql.NewScalarFieldContext("MessageAttachment", field, false, false, "String")
 }
 
+func (ec *executionContext) _MessageAttachment_original(ctx context.Context, field graphql.CollectedField, obj *message.Attachment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MessageAttachment_original(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Original, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MessageAttachment_original(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MessageAttachment", field, false, false, "String")
+}
+
+func (ec *executionContext) _MessageAttachment_originalSize(ctx context.Context, field graphql.CollectedField, obj *message.Attachment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MessageAttachment_originalSize(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.OriginalSize, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MessageAttachment_originalSize(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MessageAttachment", field, false, false, "Int")
+}
+
+func (ec *executionContext) _MessageAttachment_width(ctx context.Context, field graphql.CollectedField, obj *message.Attachment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MessageAttachment_width(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Width, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MessageAttachment_width(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MessageAttachment", field, false, false, "Int")
+}
+
+func (ec *executionContext) _MessageAttachment_height(ctx context.Context, field graphql.CollectedField, obj *message.Attachment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MessageAttachment_height(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Height, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MessageAttachment_height(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MessageAttachment", field, false, false, "Int")
+}
+
 func (ec *executionContext) _MessageReaction_userId(ctx context.Context, field graphql.CollectedField, obj *message.Reaction) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -17093,7 +17291,7 @@ func (ec *executionContext) _Mutation_sendMessage(ctx context.Context, field gra
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Mutation().SendMessage(ctx, fc.Args["to"].(int), fc.Args["text"].(*string), fc.Args["files"].([]graphql.Upload), fc.Args["replyTo"].(*int))
+			return ec.Resolvers.Mutation().SendMessage(ctx, fc.Args["to"].(int), fc.Args["text"].(*string), fc.Args["files"].([]graphql.Upload), fc.Args["replyTo"].(*int), fc.Args["uncompressed"].(*bool))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *message.Message) graphql.Marshaler {
@@ -20400,6 +20598,98 @@ func (ec *executionContext) _PostImages_saved(ctx context.Context, field graphql
 }
 func (ec *executionContext) fieldContext_PostImages_saved(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("PostImages", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _PostImages_original(ctx context.Context, field graphql.CollectedField, obj *content.Image) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PostImages_original(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Original, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PostImages_original(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PostImages", field, false, false, "String")
+}
+
+func (ec *executionContext) _PostImages_originalSize(ctx context.Context, field graphql.CollectedField, obj *content.Image) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PostImages_originalSize(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.OriginalSize, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PostImages_originalSize(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PostImages", field, false, false, "Int")
+}
+
+func (ec *executionContext) _PostImages_width(ctx context.Context, field graphql.CollectedField, obj *content.Image) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PostImages_width(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Width, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PostImages_width(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PostImages", field, false, false, "Int")
+}
+
+func (ec *executionContext) _PostImages_height(ctx context.Context, field graphql.CollectedField, obj *content.Image) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PostImages_height(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Height, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PostImages_height(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PostImages", field, false, false, "Int")
 }
 
 func (ec *executionContext) _PostReportReason_reason(ctx context.Context, field graphql.CollectedField, obj *post.ReportCount) (ret graphql.Marshaler) {
@@ -25108,6 +25398,29 @@ func (ec *executionContext) fieldContext_Video_fileAv1(_ context.Context, field 
 	return graphql.NewScalarFieldContext("Video", field, false, false, "String")
 }
 
+func (ec *executionContext) _Video_hls(ctx context.Context, field graphql.CollectedField, obj *content.Video) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Video_hls(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Hls, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Video_hls(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Video", field, false, false, "String")
+}
+
 func (ec *executionContext) _Video_size(ctx context.Context, field graphql.CollectedField, obj *content.Video) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -27575,7 +27888,7 @@ func (ec *executionContext) unmarshalInputCreatePost(ctx context.Context, obj an
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"owner", "description", "images", "videos", "communityId", "music", "musicIds", "videoIds"}
+	fieldsInOrder := [...]string{"owner", "description", "images", "uncompressed", "videos", "communityId", "music", "musicIds", "videoIds"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -27603,6 +27916,13 @@ func (ec *executionContext) unmarshalInputCreatePost(ctx context.Context, obj an
 				return it, err
 			}
 			it.Images = data
+		case "uncompressed":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("uncompressed"))
+			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Uncompressed = data
 		case "videos":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("videos"))
 			data, err := ec.unmarshalOFile2ᚕᚖgithubᚗcomᚋ99designsᚋgqlgenᚋgraphqlᚐUpload(ctx, v)
@@ -29754,6 +30074,26 @@ func (ec *executionContext) _MessageAttachment(ctx context.Context, sel ast.Sele
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "original":
+			out.Values[i] = ec._MessageAttachment_original(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "originalSize":
+			out.Values[i] = ec._MessageAttachment_originalSize(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "width":
+			out.Values[i] = ec._MessageAttachment_width(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "height":
+			out.Values[i] = ec._MessageAttachment_height(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -30906,6 +31246,26 @@ func (ec *executionContext) _PostImages(ctx context.Context, sel ast.SelectionSe
 		case "saved":
 			out.Values[i] = ec._PostImages_saved(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "original":
+			out.Values[i] = ec._PostImages_original(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "originalSize":
+			out.Values[i] = ec._PostImages_originalSize(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "width":
+			out.Values[i] = ec._PostImages_width(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "height":
+			out.Values[i] = ec._PostImages_height(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
 		default:
@@ -32115,6 +32475,11 @@ func (ec *executionContext) _Video(ctx context.Context, sel ast.SelectionSet, ob
 			}
 		case "fileAv1":
 			out.Values[i] = ec._Video_fileAv1(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "hls":
+			out.Values[i] = ec._Video_hls(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}

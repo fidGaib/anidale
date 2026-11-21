@@ -189,7 +189,7 @@ SELECT id FROM "Post" WHERE "communityId" = $1 ORDER BY id;
 SELECT medium, small FROM "Photo" WHERE "communityId" = $1;
 
 -- name: CommunityVideoFiles :many
-SELECT file, "fileAv1" FROM "Video" WHERE "communityId" = $1;
+SELECT file, "fileAv1", hls FROM "Video" WHERE "communityId" = $1;
 
 -- name: CommunityStoryFiles :many
 SELECT high, medium, small FROM "Story" WHERE "communityId" = $1;

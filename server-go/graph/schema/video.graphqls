@@ -7,6 +7,8 @@ type Video {
   file: String!
   "Та же запись, сжатая в AV1 (примерно вдвое меньше); пустая строка — ещё не сжато"
   fileAv1: String!
+  "Каталог HLS: av1.m3u8 с качествами 1080/720/480; пустая строка — видео ещё не нарезано"
+  hls: String!
   size: Int!
   type: String!
   date: Date!

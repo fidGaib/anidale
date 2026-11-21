@@ -28,6 +28,10 @@ export const CONVERSATIONS = graphql(`
           size
           file
           thumb
+          original
+          originalSize
+          width
+          height
         }
         reactions {
           userId
@@ -64,6 +68,10 @@ export const MESSAGES = graphql(`
         size
         file
         thumb
+        original
+        originalSize
+        width
+        height
       }
       reactions {
         userId
@@ -74,8 +82,8 @@ export const MESSAGES = graphql(`
 `)
 
 export const SEND_MESSAGE = graphql(`
-  mutation SEND_MESSAGE($to: Int!, $text: String, $files: [File!], $replyTo: Int) {
-    sendMessage(to: $to, text: $text, files: $files, replyTo: $replyTo) {
+  mutation SEND_MESSAGE($to: Int!, $text: String, $files: [File!], $replyTo: Int, $uncompressed: Boolean) {
+    sendMessage(to: $to, text: $text, files: $files, replyTo: $replyTo, uncompressed: $uncompressed) {
       id
       text
       date
@@ -99,6 +107,10 @@ export const SEND_MESSAGE = graphql(`
         size
         file
         thumb
+        original
+        originalSize
+        width
+        height
       }
       reactions {
         userId
@@ -152,6 +164,10 @@ export const PINNED_MESSAGES = graphql(`
         size
         file
         thumb
+        original
+        originalSize
+        width
+        height
       }
       reactions {
         userId
@@ -187,6 +203,10 @@ export const EDIT_MESSAGE = graphql(`
         size
         file
         thumb
+        original
+        originalSize
+        width
+        height
       }
       reactions {
         userId
@@ -256,6 +276,10 @@ export const SEARCH_MESSAGES = graphql(`
         size
         file
         thumb
+        original
+        originalSize
+        width
+        height
       }
       reactions {
         userId

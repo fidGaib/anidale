@@ -32,14 +32,14 @@ WHERE id = sqlc.arg(id)::int AND video = sqlc.arg(source)::text AND transcode = 
 
 -- Видео пользователей сжимаются по файлу: один файл бывает прикреплён к нескольким записям копиями.
 -- name: NextVideo :one
-SELECT file FROM "Video" WHERE transcode = 'pending' ORDER BY id DESC LIMIT 1;
+SELECT file, "fileAv1", hls FROM "Video" WHERE transcode = 'pending' ORDER BY id DESC LIMIT 1;
 
 -- name: ClaimVideo :execrows
 UPDATE "Video" SET transcode = 'processing' WHERE file = $1 AND transcode = 'pending';
 
 -- Без условия на transcode: копия записи, созданная во время сжатия, тоже получает результат.
 -- name: FinishVideo :execrows
-UPDATE "Video" SET file = sqlc.arg(compat)::text, "fileAv1" = sqlc.arg(av1)::text, transcode = 'done',
+UPDATE "Video" SET file = sqlc.arg(compat)::text, "fileAv1" = sqlc.arg(av1)::text, hls = sqlc.arg(hls)::text, transcode = 'done',
   size = CASE WHEN sqlc.arg(compat)::text = sqlc.arg(source)::text THEN size ELSE sqlc.arg(compat_size)::int END,
   type = CASE WHEN sqlc.arg(compat)::text = sqlc.arg(source)::text THEN type ELSE 'video/mp4' END
 WHERE file = sqlc.arg(source)::text;

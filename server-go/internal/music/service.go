@@ -28,8 +28,8 @@ import (
 )
 
 const (
-	// MaxSize — один аудиофайл.
-	MaxSize    = 15 << 20
+	// MaxSize — один аудиофайл: как любой файл пользователя, до 2 ГБ.
+	MaxSize    = storage.MaxUserFile
 	maxPage    = 50
 	maxText    = 100
 	cacheTTL   = time.Minute
@@ -107,7 +107,7 @@ func DetectAudio(b []byte) (storage.Format, bool) {
 // Store сохраняет аудиофайл в music/.
 func (s *Service) Store(src io.Reader) (storage.Saved, error) {
 	return s.files.Save(src, "music", MaxSize, DetectAudio,
-		fmt.Sprintf("Размер файла больше %d МБ", MaxSize>>20),
+		"Размер файла больше 2 ГБ",
 		"Можно загружать только аудио (mp3, ogg, wav, flac, m4a, aac, webm)")
 }
 

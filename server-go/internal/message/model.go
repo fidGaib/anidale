@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"anidale/internal/content"
+	"anidale/internal/platform/storage"
 )
 
 // Message — сообщение (тип Message). recipientId в таблице нет: он вычисляется по паре участников.
@@ -32,7 +33,12 @@ type Attachment struct {
 	Size  int    `json:"size"`
 	File  string `json:"file"`
 	Thumb string `json:"thumb"`
-	high  string
+	// Original — исходная картинка без сжатия (с расширением) или "".
+	Original     string `json:"original"`
+	OriginalSize int    `json:"originalSize"`
+	Width        int    `json:"width"`
+	Height       int    `json:"height"`
+	high         string
 }
 
 type Reaction struct {
@@ -66,13 +72,13 @@ type Presence struct {
 }
 
 const (
-	maxText       = 2000
-	maxPage       = 50
-	maxForward    = 10
-	maxSelection  = 30
-	maxPinned     = 10
-	maxAttachment = 25 << 20
-	maxAttachSum  = 100 << 20
+	maxText      = 2000
+	maxPage      = 50
+	maxForward   = 10
+	maxSelection = 30
+	maxPinned    = 10
+	// Один файл — до 2 ГБ (storage.MaxUserFile); сумму ограничивает только размер запроса (2100 МБ)
+	maxAttachment = storage.MaxUserFile
 	maxAttachN    = 10
 )
 

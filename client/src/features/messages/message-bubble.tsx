@@ -4,8 +4,10 @@ import { Link } from 'react-router-dom'
 import { Track, useMusicStore } from '@/features/music/module'
 import { storageUrl } from '@/shared/config'
 import { imageUrl, thumbUrl } from '@/shared/lib/image-source'
+import { toOriginal } from '@/shared/lib/original-image'
 import { openPhotos } from '@/shared/lib/photo-viewer'
 import { formatDateTime, formatFileSize } from '@/shared/lib/time'
+import { OriginalBadge } from '@/shared/ui/original-badge'
 import { RichText } from '@/shared/ui/rich-text'
 
 import { LONG_PRESS_MS, replyLabel } from './helpers'
@@ -150,18 +152,20 @@ export const MessageBubble = ({
             {images.map((a, index) => (
               <a
                 key={a.id}
-                href={`${storageUrl(a.file)}.webp`}
+                className={cl.imageLink}
+                href={a.original ? storageUrl(a.original) : `${storageUrl(a.file)}.webp`}
                 target='_blank'
                 rel='noreferrer'
                 onClick={(e) => {
                   // Просмотр как в ВК: все фото сообщения, листание стрелками
                   e.preventDefault()
                   openPhotos(
-                    images.map((img) => ({ src: imageUrl(img.file), name: img.name })),
+                    images.map((img) => ({ src: imageUrl(img.file), name: img.name, original: toOriginal(img) })),
                     index,
                   )
                 }}
               >
+                <OriginalBadge original={toOriginal(a)} />
                 <img className={cl.image} src={thumbUrl(a.thumb, a.file)} alt={a.name} loading='lazy' />
               </a>
             ))}

@@ -16,7 +16,8 @@ VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING id, date;
 
 -- name: InsertAttachment :exec
-INSERT INTO "Attachment" ("messageId", kind, name, size, file, thumb, high) VALUES ($1, $2, $3, $4, $5, $6, $7);
+INSERT INTO "Attachment" ("messageId", kind, name, size, file, thumb, high, original, "originalSize", width, height)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);
 
 -- После отправки: последнее сообщение, свои сообщения прочитаны автоматически, а диалог возвращается
 -- из архива, если он не заглушён (как в Телеграме).
@@ -35,7 +36,7 @@ SELECT id, text, date, "senderId", "editedAt", "replyToId", "fwdUserId", "fwdLog
 FROM "Message" WHERE id = ANY(sqlc.arg(ids)::int[]);
 
 -- name: AttachmentsOf :many
-SELECT id, "messageId", kind, name, size, file, thumb, high FROM "Attachment"
+SELECT id, "messageId", kind, name, size, file, thumb, high, original, "originalSize", width, height FROM "Attachment"
 WHERE "messageId" = ANY(sqlc.arg(ids)::int[]) ORDER BY id;
 
 -- name: ReactionsOf :many

@@ -106,14 +106,18 @@ type Article struct {
 }
 
 type Attachment struct {
-	ID        int
-	Kind      string
-	Name      string
-	Size      int
-	File      string
-	Thumb     string
-	High      string
-	MessageId int
+	ID           int
+	Kind         string
+	Name         string
+	Size         int
+	File         string
+	Thumb        string
+	High         string
+	MessageId    int
+	Original     string
+	OriginalSize int
+	Width        int
+	Height       int
 }
 
 type Bookmark struct {
@@ -315,14 +319,18 @@ type Post struct {
 }
 
 type PostImage struct {
-	ID       int
-	High     string
-	Medium   string
-	Small    string
-	Type     string
-	Vertical bool
-	Date     time.Time
-	PostId   int
+	ID           int
+	High         string
+	Medium       string
+	Small        string
+	Type         string
+	Vertical     bool
+	Date         time.Time
+	PostId       int
+	Original     string
+	OriginalSize int
+	Width        int
+	Height       int
 }
 
 type PostReport struct {
@@ -430,6 +438,7 @@ type Video struct {
 	CommunityId *int
 	FileAv1     string
 	Transcode   string
+	Hls         string
 }
 
 type WatchParty struct {

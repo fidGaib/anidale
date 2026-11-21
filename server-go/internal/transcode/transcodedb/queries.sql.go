@@ -98,15 +98,16 @@ func (q *Queries) FinishEpisode(ctx context.Context, arg FinishEpisodeParams) (i
 }
 
 const finishVideo = `-- name: FinishVideo :execrows
-UPDATE "Video" SET file = $1::text, "fileAv1" = $2::text, transcode = 'done',
-  size = CASE WHEN $1::text = $3::text THEN size ELSE $4::int END,
-  type = CASE WHEN $1::text = $3::text THEN type ELSE 'video/mp4' END
-WHERE file = $3::text
+UPDATE "Video" SET file = $1::text, "fileAv1" = $2::text, hls = $3::text, transcode = 'done',
+  size = CASE WHEN $1::text = $4::text THEN size ELSE $5::int END,
+  type = CASE WHEN $1::text = $4::text THEN type ELSE 'video/mp4' END
+WHERE file = $4::text
 `
 
 type FinishVideoParams struct {
 	Compat     string
 	Av1        string
+	Hls        string
 	Source     string
 	CompatSize int
 }
@@ -116,6 +117,7 @@ func (q *Queries) FinishVideo(ctx context.Context, arg FinishVideoParams) (int64
 	result, err := q.db.Exec(ctx, finishVideo,
 		arg.Compat,
 		arg.Av1,
+		arg.Hls,
 		arg.Source,
 		arg.CompatSize,
 	)
@@ -155,15 +157,21 @@ func (q *Queries) NextEpisode(ctx context.Context) (NextEpisodeRow, error) {
 }
 
 const nextVideo = `-- name: NextVideo :one
-SELECT file FROM "Video" WHERE transcode = 'pending' ORDER BY id DESC LIMIT 1
+SELECT file, "fileAv1", hls FROM "Video" WHERE transcode = 'pending' ORDER BY id DESC LIMIT 1
 `
 
+type NextVideoRow struct {
+	File    string
+	FileAv1 string
+	Hls     string
+}
+
 // Видео пользователей сжимаются по файлу: один файл бывает прикреплён к нескольким записям копиями.
-func (q *Queries) NextVideo(ctx context.Context) (string, error) {
+func (q *Queries) NextVideo(ctx context.Context) (NextVideoRow, error) {
 	row := q.db.QueryRow(ctx, nextVideo)
-	var file string
-	err := row.Scan(&file)
-	return file, err
+	var i NextVideoRow
+	err := row.Scan(&i.File, &i.FileAv1, &i.Hls)
+	return i, err
 }
 
 const resetEpisodes = `-- name: ResetEpisodes :exec

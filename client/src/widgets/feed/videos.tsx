@@ -2,12 +2,14 @@ import { useQuery } from '@apollo/client'
 import { Link } from 'react-router-dom'
 
 import { useRefreshStore } from '@/entities/session'
-import { SaveVideoButton, VideoPlayer } from '@/entities/post'
+import { SaveVideoButton } from '@/entities/post'
 import { ALL_VIDEOS } from '@/shared/graphql/schema'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
 import { formatDateTime, toTimestamp } from '@/shared/lib/time'
+import { openVideo } from '@/shared/lib/video-viewer'
 import ButtonUI from '@/shared/ui/button'
+import { VideoTile } from '@/shared/ui/video-tile'
 
 import cl from './videos.module.css'
 
@@ -38,7 +40,27 @@ export const FeedVideos = () => {
       <div className={cl.grid}>
         {videos.map((video) => (
           <div key={video.id} className={`playground ${cl.card}`}>
-            <VideoPlayer file={video.file} fileAv1={video.fileAv1} />
+            <VideoTile
+              file={video.file}
+              fileAv1={video.fileAv1}
+              hls={video.hls}
+              onOpen={() =>
+                openVideo(
+                  {
+                    id: video.id,
+                    title: video.title,
+                    file: video.file,
+                    fileAv1: video.fileAv1,
+                    hls: video.hls,
+                    ownerId: video.user.id,
+                    ownerLogin: video.user.login,
+                    ownerAvatar: video.user.avatar,
+                    saved: video.saved,
+                  },
+                  video.postId ?? null,
+                )
+              }
+            />
             <div className={cl.title}>{video.title}</div>
             <div className={cl.meta}>
               <Author id={video.user.id ?? 0} login={video.user.login ?? ''} avatar={video.user.avatar ?? ''} />

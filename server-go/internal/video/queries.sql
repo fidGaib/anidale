@@ -8,7 +8,7 @@ WHERE v."ownerId" = sqlc.arg(owner)::int AND v."communityId" IS NULL
   AND (sqlc.arg(owner)::int = sqlc.arg(viewer)::int OR v."postId" IS NULL OR NOT p.archived);
 
 -- name: ProfileVideos :many
-SELECT v.id, v.title, v.file, v."fileAv1", v.size, v.type, v.date, v."postId", v."ownerId",
+SELECT v.id, v.title, v.file, v."fileAv1", v.hls, v.size, v.type, v.date, v."postId", v."ownerId",
        u.login AS owner_login, u.avatar AS owner_avatar,
        EXISTS (SELECT 1 FROM "SavedVideo" s WHERE s."videoId" = v.id AND s."userId" = sqlc.arg(viewer)::int) AS saved
 FROM "Video" v JOIN "User" u ON u.id = v."ownerId" LEFT JOIN "Post" p ON p.id = v."postId"
@@ -20,7 +20,7 @@ LIMIT sqlc.arg(take)::int OFFSET sqlc.arg(skip)::int;
 
 -- Видео всех для ленты: ролики из архивных записей скрыты даже от автора — лента публичная.
 -- name: AllVideos :many
-SELECT v.id, v.title, v.file, v."fileAv1", v.size, v.type, v.date, v."postId", v."ownerId",
+SELECT v.id, v.title, v.file, v."fileAv1", v.hls, v.size, v.type, v.date, v."postId", v."ownerId",
        u.login AS owner_login, u.avatar AS owner_avatar,
        EXISTS (SELECT 1 FROM "SavedVideo" s WHERE s."videoId" = v.id AND s."userId" = sqlc.arg(viewer)::int) AS saved
 FROM "Video" v JOIN "User" u ON u.id = v."ownerId" LEFT JOIN "Post" p ON p.id = v."postId"
@@ -30,7 +30,7 @@ LIMIT sqlc.arg(take)::int OFFSET sqlc.arg(skip)::int;
 
 -- Архивная запись автора исчезает и из сохранённого: она была видна только автору.
 -- name: SavedVideos :many
-SELECT v.id, v.title, v.file, v."fileAv1", v.size, v.type, v.date, v."postId", v."ownerId",
+SELECT v.id, v.title, v.file, v."fileAv1", v.hls, v.size, v.type, v.date, v."postId", v."ownerId",
        u.login AS owner_login, u.avatar AS owner_avatar, s.date AS saved_at
 FROM "SavedVideo" s
 JOIN "Video" v ON v.id = s."videoId"
@@ -46,7 +46,7 @@ VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING id, date;
 
 -- name: VideoByID :one
-SELECT v.id, v."ownerId", v."postId", v."communityId", v.file, v."fileAv1", COALESCE(p.archived, false)::boolean AS post_archived
+SELECT v.id, v."ownerId", v."postId", v."communityId", v.file, v."fileAv1", v.hls, COALESCE(p.archived, false)::boolean AS post_archived
 FROM "Video" v LEFT JOIN "Post" p ON p.id = v."postId"
 WHERE v.id = $1;
 
@@ -68,11 +68,11 @@ DELETE FROM "SavedVideo" WHERE "userId" = $1 AND "videoId" = $2;
 
 -- Файл видео общий у копий записи: удаляем его только вместе с последней ссылкой.
 -- name: VideoFileUsed :one
-SELECT EXISTS (SELECT 1 FROM "Video" WHERE file = $1 OR "fileAv1" = $1);
+SELECT EXISTS (SELECT 1 FROM "Video" WHERE file = $1 OR "fileAv1" = $1 OR hls = $1);
 
 -- Видео сообщества: его альбом и ролики из опубликованных записей стены.
 -- name: CommunityVideos :many
-SELECT v.id, v.title, v.file, v."fileAv1", v.size, v.type, v.date, v."postId", v."ownerId",
+SELECT v.id, v.title, v.file, v."fileAv1", v.hls, v.size, v.type, v.date, v."postId", v."ownerId",
        u.login AS owner_login, u.avatar AS owner_avatar,
        EXISTS (SELECT 1 FROM "SavedVideo" s WHERE s."videoId" = v.id AND s."userId" = sqlc.arg(viewer)::int) AS saved
 FROM "Video" v JOIN "User" u ON u.id = v."ownerId" LEFT JOIN "Post" p ON p.id = v."postId"

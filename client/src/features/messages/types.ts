@@ -1,10 +1,14 @@
 import { toTimestamp } from '@/shared/lib/time'
 
+import { originalFields } from '@/shared/lib/original-image'
+import { MAX_FILE_BYTES, MAX_REQUEST_BYTES, REQUEST_MARGIN } from '@/shared/lib/upload-limits'
+
 export const PAGE_SIZE = 30
 export const MAX_ATTACHMENTS = 10
-export const MAX_FILE_SIZE = 25 * 1024 * 1024
-/** Суммарный размер вложений одного сообщения. */
-export const MAX_TOTAL_SIZE = 100 * 1024 * 1024
+/** Один файл — до 2 ГБ, как везде на сайте. */
+export const MAX_FILE_SIZE = MAX_FILE_BYTES
+/** Все вложения сообщения: ограничивает только размер одного запроса. */
+export const MAX_TOTAL_SIZE = MAX_REQUEST_BYTES - REQUEST_MARGIN
 export const MAX_TEXT_LENGTH = 2000
 /** Сколько сообщений можно выбрать за раз (как на сервере). */
 export const MAX_SELECTION = 30
@@ -19,6 +23,11 @@ export interface Attachment {
   /** image: путь без расширения (.webp добавляет интерфейс); audio/file: путь файла. */
   file: string
   thumb: string
+  /** Картинка без сжатия: путь исходника (пусто — сжата), его вес и размер в px. */
+  original?: string
+  originalSize?: number
+  width?: number
+  height?: number
 }
 
 export interface ChatMessage {
@@ -102,6 +111,10 @@ interface RawMessage {
     size?: number | null
     file?: string | null
     thumb?: string | null
+    original?: string | null
+    originalSize?: number | null
+    width?: number | null
+    height?: number | null
   } | null> | null
 }
 
@@ -136,6 +149,7 @@ export const toMessage = (m: RawMessage): ChatMessage => ({
             size: a.size ?? 0,
             file: a.file ?? '',
             thumb: a.thumb ?? '',
+            ...originalFields(a),
           } as Attachment,
         ]
       : [],

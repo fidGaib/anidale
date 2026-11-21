@@ -13,8 +13,8 @@ extend type Query {
   getPeerRead(userId: Int!): Int!
 }
 extend type Mutation {
-  "replyTo — id сообщения этого же диалога, на которое отвечаем"
-  sendMessage(to: Int!, text: String, files: [File!], replyTo: Int): Message!
+  "replyTo — id сообщения этого же диалога, на которое отвечаем. uncompressed — картинки без сжатия: исходный файл сохраняется и открывается по клику"
+  sendMessage(to: Int!, text: String, files: [File!], replyTo: Int, uncompressed: Boolean): Message!
   "Удалить диалог у себя (по умолчанию). С forEveryone: true переписка и файлы стираются у обоих сразу. Когда у себя удалили оба, она тоже стирается окончательно"
   deleteConversation(userId: Int!, forEveryone: Boolean): Boolean!
   markRead(userId: Int!): Boolean!
@@ -86,4 +86,10 @@ type MessageAttachment {
   size: Int!
   file: String!
   thumb: String!
+  "Исходная картинка без сжатия (путь с расширением) или пусто"
+  original: String!
+  originalSize: Int!
+  "Размер исходной картинки, px; 0 — неизвестен"
+  width: Int!
+  height: Int!
 }

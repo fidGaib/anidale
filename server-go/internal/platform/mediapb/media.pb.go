@@ -29,12 +29,14 @@ const (
 
 type SaveImageRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Содержимое файла как загрузил пользователь (не больше 5 МБ).
+	// Содержимое файла как загрузил пользователь. Пусто, если задан source.
 	Data []byte `protobuf:"bytes,1,opt,name=data,proto3" json:"data,omitempty"`
 	// Каталог в хранилище со слешем на конце: "posts/", "avatars/", "anime/posters/".
 	Dir string `protobuf:"bytes,2,opt,name=dir,proto3" json:"dir,omitempty"`
 	// Аватар: только medium, без квадратного small.
-	Avatar        bool `protobuf:"varint,3,opt,name=avatar,proto3" json:"avatar,omitempty"`
+	Avatar bool `protobuf:"varint,3,opt,name=avatar,proto3" json:"avatar,omitempty"`
+	// Файл в хранилище вместо data: большие картинки и оригиналы не гоняются через gRPC целиком.
+	Source        string `protobuf:"bytes,4,opt,name=source,proto3" json:"source,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -90,6 +92,13 @@ func (x *SaveImageRequest) GetAvatar() bool {
 	return false
 }
 
+func (x *SaveImageRequest) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
 type SaveImageResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Пути без расширения (файлы на диске — .webp), как их хранит база.
@@ -97,7 +106,10 @@ type SaveImageResponse struct {
 	Small    string `protobuf:"bytes,2,opt,name=small,proto3" json:"small,omitempty"`
 	Vertical bool   `protobuf:"varint,3,opt,name=vertical,proto3" json:"vertical,omitempty"`
 	// Исходный формат: jpg, png, webp...
-	Type          string `protobuf:"bytes,4,opt,name=type,proto3" json:"type,omitempty"`
+	Type string `protobuf:"bytes,4,opt,name=type,proto3" json:"type,omitempty"`
+	// Размер исходной картинки, px.
+	Width         int32 `protobuf:"varint,5,opt,name=width,proto3" json:"width,omitempty"`
+	Height        int32 `protobuf:"varint,6,opt,name=height,proto3" json:"height,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -160,12 +172,29 @@ func (x *SaveImageResponse) GetType() string {
 	return ""
 }
 
+func (x *SaveImageResponse) GetWidth() int32 {
+	if x != nil {
+		return x.Width
+	}
+	return 0
+}
+
+func (x *SaveImageResponse) GetHeight() int32 {
+	if x != nil {
+		return x.Height
+	}
+	return 0
+}
+
 type TranscodeRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Исходник относительно хранилища: "videos/ab/abc.mp4".
 	Source string `protobuf:"bytes,1,opt,name=source,proto3" json:"source,omitempty"`
 	// Каталог хранилища для HLS ("anime/hls/"); пусто — без HLS.
-	HlsDir        string `protobuf:"bytes,2,opt,name=hls_dir,json=hlsDir,proto3" json:"hls_dir,omitempty"`
+	HlsDir string `protobuf:"bytes,2,opt,name=hls_dir,json=hlsDir,proto3" json:"hls_dir,omitempty"`
+	// Видео пользователя: в HLS вся лестница AV1 1080/720/480 (HEVC не копируется, чтобы было из чего выбрать),
+	// и рядом запасной mp4 в H.264 для браузеров без AV1 (compat), если исходник сам не годится.
+	UserVideo     bool `protobuf:"varint,3,opt,name=user_video,json=userVideo,proto3" json:"user_video,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -214,6 +243,13 @@ func (x *TranscodeRequest) GetHlsDir() string {
 	return ""
 }
 
+func (x *TranscodeRequest) GetUserVideo() bool {
+	if x != nil {
+		return x.UserVideo
+	}
+	return false
+}
+
 type TranscodeResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Новый запасной файл H.264 или пусто, если исходник и так годится.
@@ -222,7 +258,7 @@ type TranscodeResponse struct {
 	Av1 string `protobuf:"bytes,2,opt,name=av1,proto3" json:"av1,omitempty"`
 	// Размер запасного файла (нового или исходника), байт.
 	CompatSize int64 `protobuf:"varint,3,opt,name=compat_size,json=compatSize,proto3" json:"compat_size,omitempty"`
-	// Каталог HLS ("anime/hls/<uuid>"): в нём master.m3u8 (H.264) и av1.m3u8. Пусто — HLS не просили.
+	// Каталог HLS ("anime/hls/<uuid>"): в нём master.m3u8 и av1.m3u8 (и hevc.m3u8 у серий). Пусто — HLS не просили.
 	Hls           string `protobuf:"bytes,4,opt,name=hls,proto3" json:"hls,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -641,19 +677,24 @@ var File_media_v1_media_proto protoreflect.FileDescriptor
 
 const file_media_v1_media_proto_rawDesc = "" +
 	"\n" +
-	"\x14media/v1/media.proto\x12\bmedia.v1\"P\n" +
+	"\x14media/v1/media.proto\x12\bmedia.v1\"h\n" +
 	"\x10SaveImageRequest\x12\x12\n" +
 	"\x04data\x18\x01 \x01(\fR\x04data\x12\x10\n" +
 	"\x03dir\x18\x02 \x01(\tR\x03dir\x12\x16\n" +
-	"\x06avatar\x18\x03 \x01(\bR\x06avatar\"q\n" +
+	"\x06avatar\x18\x03 \x01(\bR\x06avatar\x12\x16\n" +
+	"\x06source\x18\x04 \x01(\tR\x06source\"\x9f\x01\n" +
 	"\x11SaveImageResponse\x12\x16\n" +
 	"\x06medium\x18\x01 \x01(\tR\x06medium\x12\x14\n" +
 	"\x05small\x18\x02 \x01(\tR\x05small\x12\x1a\n" +
 	"\bvertical\x18\x03 \x01(\bR\bvertical\x12\x12\n" +
-	"\x04type\x18\x04 \x01(\tR\x04type\"C\n" +
+	"\x04type\x18\x04 \x01(\tR\x04type\x12\x14\n" +
+	"\x05width\x18\x05 \x01(\x05R\x05width\x12\x16\n" +
+	"\x06height\x18\x06 \x01(\x05R\x06height\"b\n" +
 	"\x10TranscodeRequest\x12\x16\n" +
 	"\x06source\x18\x01 \x01(\tR\x06source\x12\x17\n" +
-	"\ahls_dir\x18\x02 \x01(\tR\x06hlsDir\"p\n" +
+	"\ahls_dir\x18\x02 \x01(\tR\x06hlsDir\x12\x1d\n" +
+	"\n" +
+	"user_video\x18\x03 \x01(\bR\tuserVideo\"p\n" +
 	"\x11TranscodeResponse\x12\x16\n" +
 	"\x06compat\x18\x01 \x01(\tR\x06compat\x12\x10\n" +
 	"\x03av1\x18\x02 \x01(\tR\x03av1\x12\x1f\n" +

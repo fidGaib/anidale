@@ -11,7 +11,7 @@ import (
 )
 
 const allVideos = `-- name: AllVideos :many
-SELECT v.id, v.title, v.file, v."fileAv1", v.size, v.type, v.date, v."postId", v."ownerId",
+SELECT v.id, v.title, v.file, v."fileAv1", v.hls, v.size, v.type, v.date, v."postId", v."ownerId",
        u.login AS owner_login, u.avatar AS owner_avatar,
        EXISTS (SELECT 1 FROM "SavedVideo" s WHERE s."videoId" = v.id AND s."userId" = $1::int) AS saved
 FROM "Video" v JOIN "User" u ON u.id = v."ownerId" LEFT JOIN "Post" p ON p.id = v."postId"
@@ -31,6 +31,7 @@ type AllVideosRow struct {
 	Title       string
 	File        string
 	FileAv1     string
+	Hls         string
 	Size        int
 	Type        string
 	Date        time.Time
@@ -56,6 +57,7 @@ func (q *Queries) AllVideos(ctx context.Context, arg AllVideosParams) ([]AllVide
 			&i.Title,
 			&i.File,
 			&i.FileAv1,
+			&i.Hls,
 			&i.Size,
 			&i.Type,
 			&i.Date,
@@ -76,7 +78,7 @@ func (q *Queries) AllVideos(ctx context.Context, arg AllVideosParams) ([]AllVide
 }
 
 const communityVideos = `-- name: CommunityVideos :many
-SELECT v.id, v.title, v.file, v."fileAv1", v.size, v.type, v.date, v."postId", v."ownerId",
+SELECT v.id, v.title, v.file, v."fileAv1", v.hls, v.size, v.type, v.date, v."postId", v."ownerId",
        u.login AS owner_login, u.avatar AS owner_avatar,
        EXISTS (SELECT 1 FROM "SavedVideo" s WHERE s."videoId" = v.id AND s."userId" = $1::int) AS saved
 FROM "Video" v JOIN "User" u ON u.id = v."ownerId" LEFT JOIN "Post" p ON p.id = v."postId"
@@ -98,6 +100,7 @@ type CommunityVideosRow struct {
 	Title       string
 	File        string
 	FileAv1     string
+	Hls         string
 	Size        int
 	Type        string
 	Date        time.Time
@@ -128,6 +131,7 @@ func (q *Queries) CommunityVideos(ctx context.Context, arg CommunityVideosParams
 			&i.Title,
 			&i.File,
 			&i.FileAv1,
+			&i.Hls,
 			&i.Size,
 			&i.Type,
 			&i.Date,
@@ -240,7 +244,7 @@ func (q *Queries) PostContentCount(ctx context.Context, id int) (PostContentCoun
 }
 
 const profileVideos = `-- name: ProfileVideos :many
-SELECT v.id, v.title, v.file, v."fileAv1", v.size, v.type, v.date, v."postId", v."ownerId",
+SELECT v.id, v.title, v.file, v."fileAv1", v.hls, v.size, v.type, v.date, v."postId", v."ownerId",
        u.login AS owner_login, u.avatar AS owner_avatar,
        EXISTS (SELECT 1 FROM "SavedVideo" s WHERE s."videoId" = v.id AND s."userId" = $1::int) AS saved
 FROM "Video" v JOIN "User" u ON u.id = v."ownerId" LEFT JOIN "Post" p ON p.id = v."postId"
@@ -263,6 +267,7 @@ type ProfileVideosRow struct {
 	Title       string
 	File        string
 	FileAv1     string
+	Hls         string
 	Size        int
 	Type        string
 	Date        time.Time
@@ -292,6 +297,7 @@ func (q *Queries) ProfileVideos(ctx context.Context, arg ProfileVideosParams) ([
 			&i.Title,
 			&i.File,
 			&i.FileAv1,
+			&i.Hls,
 			&i.Size,
 			&i.Type,
 			&i.Date,
@@ -326,7 +332,7 @@ func (q *Queries) SaveVideo(ctx context.Context, arg SaveVideoParams) error {
 }
 
 const savedVideos = `-- name: SavedVideos :many
-SELECT v.id, v.title, v.file, v."fileAv1", v.size, v.type, v.date, v."postId", v."ownerId",
+SELECT v.id, v.title, v.file, v."fileAv1", v.hls, v.size, v.type, v.date, v."postId", v."ownerId",
        u.login AS owner_login, u.avatar AS owner_avatar, s.date AS saved_at
 FROM "SavedVideo" s
 JOIN "Video" v ON v.id = s."videoId"
@@ -348,6 +354,7 @@ type SavedVideosRow struct {
 	Title       string
 	File        string
 	FileAv1     string
+	Hls         string
 	Size        int
 	Type        string
 	Date        time.Time
@@ -373,6 +380,7 @@ func (q *Queries) SavedVideos(ctx context.Context, arg SavedVideosParams) ([]Sav
 			&i.Title,
 			&i.File,
 			&i.FileAv1,
+			&i.Hls,
 			&i.Size,
 			&i.Type,
 			&i.Date,
@@ -407,7 +415,7 @@ func (q *Queries) UnsaveVideo(ctx context.Context, arg UnsaveVideoParams) error 
 }
 
 const videoByID = `-- name: VideoByID :one
-SELECT v.id, v."ownerId", v."postId", v."communityId", v.file, v."fileAv1", COALESCE(p.archived, false)::boolean AS post_archived
+SELECT v.id, v."ownerId", v."postId", v."communityId", v.file, v."fileAv1", v.hls, COALESCE(p.archived, false)::boolean AS post_archived
 FROM "Video" v LEFT JOIN "Post" p ON p.id = v."postId"
 WHERE v.id = $1
 `
@@ -419,6 +427,7 @@ type VideoByIDRow struct {
 	CommunityId  *int
 	File         string
 	FileAv1      string
+	Hls          string
 	PostArchived bool
 }
 
@@ -432,13 +441,14 @@ func (q *Queries) VideoByID(ctx context.Context, id int) (VideoByIDRow, error) {
 		&i.CommunityId,
 		&i.File,
 		&i.FileAv1,
+		&i.Hls,
 		&i.PostArchived,
 	)
 	return i, err
 }
 
 const videoFileUsed = `-- name: VideoFileUsed :one
-SELECT EXISTS (SELECT 1 FROM "Video" WHERE file = $1 OR "fileAv1" = $1)
+SELECT EXISTS (SELECT 1 FROM "Video" WHERE file = $1 OR "fileAv1" = $1 OR hls = $1)
 `
 
 // Файл видео общий у копий записи: удаляем его только вместе с последней ссылкой.

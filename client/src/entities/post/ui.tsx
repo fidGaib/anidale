@@ -5,13 +5,15 @@ import { Link } from 'react-router-dom'
 import { useDarkModeStore } from '@/shared/lib/theme'
 import { useRefreshStore } from '@/entities/session'
 import { CommunityAvatar } from '@/entities/community'
-import { storageUrl } from '@/shared/config'
 import { SAVE_VIDEO } from '@/shared/graphql/schema'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
 import { imageSrcSet, imageUrl } from '@/shared/lib/image-source'
+import { toOriginal } from '@/shared/lib/original-image'
 import { openPhotos } from '@/shared/lib/photo-viewer'
-import { VideoFiles, pickVideoFile } from '@/shared/lib/video-source'
+import { openVideo } from '@/shared/lib/video-viewer'
+import { OriginalBadge } from '@/shared/ui/original-badge'
+import { VideoTile } from '@/shared/ui/video-tile'
 
 import { CommentIcon, HeartIcon, ShareIcon, ViewsIcon } from './action-icons'
 import cl from './ui.module.css'
@@ -119,6 +121,10 @@ interface PostImagesProps {
         small?: string | null
         medium?: string | null
         saved?: boolean | null
+        original?: string | null
+        originalSize?: number | null
+        width?: number | null
+        height?: number | null
       } | null)[]
     | null
   /** Автор поста: чужие картинки можно сохранить в «Сохранённые». */
@@ -134,61 +140,15 @@ interface PostVideosProps {
         title?: string | null
         file?: string | null
         fileAv1?: string | null
+        hls?: string | null
         type?: string | null
         saved?: boolean | null
       } | null)[]
     | null
   /** Автор поста: чужие видео можно сохранить. */
   ownerId?: number
-}
-
-/**
- * Плеер ролика. Если файл не загрузился (сервер статики недоступен, файл удалён, формат не поддерживается),
- * вместо чёрного пустого окна показывается причина и кнопка повтора.
- * AV1 играет, если браузер его умеет; не смог декодировать — тихо переключаемся на H.264.
- */
-export const VideoPlayer = ({ file, fileAv1 }: VideoFiles) => {
-  const [attempt, setAttempt] = useState(0)
-  const [failed, setFailed] = useState(false)
-  const [compatOnly, setCompatOnly] = useState(false)
-  const chosen = pickVideoFile({ file, fileAv1: compatOnly ? '' : fileAv1 })
-  const src = storageUrl(chosen)
-  if (failed) {
-    return (
-      <div className={cl.videoError}>
-        <span>Не удалось загрузить видео</span>
-        <span>
-          <button
-            type='button'
-            className={cl.saveVideo}
-            onClick={() => {
-              setFailed(false)
-              setAttempt((n) => n + 1)
-            }}
-          >
-            Повторить
-          </button>{' '}
-          <a className={cl.saveVideo} href={src} target='_blank' rel='noreferrer'>
-            Открыть файл
-          </a>
-        </span>
-      </div>
-    )
-  }
-  return (
-    <video
-      key={attempt}
-      className={cl.video}
-      src={src}
-      controls
-      preload='metadata'
-      playsInline
-      onError={() => {
-        if (fileAv1 && chosen === fileAv1) setCompatOnly(true)
-        else setFailed(true)
-      }}
-    />
-  )
+  /** Пост с видео: в просмотре справа покажутся лайки, просмотры и комментарии. */
+  postId?: number | null
 }
 
 /** Кнопка «Сохранить» под чужим видео поста. */
@@ -219,8 +179,8 @@ export const SaveVideoButton = ({ id, saved }: { id: number; saved: boolean }) =
   )
 }
 
-/** Видео, прикреплённые к посту: проигрываются прямо в ленте. */
-export const PostVideos = ({ videos, ownerId }: PostVideosProps) => {
+/** Видео, прикреплённые к посту: миниатюры, клик открывает плеер с постом справа. */
+export const PostVideos = ({ videos, ownerId, postId = null }: PostVideosProps) => {
   const myId = useRefreshStore((state) => state.refreshData.id) ?? 0
   if (!videos?.length) return <></>
 
@@ -229,7 +189,25 @@ export const PostVideos = ({ videos, ownerId }: PostVideosProps) => {
       {videos.map((video, index) =>
         video?.file ? (
           <div key={`${video.id ?? index}-${video.file}`} className={cl.videoCard}>
-            <VideoPlayer file={video.file} fileAv1={video.fileAv1} />
+            <VideoTile
+              file={video.file}
+              fileAv1={video.fileAv1}
+              hls={video.hls}
+              onOpen={() =>
+                openVideo(
+                  {
+                    id: video.id ?? 0,
+                    title: video.title ?? '',
+                    file: video.file ?? '',
+                    fileAv1: video.fileAv1,
+                    hls: video.hls,
+                    ownerId,
+                    saved: video.saved,
+                  },
+                  postId,
+                )
+              }
+            />
             {video.title ? <span className={cl.videoTitle}>{video.title}</span> : null}
             {myId > 0 && ownerId !== undefined && ownerId !== myId && video.id ? (
               <SaveVideoButton id={video.id} saved={!!video.saved} />
@@ -273,6 +251,7 @@ export const PostImages = ({ images, postId, ownerId }: PostImagesProps) => {
     return [
       {
         src: imageUrl(path),
+        original: toOriginal(image),
         ...(canSave
           ? {
               save: {
@@ -297,6 +276,7 @@ export const PostImages = ({ images, postId, ownerId }: PostImagesProps) => {
             className={cl.imageSlide}
             onClick={() => openPhotos(photos, index, postId ?? null)}
           >
+            <OriginalBadge original={toOriginal(image)} />
             <ImageLoading className={cl.small} src={imageUrl(image?.small)} />
             <ImageLoading
               className={cl.medium}

@@ -11,9 +11,14 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"anidale/internal/platform/apperr"
 )
+
+// MaxUserFile — один файл от пользователя: 2 ГБ. Больше не влезает в размер файла в базе (integer)
+// и в Int GraphQL; весь запрос и так ограничен 2100 МБ (nginx и обработчик /graphql).
+const MaxUserFile = 2<<30 - 1
 
 type Root struct {
 	dir string
@@ -44,8 +49,22 @@ func ImageFiles(stem string) []string {
 	return []string{stem + ".webp", stem + ".avif", stem + "-960.webp", stem + "-960.avif", stem + "-480.webp", stem + "-480.avif"}
 }
 
+// Originals — оригиналы без сжатия картинки stem (<stem>-orig.<формат>) в хранилище dir:
+// формат у каждого свой, поэтому файлы ищутся на диске. Пути — относительно хранилища.
+func Originals(dir, stem string) []string {
+	found, _ := filepath.Glob(filepath.Join(dir, filepath.FromSlash(stem)) + "-orig.*")
+	var out []string
+	for _, f := range found {
+		if rel, err := filepath.Rel(dir, f); err == nil {
+			out = append(out, filepath.ToSlash(rel))
+		}
+	}
+	return out
+}
+
 // Remove удаляет файл (ext добавляется к пути: картинки в базе хранятся без .webp).
-// Для картинки (ext == ".webp") удаляются и все её варианты. Отсутствующий файл — не ошибка.
+// Для картинки (ext == ".webp") удаляются и все её варианты, и оригинал без сжатия (<путь>-orig.*).
+// Отсутствующий файл — не ошибка.
 func (r *Root) Remove(rel, ext string) {
 	clean := Clean(rel)
 	if clean == "" {
@@ -53,13 +72,41 @@ func (r *Root) Remove(rel, ext string) {
 	}
 	files := []string{clean + ext}
 	if ext == ".webp" {
-		files = ImageFiles(clean)
+		files = append(ImageFiles(clean), Originals(r.dir, clean)...)
 	}
 	for _, f := range files {
 		if err := os.Remove(r.Full(f)); err != nil && !errors.Is(err, os.ErrNotExist) {
-			r.log.Error("не удалось удалить файл", "file", f, "err", err)
+			go r.retryRemove(f, err)
 		}
 	}
+}
+
+// retryDelay — пауза между попытками удалить занятый файл.
+var retryDelay = 30 * time.Second
+
+// retryRemove удаляет файл позже. На Windows файл, который сейчас кто-то скачивает или смотрит,
+// удалить нельзя; через полминуты-минуту он обычно освобождается. Десять попыток, потом — в журнал.
+func (r *Root) retryRemove(rel string, first error) {
+	err := first
+	for range 10 {
+		time.Sleep(retryDelay)
+		if err = os.Remove(r.Full(rel)); err == nil || errors.Is(err, os.ErrNotExist) {
+			return
+		}
+	}
+	r.log.Error("не удалось удалить файл", "file", rel, "err", err)
+}
+
+// Move переносит файл внутри хранилища (заменяя существующий: тот же путь — то же содержимое).
+func (r *Root) Move(from, to string) error {
+	from, to = Clean(from), Clean(to)
+	if from == "" || to == "" {
+		return errors.New("неверный путь в хранилище")
+	}
+	if err := os.MkdirAll(filepath.Dir(r.Full(to)), 0o755); err != nil {
+		return err
+	}
+	return os.Rename(r.Full(from), r.Full(to))
 }
 
 // RemoveDir удаляет каталог со всем содержимым (HLS серии). Корень и каталоги верхнего уровня не трогает.

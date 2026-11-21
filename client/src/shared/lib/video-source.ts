@@ -76,3 +76,21 @@ export const pickEpisodeSource = ({ hls, ...files }: EpisodeFiles, av1 = support
 /** Путь лучшего файла, который сможет проиграть этот браузер. */
 export const pickVideoFile = ({ file, fileAv1 }: VideoFiles, av1 = supportsAv1()) =>
   (av1 && fileAv1 ? fileAv1 : file) || ''
+
+export interface UserVideoFiles extends VideoFiles {
+  /** Каталог HLS видео пользователя: av1.m3u8 с качествами 1080/720/480; пусто — ещё не нарезано. */
+  hls?: string | null
+}
+
+/**
+ * Видео пользователя для плеера: src — HLS с выбором качества, если видео нарезано и браузер умеет AV1;
+ * иначе лучший mp4. fallback — запасной mp4 (H.264), если HLS всё же не заиграет.
+ */
+export const pickUserVideoSource = ({ hls, file, fileAv1 }: UserVideoFiles, av1 = supportsAv1()) => ({
+  src: hls && av1 ? `${hls}/av1.m3u8` : pickVideoFile({ file, fileAv1 }, av1),
+  fallback: file || '',
+})
+
+/** Кодер видеоядра выравнивает кадр по блокам (1082 вместо 1080): подпись качества — ближайшая стандартная высота. */
+const STANDARD_HEIGHTS = [2160, 1440, 1080, 720, 480, 360, 240]
+export const qualityHeight = (height: number) => STANDARD_HEIGHTS.find((s) => Math.abs(s - height) <= 16) ?? height

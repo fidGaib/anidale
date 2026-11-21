@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-/** Запись длиннее не нужна: голосовое должно уложиться в лимит файла (25 МБ) с запасом. */
+/** Запись длиннее не нужна: такого голосового хватает с запасом, а файл остаётся небольшим. */
 export const MAX_VOICE_SECONDS = 5 * 60
 
 const pickMime = () => {

@@ -15,11 +15,19 @@ export interface PostImages {
   small: string
   medium: string
   type: string
+  /** Исходник без сжатия: путь с расширением или пусто; размеры — px, вес — байт. */
+  original?: string
+  originalSize?: number
+  width?: number
+  height?: number
 }
 export interface PostVideo {
   id: number
   title: string
   file: string
+  fileAv1?: string
+  /** Каталог HLS с выбором качества; пусто — видео ещё не нарезано. */
+  hls?: string
   size: number
   type: string
   date?: unknown
@@ -66,7 +74,11 @@ export interface RepostSource {
 }
 export interface PostStore {
   description: string
+  /** Картинки как выбраны: сжимаются при отправке, если не включено «Без сжатия». */
   images: File[] | []
+  /** Отправить картинки без сжатия: сервер сохранит оригиналы, их откроют по клику. */
+  uncompressed: boolean
+  setUncompressed: (value: boolean) => void
   videos: File[] | []
   /** Аудиофайлы, которые загрузятся вместе с записью. */
   music: File[]
@@ -108,6 +120,7 @@ export type CreatePostFn = (options: {
     owner: number
     description: string
     images: File[]
+    uncompressed?: boolean
     videos: File[]
     communityId?: number
     music?: File[]

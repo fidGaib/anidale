@@ -10,6 +10,7 @@ import { DeleteIcon } from '@/shared/ui/delete-icon'
 import { Dialog } from '@/shared/ui/dialog'
 import { EmojiPanel } from '@/shared/ui/emoji-panel'
 import { FormError } from '@/shared/ui/notice'
+import { CompressToggle } from '@/shared/ui/compress-toggle'
 import { UploadProgress } from '@/shared/ui/progress'
 
 import { MAX_POST_TRACKS, usePostStore } from './module'
@@ -48,6 +49,8 @@ export const PostDialog = ({
   const setFiles = usePostStore((s) => s.setFiles)
   const setVideoFiles = usePostStore((s) => s.setVideoFiles)
   const removeImage = usePostStore((s) => s.removeImage)
+  const uncompressed = usePostStore((s) => s.uncompressed)
+  const setUncompressed = usePostStore((s) => s.setUncompressed)
   const removeVideo = usePostStore((s) => s.removeVideo)
   const send = usePostStore((s) => s.send)
   const [createPost, { error, loading }] = useMutation(CREATE_POST)
@@ -185,6 +188,8 @@ export const PostDialog = ({
           <span className={cl.hint}>или перетащите файлы сюда</span>
         </div>
       )}
+
+      {images.length > 0 && <CompressToggle checked={uncompressed} onChange={setUncompressed} files={images} />}
 
       {(hasMusic || hasPicked) && (
         <div className={cl.tracks}>

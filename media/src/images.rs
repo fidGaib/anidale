@@ -21,7 +21,6 @@ use twox_hash::XxHash64;
 
 use crate::storage;
 
-pub const MAX_SIZE: usize = 5 * 1024 * 1024;
 const MEDIUM_WIDTH: u32 = 1920;
 const SMALL_SIDE: u32 = 320;
 /// Ширины вариантов меньше medium: телефон и планшет. Суффикс имени — ширина.
@@ -51,6 +50,9 @@ pub struct Saved {
     pub small: String,
     pub vertical: bool,
     pub kind: String,
+    /// Размер исходной картинки, px.
+    pub width: u32,
+    pub height: u32,
 }
 
 /// Файл варианта: суффикс к пути ("" или "-960") и расширение.
@@ -77,9 +79,6 @@ fn rejected(message: &str) -> ImageError {
 
 /// Проверяет и кодирует картинку. Тяжёлая работа: вызывать из пула блокирующих задач.
 pub fn save(root: &Path, dir: &str, data: &[u8], avatar: bool) -> Result<Saved, ImageError> {
-    if data.len() > MAX_SIZE {
-        return Err(rejected("Картинка больше 5 МБ"));
-    }
     // Формат — по первым байтам файла, а не по имени или заявленному типу
     let format =
         image::guess_format(data).map_err(|_| rejected("Можно загружать только картинки"))?;
@@ -95,6 +94,7 @@ pub fn save(root: &Path, dir: &str, data: &[u8], avatar: bool) -> Result<Saved, 
         .to_string();
     let img = image::load_from_memory(data)
         .map_err(|_| rejected("Не удалось прочитать картинку: файл повреждён"))?;
+    let (width, height) = (img.width(), img.height());
     let encoded = encode(&img, avatar)?;
 
     let medium = write_set(root, dir, &encoded.medium)?;
@@ -107,6 +107,8 @@ pub fn save(root: &Path, dir: &str, data: &[u8], avatar: bool) -> Result<Saved, 
         small,
         vertical: encoded.vertical,
         kind,
+        width,
+        height,
     })
 }
 

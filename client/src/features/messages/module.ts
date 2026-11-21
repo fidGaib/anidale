@@ -42,7 +42,7 @@ export * from './types'
 const errorMessage = (error: unknown) => {
   if (!(error instanceof Error)) return 'Что-то пошло не так'
   // Сервер или nginx отклонили слишком большой запрос: Apollo показывает это сухой фразой про статус
-  if (error.message.includes('status code 413')) return 'Файлы слишком большие. Всего можно отправить до 100 МБ за раз'
+  if (error.message.includes('status code 413')) return 'Файлы слишком большие. За один раз можно отправить до 2 ГБ'
   return error.message
 }
 
@@ -72,7 +72,8 @@ interface MessagesStore {
   closeChat: () => void
   loadOlder: () => Promise<void>
   /** Возвращает true, если сообщение отправлено (интерфейс очищает поле ввода). */
-  send: (text: string, files: File[]) => Promise<boolean>
+  /** uncompressed — картинки без сжатия: сервер сохранит оригиналы, их откроют по клику. */
+  send: (text: string, files: File[], uncompressed?: boolean) => Promise<boolean>
   /** forEveryone: стереть переписку и файлы у обоих; иначе диалог пропадает только у вас. */
   removeConversation: (userId: number, forEveryone?: boolean) => Promise<boolean>
   /** Убирает диалог из памяти (после удаления, в том числе собеседником у всех). */
@@ -380,13 +381,13 @@ export const useMessagesStore = create<MessagesStore>()((set, get) => {
       }
     },
 
-    send: async (text, files) => {
+    send: async (text, files, uncompressed = false) => {
       const { activeUserId, sending } = get()
       if (activeUserId === null || sending) return false
       set({ sending: true, error: '' })
       try {
-        // Картинки сжимаем в браузере без смены формата: меньше трафика и проще уложиться в лимит 5 МБ
-        const prepared = await Promise.all(files.map((file) => compressKeepFormat(file)))
+        // Картинки сжимаем в браузере без смены формата, чтобы меньше гонять трафик. «Без сжатия» — как есть
+        const prepared = uncompressed ? files : await Promise.all(files.map((file) => compressKeepFormat(file)))
         // Прогресс нужен только когда есть что загружать
         if (prepared.length) set({ uploadProgress: 0 })
         const { data } = await client.mutate({
@@ -396,6 +397,7 @@ export const useMessagesStore = create<MessagesStore>()((set, get) => {
             text: text.trim() || null,
             files: prepared.length ? prepared : null,
             replyTo: get().replying?.id ?? null,
+            uncompressed: uncompressed || null,
           },
           context: prepared.length
             ? {

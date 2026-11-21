@@ -538,6 +538,7 @@ impl Tools {
         root: &Path,
         source_key: &str,
         hls_dir: Option<&str>,
+        user_video: bool,
     ) -> Result<Output, VideoError> {
         let source = storage::resolve(root, source_key)
             .ok_or_else(|| VideoError::Rejected("Недопустимый путь".into()))?;
@@ -567,8 +568,9 @@ impl Tools {
         );
 
         match (&compat_temp, plan) {
-            // С HLS отдельный файл не нужен: плеер берёт плейлист, а файлом серии становится master.m3u8
-            (Some(_), _) if hls_dir.is_some() => {}
+            // У серии с HLS отдельный файл не нужен: плеер берёт плейлист, а файлом серии становится master.m3u8.
+            // Видео пользователя оставляет запасной H.264: браузер без AV1 играет его
+            (Some(_), _) if hls_dir.is_some() && !user_video => {}
             (Some(out), CompatPlan::Encode) => {
                 self.ffmpeg(h264_args(&source, out), ENCODE_TIMEOUT).await?
             }
@@ -598,7 +600,7 @@ impl Tools {
         }
         let hls = match hls_dir {
             Some(dir) => {
-                let packaged = self.package_hls(root, &source, dir).await?;
+                let packaged = self.package_hls(root, &source, dir, !user_video).await?;
                 Some(packaged.key)
             }
             None => {
@@ -623,7 +625,7 @@ impl Tools {
             compat_size,
             hls,
         };
-        if let Some(key) = &output.hls {
+        if let Some(key) = output.hls.as_ref().filter(|_| !user_video) {
             // Исходник серии больше не нужен: всё есть в HLS, файлом серии становится её плейлист
             output.compat = Some(format!("{key}/master.m3u8"));
         } else if let Some(temp) = &compat_temp {

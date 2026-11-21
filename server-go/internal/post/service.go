@@ -168,7 +168,8 @@ func (s *Service) attachMedia(ctx context.Context, ids []int, viewer int,
 		if list, _, _ := target(i.PostId); list != nil {
 			postID := i.PostId
 			*list = append(*list, content.Image{ID: i.ID, High: i.High, Medium: i.Medium, Small: i.Small,
-				Vertical: i.Vertical, Type: i.Type, PostID: &postID, Date: i.Date, Saved: i.Saved})
+				Vertical: i.Vertical, Type: i.Type, PostID: &postID, Date: i.Date, Saved: i.Saved,
+				Original: i.Original, OriginalSize: i.OriginalSize, Width: i.Width, Height: i.Height})
 		}
 	}
 	videos, err := s.q.PostVideos(ctx, postdb.PostVideosParams{Viewer: viewer, Ids: ids})
@@ -180,7 +181,7 @@ func (s *Service) attachMedia(ctx context.Context, ids []int, viewer int,
 			continue
 		}
 		if _, list, _ := target(*v.PostId); list != nil {
-			*list = append(*list, content.Video{ID: v.ID, Title: v.Title, File: v.File, FileAv1: v.FileAv1, Size: v.Size,
+			*list = append(*list, content.Video{ID: v.ID, Title: v.Title, File: v.File, FileAv1: v.FileAv1, Hls: v.Hls, Size: v.Size,
 				Type: v.Type, Date: v.Date, PostID: v.PostId, Saved: v.Saved,
 				User: content.Owner{ID: v.OwnerId, Login: v.OwnerLogin, Avatar: v.OwnerAvatar}})
 		}
@@ -609,8 +610,7 @@ func (s *Service) remove(ctx context.Context, id int) (bool, error) {
 		}
 	}
 	for _, v := range videos {
-		s.removeIfUnused(ctx, `SELECT EXISTS (SELECT 1 FROM "Video" WHERE file = $1 OR "fileAv1" = $1)`, v.File)
-		s.removeIfUnused(ctx, `SELECT EXISTS (SELECT 1 FROM "Video" WHERE file = $1 OR "fileAv1" = $1)`, v.FileAv1)
+		s.attach.Videos.RemoveFilesIfUnused(ctx, v.File, v.FileAv1, v.Hls)
 	}
 	for _, t := range tracks {
 		s.removeIfUnused(ctx, `SELECT EXISTS (SELECT 1 FROM "Music" WHERE file = $1)`, t)
@@ -642,7 +642,8 @@ func (s *Service) removeStorageFile(rel, ext string) {
 	}
 	files := []string{clean + ext}
 	if ext == ".webp" {
-		files = platformstorage.ImageFiles(clean) // картинка — вместе с AVIF и вариантами по ширине
+		// картинка — вместе с AVIF, вариантами по ширине и оригиналом без сжатия
+		files = append(platformstorage.ImageFiles(clean), platformstorage.Originals(s.storage, clean)...)
 	}
 	for _, f := range files {
 		if err := os.Remove(filepath.Join(s.storage, filepath.FromSlash(f))); err != nil && !os.IsNotExist(err) {

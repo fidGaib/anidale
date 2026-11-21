@@ -4,6 +4,7 @@ import { PostVideos } from '@/entities/post'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
 import { imageUrl } from '@/shared/lib/image-source'
+import { toOriginal } from '@/shared/lib/original-image'
 import { openPhotos } from '@/shared/lib/photo-viewer'
 import { formatDateTime } from '@/shared/lib/time'
 import { RichText } from '@/shared/ui/rich-text'
@@ -16,8 +17,8 @@ export interface RepostSourceView {
   description: string
   date: number
   user: { id: number; login: string; avatar: string }
-  images: { id: number; high?: string; small: string; medium: string }[]
-  videos?: { id: number; title: string; file: string; size: number; type: string }[]
+  images: { id: number; high?: string; small: string; medium: string; original?: string; originalSize?: number; width?: number; height?: number }[]
+  videos?: { id: number; title: string; file: string; fileAv1?: string; hls?: string; size: number; type: string }[]
 }
 
 /**
@@ -31,7 +32,7 @@ export const RepostCard = ({ source, deleted }: { source?: RepostSourceView | nu
 
   const photos = source.images.flatMap((i) => {
     const path = i.high || i.medium
-    return path ? [{ src: imageUrl(path) }] : []
+    return path ? [{ src: imageUrl(path), original: toOriginal(i) }] : []
   })
 
   return (
@@ -64,7 +65,7 @@ export const RepostCard = ({ source, deleted }: { source?: RepostSourceView | nu
           ))}
         </div>
       )}
-      {source.videos && source.videos.length > 0 && <PostVideos videos={source.videos} ownerId={source.user.id} />}
+      {source.videos && source.videos.length > 0 && <PostVideos videos={source.videos} ownerId={source.user.id} postId={source.id} />}
     </div>
   )
 }

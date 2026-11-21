@@ -218,7 +218,7 @@ export const useMusicPageStore = create<MusicPageStore>()(
           const valid: File[] = []
           for (const file of files) {
             if (!file.type.startsWith('audio/')) errors.push(`«${file.name}» — это не аудио`)
-            else if (file.size > MAX_AUDIO_SIZE) errors.push(`«${file.name}» больше ${MAX_AUDIO_SIZE / 1024 / 1024} МБ`)
+            else if (file.size > MAX_AUDIO_SIZE) errors.push(`«${file.name}» больше 2 ГБ`)
             else valid.push(file)
           }
 

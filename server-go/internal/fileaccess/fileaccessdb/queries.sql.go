@@ -92,7 +92,7 @@ func (q *Queries) StoryByStem(ctx context.Context, high string) (*int, error) {
 }
 
 const videoByFile = `-- name: VideoByFile :one
-SELECT "postId", "communityId" FROM "Video" WHERE file = $1 OR "fileAv1" = $1 LIMIT 1
+SELECT "postId", "communityId" FROM "Video" WHERE file = $1 OR "fileAv1" = $1 OR hls = $1 LIMIT 1
 `
 
 type VideoByFileRow struct {

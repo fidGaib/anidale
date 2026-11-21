@@ -88,7 +88,8 @@ func (s *Service) load(ctx context.Context, ids []int, userA, userB int, v viewe
 	for _, a := range attachments {
 		if m := byID[a.MessageId]; m != nil {
 			m.Attachments = append(m.Attachments, Attachment{ID: a.ID, Kind: a.Kind, Name: a.Name, Size: a.Size,
-				File: a.File, Thumb: a.Thumb, high: a.High})
+				File: a.File, Thumb: a.Thumb, high: a.High, Original: a.Original, OriginalSize: a.OriginalSize,
+				Width: a.Width, Height: a.Height})
 		}
 	}
 	reactions, err := s.q.ReactionsOf(ctx, ids)
@@ -166,6 +167,8 @@ type File struct {
 	Name        string
 	Size        int64
 	ContentType string
+	// Uncompressed — картинку сохранить и исходным файлом, без сжатия.
+	Uncompressed bool
 }
 
 type newMessage struct {
@@ -194,7 +197,8 @@ func (s *Service) persist(ctx context.Context, from, to int, data newMessage) (*
 		id = row.ID
 		for _, att := range data.attachments {
 			if err := q.InsertAttachment(ctx, messagedb.InsertAttachmentParams{MessageId: id, Kind: att.Kind, Name: att.Name,
-				Size: att.Size, File: att.File, Thumb: att.Thumb, High: att.high}); err != nil {
+				Size: att.Size, File: att.File, Thumb: att.Thumb, High: att.high,
+				Original: att.Original, OriginalSize: att.OriginalSize, Width: att.Width, Height: att.Height}); err != nil {
 				return err
 			}
 		}
@@ -231,16 +235,27 @@ func sanitizeName(name string) string {
 func (s *Service) saveAttachment(ctx context.Context, f File) (Attachment, error) {
 	name := sanitizeName(f.Name)
 	if f.Size > maxAttachment {
-		return Attachment{}, apperr.New(fmt.Sprintf("Файл «%s» больше %d МБ", name, maxAttachment>>20))
+		return Attachment{}, apperr.New(fmt.Sprintf("Файл «%s» больше 2 ГБ", name))
 	}
 	if strings.HasPrefix(f.ContentType, "image/") {
-		img, err := s.images.SaveImage(ctx, f.Reader, "messages/images/", false)
+		var img media.SavedImage
+		var err error
+		if f.Uncompressed {
+			img, err = s.images.SaveOriginal(ctx, f.Reader, "messages/images/")
+		} else {
+			img, err = s.images.SaveImage(ctx, f.Reader, "messages/images/", false)
+		}
 		if err != nil {
 			return Attachment{}, err
 		}
-		return Attachment{Kind: "image", Name: name, Size: int(f.Size), File: img.Medium, Thumb: img.Small}, nil
+		att := Attachment{Kind: "image", Name: name, Size: int(f.Size), File: img.Medium, Thumb: img.Small,
+			Width: img.Width, Height: img.Height}
+		if img.Original != "" {
+			att.Original, att.OriginalSize = img.Original, int(img.OriginalSize)
+		}
+		return att, nil
 	}
-	tooLarge := fmt.Sprintf("Файл «%s» больше %d МБ", name, maxAttachment>>20)
+	tooLarge := fmt.Sprintf("Файл «%s» больше 2 ГБ", name)
 	// Сначала первые байты: по ним решаем, аудио это или обычный файл
 	head := make([]byte, 16)
 	n, _ := io.ReadFull(f.Reader, head)
@@ -292,13 +307,6 @@ func (s *Service) Send(ctx context.Context, to int, text *string, files []File, 
 	}
 	if clean == "" && len(files) == 0 {
 		return nil, apperr.New("Сообщение пустое")
-	}
-	var total int64
-	for _, f := range files {
-		total += f.Size
-	}
-	if total > maxAttachSum {
-		return nil, apperr.New(fmt.Sprintf("Вложения больше %d МБ в сумме", maxAttachSum>>20))
 	}
 	if err := s.users.AssertExists(ctx, to); err != nil {
 		return nil, err

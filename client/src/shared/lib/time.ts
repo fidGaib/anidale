@@ -35,7 +35,8 @@ export const formatShort = (timestamp: number) => {
 export const formatFileSize = (bytes: number) => {
   if (bytes < 1024) return `${bytes} Б`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} КБ`
-  return `${(bytes / 1024 / 1024).toFixed(1)} МБ`
+  if (bytes < 1024 ** 3) return `${(bytes / 1024 / 1024).toFixed(1)} МБ`
+  return `${(bytes / 1024 ** 3).toFixed(1)} ГБ`
 }
 
 /** Время плеера: «0:07», «12:34», «1:02:03». */

@@ -8,6 +8,7 @@ import { MessagesBridge } from '@/features/messages'
 import { GlobalPlayer } from '@/features/music'
 import { NotificationsBridge } from '@/features/notifications'
 import { PhotoViewerHost } from '@/features/photo-viewer'
+import { VideoViewerHost } from '@/features/video-viewer'
 import { PostModalHost, ShareDialogHost } from '@/features/post-viewer'
 import { StoryViewerHost } from '@/features/stories'
 import Loader from '@/shared/loader'
@@ -43,6 +44,7 @@ export const withRouter = (Component: () => React.ReactElement) =>
                 <PostModalHost />
                 <ShareDialogHost />
                 <PhotoViewerHost />
+                <VideoViewerHost />
                 <StoryViewerHost />
               </ThemeProvider>
             </BrowserRouter>

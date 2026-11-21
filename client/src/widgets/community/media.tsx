@@ -1,13 +1,13 @@
 import { useMutation, useQuery } from '@apollo/client'
 import { useRef, useState } from 'react'
 
-import { storageUrl } from '@/shared/config'
 import { COMMUNITY_PHOTOS, COMMUNITY_VIDEOS, CREATE_COMMUNITY_PHOTO } from '@/shared/graphql/schema'
 import { imageUrl, thumbUrl } from '@/shared/lib/image-source'
 import { ViewerPhoto, openPhotos } from '@/shared/lib/photo-viewer'
-import { pickVideoFile } from '@/shared/lib/video-source'
+import { openVideo } from '@/shared/lib/video-viewer'
 import { Btn } from '@/shared/ui/btn'
 import { Empty, FormError } from '@/shared/ui/notice'
+import { VideoTile } from '@/shared/ui/video-tile'
 
 import cl from './media.module.css'
 
@@ -122,7 +122,27 @@ export const CommunityVideos = ({ id, canAdd, onAdd }: { id: number; canAdd: boo
       <div className={cl.videoGrid}>
         {videos.map((video) => (
           <figure key={video.id} className={cl.video}>
-            <video src={storageUrl(pickVideoFile(video))} controls preload='metadata' playsInline />
+            <VideoTile
+              file={video.file}
+              fileAv1={video.fileAv1}
+              hls={video.hls}
+              onOpen={() =>
+                openVideo(
+                  {
+                    id: video.id,
+                    title: video.title,
+                    file: video.file,
+                    fileAv1: video.fileAv1,
+                    hls: video.hls,
+                    ownerId: video.user?.id,
+                    ownerLogin: video.user?.login,
+                    ownerAvatar: video.user?.avatar,
+                    saved: video.saved,
+                  },
+                  video.postId ?? null,
+                )
+              }
+            />
             <figcaption>{video.title}</figcaption>
           </figure>
         ))}

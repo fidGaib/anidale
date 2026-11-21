@@ -11,6 +11,10 @@ export const POST_BY_USER = graphql(`
         high
         small
         medium
+        original
+        originalSize
+        width
+        height
         saved
         type
       }
@@ -19,6 +23,7 @@ export const POST_BY_USER = graphql(`
         title
         file
         fileAv1
+        hls
         size
         type
         date
@@ -76,6 +81,10 @@ export const POST_BY_USER = graphql(`
           high
           small
           medium
+          original
+          originalSize
+          width
+          height
           saved
         }
         videos {
@@ -83,6 +92,7 @@ export const POST_BY_USER = graphql(`
           title
           file
           fileAv1
+          hls
           size
           type
           postId
@@ -104,6 +114,10 @@ export const POSTS = graphql(`
         high
         small
         medium
+        original
+        originalSize
+        width
+        height
         saved
         type
       }
@@ -112,6 +126,7 @@ export const POSTS = graphql(`
         title
         file
         fileAv1
+        hls
         size
         type
         date
@@ -169,6 +184,10 @@ export const POSTS = graphql(`
           high
           small
           medium
+          original
+          originalSize
+          width
+          height
           saved
         }
         videos {
@@ -176,6 +195,7 @@ export const POSTS = graphql(`
           title
           file
           fileAv1
+          hls
           size
           type
           postId
@@ -197,6 +217,10 @@ export const GET_POST = graphql(`
         high
         small
         medium
+        original
+        originalSize
+        width
+        height
         saved
         type
       }
@@ -205,6 +229,7 @@ export const GET_POST = graphql(`
         title
         file
         fileAv1
+        hls
         size
         type
         date
@@ -262,6 +287,10 @@ export const GET_POST = graphql(`
           high
           small
           medium
+          original
+          originalSize
+          width
+          height
           saved
         }
         videos {
@@ -269,6 +298,7 @@ export const GET_POST = graphql(`
           title
           file
           fileAv1
+          hls
           size
           type
           postId
@@ -284,6 +314,7 @@ export const CREATE_POST = graphql(`
     $owner: Int!
     $description: String
     $images: [File!]
+    $uncompressed: Boolean
     $videos: [File!]
     $communityId: Int
     $music: [File]
@@ -295,6 +326,7 @@ export const CREATE_POST = graphql(`
         owner: $owner
         description: $description
         images: $images
+        uncompressed: $uncompressed
         videos: $videos
         communityId: $communityId
         music: $music
@@ -310,6 +342,10 @@ export const CREATE_POST = graphql(`
         high
         small
         medium
+        original
+        originalSize
+        width
+        height
         saved
         type
       }
@@ -318,6 +354,7 @@ export const CREATE_POST = graphql(`
         title
         file
         fileAv1
+        hls
         size
         type
         date
@@ -375,6 +412,10 @@ export const CREATE_POST = graphql(`
           high
           small
           medium
+          original
+          originalSize
+          width
+          height
           saved
         }
         videos {
@@ -382,6 +423,7 @@ export const CREATE_POST = graphql(`
           title
           file
           fileAv1
+          hls
           size
           type
           postId
@@ -443,6 +485,10 @@ export const BOOKMARKS = graphql(`
         high
         small
         medium
+        original
+        originalSize
+        width
+        height
         saved
         type
       }
@@ -451,6 +497,7 @@ export const BOOKMARKS = graphql(`
         title
         file
         fileAv1
+        hls
         size
         type
         date
@@ -508,6 +555,10 @@ export const BOOKMARKS = graphql(`
           high
           small
           medium
+          original
+          originalSize
+          width
+          height
           saved
         }
         videos {
@@ -515,6 +566,7 @@ export const BOOKMARKS = graphql(`
           title
           file
           fileAv1
+          hls
           size
           type
           postId
@@ -536,6 +588,10 @@ export const REPOST_POST = graphql(`
         high
         small
         medium
+        original
+        originalSize
+        width
+        height
         saved
         type
       }
@@ -544,6 +600,7 @@ export const REPOST_POST = graphql(`
         title
         file
         fileAv1
+        hls
         size
         type
         date
@@ -601,6 +658,10 @@ export const REPOST_POST = graphql(`
           high
           small
           medium
+          original
+          originalSize
+          width
+          height
           saved
         }
         videos {
@@ -608,6 +669,7 @@ export const REPOST_POST = graphql(`
           title
           file
           fileAv1
+          hls
           size
           type
           postId
@@ -685,6 +747,10 @@ export const POSTS_BY_COMMUNITY = graphql(`
         high
         small
         medium
+        original
+        originalSize
+        width
+        height
         saved
         type
       }
@@ -693,6 +759,7 @@ export const POSTS_BY_COMMUNITY = graphql(`
         title
         file
         fileAv1
+        hls
         size
         type
         date
@@ -750,6 +817,10 @@ export const POSTS_BY_COMMUNITY = graphql(`
           high
           small
           medium
+          original
+          originalSize
+          width
+          height
           saved
         }
         videos {
@@ -757,6 +828,7 @@ export const POSTS_BY_COMMUNITY = graphql(`
           title
           file
           fileAv1
+          hls
           size
           type
           postId
@@ -778,6 +850,10 @@ export const SUGGESTED_POSTS = graphql(`
         high
         small
         medium
+        original
+        originalSize
+        width
+        height
         saved
         type
       }
@@ -786,6 +862,7 @@ export const SUGGESTED_POSTS = graphql(`
         title
         file
         fileAv1
+        hls
         size
         type
         date
@@ -843,6 +920,10 @@ export const SUGGESTED_POSTS = graphql(`
           high
           small
           medium
+          original
+          originalSize
+          width
+          height
           saved
         }
         videos {
@@ -850,6 +931,7 @@ export const SUGGESTED_POSTS = graphql(`
           title
           file
           fileAv1
+          hls
           size
           type
           postId
@@ -877,6 +959,10 @@ export const REPORTED_POSTS = graphql(`
         images {
           id
           medium
+          original
+          originalSize
+          width
+          height
           small
         }
         videos {

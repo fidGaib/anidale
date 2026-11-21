@@ -15,14 +15,16 @@ import (
 
 	"anidale/internal/platform/apperr"
 	"anidale/internal/platform/mediapb"
+	"anidale/internal/platform/storage"
 )
 
-// MaxImage — предел картинки: больше media не примет.
-const MaxImage = 5 << 20
+// tempDir — каталог хранилища для загрузок, которые ещё обрабатываются. Наружу не отдаётся:
+// fileaccess не знает такой папки.
+const tempDir = "tmp"
 
 var (
-	errTooBig      = apperr.New("Картинка больше 5 МБ")
 	errUnavailable = apperr.New("Сервис обработки картинок недоступен, попробуйте чуть позже")
+	errTooBig      = apperr.New("Картинка больше 2 ГБ")
 )
 
 // Client — сервис media на Rust (gRPC): картинки в webp и сжатие видео. Состояния у media нет:
@@ -30,19 +32,19 @@ var (
 type Client struct {
 	conn        *grpc.ClientConn
 	api         mediapb.MediaClient
+	files       *storage.Root
 	log         *slog.Logger
 	warnedProbe atomic.Bool
 }
 
 // Dial не ждёт соединения: media может запуститься позже, вызовы подключатся сами.
-func Dial(addr string, log *slog.Logger) (*Client, error) {
-	conn, err := grpc.NewClient(addr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
-		grpc.WithDefaultCallOptions(grpc.MaxCallSendMsgSize(MaxImage+(1<<20))))
+// files — то же хранилище, что у media: картинка кладётся туда потоком, а media получает путь.
+func Dial(addr string, files *storage.Root, log *slog.Logger) (*Client, error) {
+	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		return nil, err
 	}
-	return &Client{conn: conn, api: mediapb.NewMediaClient(conn), log: log}, nil
+	return &Client{conn: conn, api: mediapb.NewMediaClient(conn), files: files, log: log}, nil
 }
 
 func (c *Client) Close() error { return c.conn.Close() }
@@ -53,27 +55,69 @@ type SavedImage struct {
 	Small    string
 	Vertical bool
 	Type     string
+	// Width, Height — размер загруженной картинки, px.
+	Width  int
+	Height int
+	// Original — исходный файл без сжатия (<medium>-orig.<формат>), если его просили сохранить.
+	Original     string
+	OriginalSize int64
 }
 
-// Paths — все файлы картинки, для удаления.
+// Paths — все файлы картинки, для удаления. Оригинал удаляется вместе с medium (storage.Remove).
 func (s SavedImage) Paths() []string { return []string{s.Medium, s.Small} }
 
-// SaveImage читает загрузку (не больше 5 МБ) и сохраняет её в каталог dir ("posts/").
+// SaveImage сохраняет загрузку в каталог dir ("posts/") в webp и AVIF разных размеров.
 func (c *Client) SaveImage(ctx context.Context, src io.Reader, dir string, avatar bool) (SavedImage, error) {
-	data, err := io.ReadAll(io.LimitReader(src, MaxImage+1))
+	img, temp, err := c.process(ctx, src, dir, avatar)
+	if temp != "" {
+		c.files.Remove(temp, "")
+	}
+	return img, err
+}
+
+// SaveOriginal — как SaveImage, но исходный файл тоже остаётся, байт в байт: его открывают по клику
+// в полном качестве. Лежит рядом с medium и наследует его права доступа.
+func (c *Client) SaveOriginal(ctx context.Context, src io.Reader, dir string) (SavedImage, error) {
+	img, temp, err := c.process(ctx, src, dir, false)
 	if err != nil {
+		if temp != "" {
+			c.files.Remove(temp, "")
+		}
+		return img, err
+	}
+	original := img.Medium + "-orig." + originalExt(img.Type)
+	if err := c.files.Move(temp, original); err != nil {
+		c.files.Remove(temp, "")
 		return SavedImage{}, err
 	}
-	if len(data) > MaxImage {
-		return SavedImage{}, errTooBig
-	}
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
-	defer cancel()
-	res, err := c.api.SaveImage(ctx, &mediapb.SaveImageRequest{Data: data, Dir: dir, Avatar: avatar})
+	img.Original = original
+	return img, nil
+}
+
+// process пишет загрузку во временный файл и отдаёт его media. temp — путь временного файла (удаляет вызывающий).
+func (c *Client) process(ctx context.Context, src io.Reader, dir string, avatar bool) (SavedImage, string, error) {
+	anyFile := func([]byte) (storage.Format, bool) { return storage.Format{}, true }
+	saved, err := c.files.Save(src, tempDir, storage.MaxUserFile, anyFile, errTooBig.Error(), "Не удалось сохранить картинку")
 	if err != nil {
-		return SavedImage{}, c.publicError(err, "картинка")
+		return SavedImage{}, "", err
 	}
-	return SavedImage{Medium: res.Medium, Small: res.Small, Vertical: res.Vertical, Type: res.Type}, nil
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	defer cancel()
+	res, err := c.api.SaveImage(ctx, &mediapb.SaveImageRequest{Source: saved.File, Dir: dir, Avatar: avatar})
+	if err != nil {
+		return SavedImage{}, saved.File, c.publicError(err, "картинка")
+	}
+	return SavedImage{Medium: res.Medium, Small: res.Small, Vertical: res.Vertical, Type: res.Type,
+		Width: int(res.Width), Height: int(res.Height), OriginalSize: saved.Size}, saved.File, nil
+}
+
+// originalExt — расширение оригинала по формату, который определил media (не по имени от клиента).
+func originalExt(kind string) string {
+	switch kind {
+	case "jpg", "jpeg", "png", "webp", "avif", "bmp", "tif", "tiff", "ico", "tga", "qoi", "pnm", "exr", "hdr", "ff":
+		return kind
+	}
+	return "bin"
 }
 
 // TranscodeResult — новые файлы видео; пустая строка — файла нет (исходник годится, AV1 не дал выигрыша).
@@ -89,9 +133,10 @@ type TranscodeResult struct {
 var ErrBadVideo = errors.New("видео не подходит для сжатия")
 
 // Transcode сжимает видео (путь относительно хранилища). Длится часами; отмена ctx прерывает ffmpeg.
-// С hlsDir ("anime/hls/") вместо файла AV1 нарезается HLS.
-func (c *Client) Transcode(ctx context.Context, source, hlsDir string) (TranscodeResult, error) {
-	res, err := c.api.Transcode(ctx, &mediapb.TranscodeRequest{Source: source, HlsDir: hlsDir})
+// С hlsDir ("anime/hls/") вместо файла AV1 нарезается HLS. userVideo — видео пользователя: в HLS вся
+// лестница AV1 1080/720/480, и рядом остаётся запасной mp4 в H.264.
+func (c *Client) Transcode(ctx context.Context, source, hlsDir string, userVideo bool) (TranscodeResult, error) {
+	res, err := c.api.Transcode(ctx, &mediapb.TranscodeRequest{Source: source, HlsDir: hlsDir, UserVideo: userVideo})
 	if err != nil {
 		if status.Code(err) == codes.InvalidArgument {
 			return TranscodeResult{}, errors.Join(ErrBadVideo, errors.New(status.Convert(err).Message()))

@@ -33,11 +33,13 @@ const MaxImages = 20
 type CreateInput struct {
 	Description string
 	Images      []Upload
-	Videos      []Upload
-	CommunityID *int
-	Music       []Upload
-	MusicIDs    []int
-	VideoIDs    []int
+	// Uncompressed — сохранить и исходные файлы картинок, без сжатия.
+	Uncompressed bool
+	Videos       []Upload
+	CommunityID  *int
+	Music        []Upload
+	MusicIDs     []int
+	VideoIDs     []int
 }
 
 // Attachments — модули видео и музыки и сервис media сохраняют файлы записи.
@@ -108,7 +110,13 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Post, error) {
 		}
 	}
 	for _, up := range in.Images {
-		img, err := s.attach.Images.SaveImage(ctx, up.File, "posts/", false)
+		save := s.attach.Images.SaveImage
+		if in.Uncompressed {
+			save = func(ctx context.Context, src io.Reader, dir string, _ bool) (media.SavedImage, error) {
+				return s.attach.Images.SaveOriginal(ctx, src, dir)
+			}
+		}
+		img, err := save(ctx, up.File, "posts/", false)
 		if err != nil {
 			cleanup()
 			return nil, err
@@ -176,7 +184,8 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Post, error) {
 		}
 		for _, img := range storedImages {
 			if err := q.InsertPostImage(ctx, postdb.InsertPostImageParams{PostId: id, Medium: img.Medium, Small: img.Small,
-				Vertical: img.Vertical, Type: img.Type}); err != nil {
+				Vertical: img.Vertical, Type: img.Type, Original: img.Original, OriginalSize: originalSize(img),
+				Width: img.Width, Height: img.Height}); err != nil {
 				return err
 			}
 		}
@@ -188,7 +197,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Post, error) {
 		}
 		for _, v := range picked {
 			if err := q.InsertPostVideo(ctx, postdb.InsertPostVideoParams{OwnerId: sess.ID, PostId: &id, Title: v.Title,
-				File: v.File, Size: v.Size, Type: v.Type, FileAv1: v.FileAv1, Transcode: v.Transcode}); err != nil {
+				File: v.File, Size: v.Size, Type: v.Type, FileAv1: v.FileAv1, Transcode: v.Transcode, Hls: v.Hls}); err != nil {
 				return err
 			}
 		}
@@ -260,4 +269,12 @@ func (s *Service) discardImage(ctx context.Context, img media.SavedImage) {
 	for _, f := range img.Paths() {
 		s.removeStorageFile(f, ".webp")
 	}
+}
+
+// originalSize — размер исходника, только если он сохранён.
+func originalSize(img media.SavedImage) int {
+	if img.Original == "" {
+		return 0
+	}
+	return int(img.OriginalSize)
 }

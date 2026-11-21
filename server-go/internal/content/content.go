@@ -23,14 +23,21 @@ type Image struct {
 	Date     time.Time `json:"date"`
 	// Saved — картинка в «Сохранённых» у текущего пользователя.
 	Saved bool `json:"saved"`
+	// Original — исходный файл без сжатия (с расширением) или "".
+	Original     string `json:"original"`
+	OriginalSize int    `json:"originalSize"`
+	Width        int    `json:"width"`
+	Height       int    `json:"height"`
 }
 
 // Video — видео пользователя или записи (тип Video).
 type Video struct {
-	ID      int        `json:"id"`
-	Title   string     `json:"title"`
-	File    string     `json:"file"`
-	FileAv1 string     `json:"fileAv1"`
+	ID      int    `json:"id"`
+	Title   string `json:"title"`
+	File    string `json:"file"`
+	FileAv1 string `json:"fileAv1"`
+	// Hls — каталог HLS с лестницей качеств (av1.m3u8) или "", пока видео не нарезано.
+	Hls     string     `json:"hls"`
 	Size    int        `json:"size"`
 	Type    string     `json:"type"`
 	Date    time.Time  `json:"date"`

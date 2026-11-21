@@ -296,6 +296,17 @@ pub fn rung_size(w: u32, hh: u32, h: u32) -> (u32, u32) {
     }
 }
 
+/// Размер кадра для av1_amf. Кодер AMD выравнивает ширину по 64, высоту по 16 и не обрезает выравнивание:
+/// 854×480 выходит шириной 896 с чёрно-зелёной полосой справа, 1080 строк — 1082 с мусором внизу.
+/// Поэтому стороны сразу кратны 64 и 16 (вниз, без увеличения): 832×464, 1920×1072, 1280×720.
+/// Пропорции искажаются меньше чем на 1 %, на глаз незаметно.
+pub fn amf_size(w: u32, h: u32) -> (u32, u32) {
+    let down = |v: u32, step: u32| (v / step * step).max(step);
+    let aw = down(w, 64);
+    let ah = down((f64::from(h) * f64::from(aw) / f64::from(w)).round() as u32, 16);
+    (aw, ah)
+}
+
 /// Все ступени AV1 одним проходом: декодирование и масштабирование (бикубическое) — на процессоре,
 /// кодирование — на видеоядре AMD (av1_amf). Целиком на видеоядре (-hwaccel amf + vpp_amf) нельзя:
 /// из 10-битного HEVC оно выдаёт испорченные кадры — белые, с выбитыми цветами.
@@ -310,6 +321,7 @@ pub fn av1_ladder_args_amf(input: &Path, outs: &[(PathBuf, u32)], size: (u32, u3
     );
     for (i, (_, h)) in outs.iter().enumerate() {
         let (w, hh) = rung_size(size.0, size.1, *h);
+        let (w, hh) = amf_size(w, hh);
         let _ = write!(graph, ";[s{i}]scale={w}:{hh}:flags=bicubic,format=nv12[v{i}]");
     }
     args.extend(["-filter_complex".to_string(), graph]);
@@ -647,6 +659,7 @@ impl Tools {
         root: &Path,
         source: &Path,
         hls_dir: &str,
+        allow_copy: bool,
     ) -> Result<Packaged, VideoError> {
         let parent = storage::resolve(root, hls_dir)
             .ok_or_else(|| VideoError::Rejected("Недопустимый каталог HLS".into()))?;
@@ -661,7 +674,8 @@ impl Tools {
             .ok_or_else(|| VideoError::Rejected("В файле нет видеодорожки".into()))?;
 
         // HEVC-исходник копируется как есть; AV1 — для браузеров без HEVC (или вся лестница, если исходник не HEVC)
-        let copy = self.hls_copy && src.hevc;
+        // У видео пользователей копии нет: нужна вся лестница, чтобы было из чего выбирать качество
+        let copy = allow_copy && self.hls_copy && src.hevc;
         let outs: Vec<(PathBuf, u32)> = ladder(src.short, copy)
             .into_iter()
             .map(|h| (temp.join(rung_name(h)), h))
@@ -813,6 +827,11 @@ mod tests {
         assert_eq!(ladder(1080, false), [1080, 720, 480]);
         assert_eq!(ladder(720, false), [720, 480]);
         assert_eq!(ladder(361, false), [360]);
+        // Видеоядро AMD: стороны кратны 64 и 16, иначе справа и снизу мусор
+        assert_eq!(amf_size(854, 480), (832, 468 / 16 * 16));
+        assert_eq!(amf_size(1920, 1080), (1920, 1072));
+        assert_eq!(amf_size(1280, 720), (1280, 720));
+        assert_eq!(amf_size(1080, 1920), (1024, 1808));
     }
 
     #[test]

@@ -1,11 +1,15 @@
 import { create } from 'zustand'
 
+import type { OriginalImage } from './original-image'
+
 /** Изображение для полноэкранного просмотра. */
 export interface ViewerPhoto {
   /** Ссылка на картинку для показа. */
   src: string
   /** Подпись и имя файла при скачивании. */
   name?: string
+  /** Исходник без сжатия: просмотр сразу начинает его загружать и показывает прогресс. */
+  original?: OriginalImage
   /** Данные для сохранения чужого фото: источник, id и текущее состояние. */
   save?: {
     source: string

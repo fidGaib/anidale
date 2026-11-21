@@ -102,7 +102,9 @@ type CreatePost struct {
 	Owner       int               `json:"owner"`
 	Description *string           `json:"description,omitempty"`
 	Images      []*graphql.Upload `json:"images,omitempty"`
-	Videos      []*graphql.Upload `json:"videos,omitempty"`
+	// Картинки без сжатия: исходный файл сохраняется и открывается по клику (как «отправить файлом» в Телеграме)
+	Uncompressed *bool             `json:"uncompressed,omitempty"`
+	Videos       []*graphql.Upload `json:"videos,omitempty"`
 	// Опубликовать на стене сообщества (нужны права администратора)
 	CommunityID *int `json:"communityId,omitempty"`
 	// Аудиофайлы, которые загружаются вместе с записью

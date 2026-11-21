@@ -46,6 +46,7 @@
 
 /* Буферизация: спиннер поверх видео, клики по нему не перехватываем */
 .buffering {
+  z-index: 2;
   position: absolute;
   inset: 0;
   display: flex;
@@ -148,4 +149,9 @@
   background: rgba(0, 0, 0, 0.55);
   color: #fff;
   font-size: 1.05em;
+}
+
+/* Панель спрятана: курсор тоже */
+.idle {
+  cursor: none;
 }

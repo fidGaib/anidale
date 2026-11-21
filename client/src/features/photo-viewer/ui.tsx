@@ -3,12 +3,22 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { PostBody } from '@/features/post-viewer'
 import { SAVE_PHOTO } from '@/shared/graphql/schema'
+import { fetchWithProgress, isDisplayable, originalLabel } from '@/shared/lib/original-image'
 import { usePhotoViewer } from '@/shared/lib/photo-viewer'
 
 import cl from './ui.module.css'
 
 /** Свайп короче этого расстояния (px) не считается листанием. */
 const SWIPE_MIN = 50
+
+/** Загруженные оригиналы (адрес → blob:): листание туда-обратно не качает файл заново. Чистится при закрытии. */
+const originals = new Map<string, string>()
+
+type OriginalState =
+  | { status: 'idle' }
+  | { status: 'loading'; part: number }
+  | { status: 'done'; url: string }
+  | { status: 'error' }
 
 const isTyping = (target: EventTarget | null) => {
   const el = target as HTMLElement | null
@@ -32,6 +42,8 @@ export const PhotoViewerHost = () => {
   const [failed, setFailed] = useState(false)
   const [savedMap, setSavedMap] = useState<Record<string, boolean>>({})
   const [savePhoto, saveResult] = useMutation(SAVE_PHOTO)
+  const [original, setOriginal] = useState<OriginalState>({ status: 'idle' })
+  const [retry, setRetry] = useState(0)
   const touchStart = useRef<{ x: number; y: number } | null>(null)
 
   // Новая картинка: снова показываем индикатор загрузки
@@ -40,10 +52,45 @@ export const PhotoViewerHost = () => {
     setFailed(false)
   }, [index, photos])
 
-  // После закрытия локальные отметки «сохранено» не нужны
+  // После закрытия локальные отметки «сохранено» и загруженные оригиналы не нужны
   useEffect(() => {
-    if (!open) setSavedMap({})
+    if (open) return
+    setSavedMap({})
+    originals.forEach((url) => URL.revokeObjectURL(url))
+    originals.clear()
   }, [open])
+
+  // Картинка без сжатия: пока смотрят миниатюру, качаем оригинал и показываем, сколько осталось
+  const current = open ? photos[index] : undefined
+  const originalSrc = current?.original && isDisplayable(current.original.src) ? current.original.src : ''
+  useEffect(() => {
+    if (!originalSrc) return setOriginal({ status: 'idle' })
+    const cached = originals.get(originalSrc)
+    if (cached) return setOriginal({ status: 'done', url: cached })
+    const abort = new AbortController()
+    let shown = -1
+    setOriginal({ status: 'loading', part: 0 })
+    fetchWithProgress(
+      originalSrc,
+      (part) => {
+        // Не перерисовываем на каждый кусок: шага в процент достаточно
+        const percent = Number.isNaN(part) ? -1 : Math.floor(part * 100)
+        if (percent === shown) return
+        shown = percent
+        setOriginal({ status: 'loading', part })
+      },
+      abort.signal,
+    )
+      .then((blob) => {
+        const url = URL.createObjectURL(blob)
+        originals.set(originalSrc, url)
+        setOriginal({ status: 'done', url })
+      })
+      .catch(() => {
+        if (!abort.signal.aborted) setOriginal({ status: 'error' })
+      })
+    return () => abort.abort()
+  }, [originalSrc, retry])
 
   // Клавиатура и блокировка прокрутки страницы под просмотром
   useEffect(() => {
@@ -98,6 +145,8 @@ export const PhotoViewerHost = () => {
   const save = photo.save
   const saveKey = save ? `${save.source}-${save.id}` : ''
   const saved = save ? savedMap[saveKey] ?? save.saved : false
+  const full = photo.original
+  const shownSrc = original.status === 'done' ? original.url : photo.src
 
   const toggleSaved = async () => {
     if (!save) return
@@ -139,11 +188,11 @@ export const PhotoViewerHost = () => {
           )}
           <a
             className={cl.topButton}
-            href={photo.src}
-            download={photo.name || `image.${photo.src.split('.').pop() || 'webp'}`}
+            href={full?.src ?? photo.src}
+            download={photo.name || `image.${(full?.src ?? photo.src).split('.').pop() || 'webp'}`}
             target='_blank'
             rel='noreferrer'
-            title='Скачать'
+            title={full ? `Скачать оригинал (${originalLabel(full)})` : 'Скачать'}
           >
             ⭳
           </a>
@@ -165,13 +214,40 @@ export const PhotoViewerHost = () => {
           <img
             key={`${index}-${photo.src}`}
             className={`${cl.image} ${loaded ? cl.imageLoaded : ''}`}
-            src={photo.src}
+            src={shownSrc}
             alt={photo.name || ''}
             draggable={false}
             onLoad={() => setLoaded(true)}
             onError={() => setFailed(true)}
             onClick={() => (many ? go(1) : close())}
           />
+        )}
+
+        {full && (
+          <div className={cl.original} aria-live='polite'>
+            {!isDisplayable(full.src) ? (
+              <a className={cl.originalPill} href={full.src} download={photo.name || undefined}>
+                ⭳ Оригинал · {originalLabel(full)} — браузер не покажет этот формат, только скачать
+              </a>
+            ) : original.status === 'loading' ? (
+              <span className={cl.originalPill}>
+                <span className={cl.originalBar}>
+                  <span
+                    className={Number.isNaN(original.part) ? cl.originalBarUnknown : undefined}
+                    style={Number.isNaN(original.part) ? undefined : { width: `${Math.round(original.part * 100)}%` }}
+                  />
+                </span>
+                Оригинал · {originalLabel(full)}
+                {Number.isNaN(original.part) ? '' : ` — ${Math.round(original.part * 100)}%`}
+              </span>
+            ) : original.status === 'error' ? (
+              <button type='button' className={cl.originalPill} onClick={() => setRetry((n) => n + 1)}>
+                Не удалось загрузить оригинал · Повторить
+              </button>
+            ) : original.status === 'done' ? (
+              <span className={`${cl.originalPill} ${cl.originalDone}`}>Оригинал · {originalLabel(full)}</span>
+            ) : null}
+          </div>
         )}
 
         {many && (

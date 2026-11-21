@@ -218,6 +218,12 @@
   margin-bottom: 4px;
 }
 
+.imageLink {
+  position: relative;
+  display: inline-block;
+  line-height: 0;
+}
+
 .image {
   max-width: 220px;
   max-height: 220px;

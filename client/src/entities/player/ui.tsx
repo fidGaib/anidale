@@ -4,9 +4,10 @@ import ReactPlayerLazy from 'react-player/lazy'
 import screenfull from 'screenfull'
 
 import { useDarkModeStore } from '@/shared/lib/theme'
-import { ControlsVideo, type TrackOption } from './controls'
-import { usePlayerStore } from './module'
+import { qualityHeight } from '@/shared/lib/video-source'
 
+import { ControlsVideo, type MarkRange, type TrackOption } from './controls'
+import { usePlayerStore } from './module'
 import cl from './ui.module.css'
 
 /**
@@ -57,7 +58,7 @@ const SUBTITLE_KEY = 'anidale:player:subtitles'
 const QUALITY_KEY = 'anidale:player:quality'
 
 /** Короткая сторона кадра — так качество называют все: 1080p, 480p. */
-const levelHeight = (level: { height: number; width: number }) => Math.min(level.height, level.width)
+const levelHeight = (level: { height: number; width: number }) => qualityHeight(Math.min(level.height, level.width))
 
 const readPref = (key: string) => {
   try {
@@ -138,6 +139,24 @@ export const VideoPlayer = ({
   const toggleFullscreen = useCallback(() => {
     if (fullscreenRef.current) screenfull.toggle(fullscreenRef.current)
   }, [])
+  const [fullscreen, setFullscreen] = useState(false)
+  useEffect(() => {
+    if (!screenfull.isEnabled) return
+    const onChange = () => setFullscreen(screenfull.element === fullscreenRef.current)
+    screenfull.on('change', onChange)
+    return () => screenfull.off('change', onChange)
+  }, [])
+
+  // Панель прячется через 2,5 с без движения мыши, пока серия играет и меню закрыто
+  const [awake, setAwake] = useState(true)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const hideTimer = useRef<number | undefined>(undefined)
+  const wake = useCallback(() => {
+    setAwake(true)
+    window.clearTimeout(hideTimer.current)
+    hideTimer.current = window.setTimeout(() => setAwake(false), 2500)
+  }, [])
+  useEffect(() => () => window.clearTimeout(hideTimer.current), [])
   // Картинка в картинке: HTML5-видео умеет это само, остальные источники просто игнорируем
   const togglePip = useCallback(async () => {
     const player = playerRef.current as unknown as { getInternalPlayer?: () => HTMLVideoElement | null }
@@ -223,16 +242,7 @@ export const VideoPlayer = ({
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [
-    changeVolume,
-    duration,
-    togglePlay,
-    seekPlayer,
-    toggleFullscreen,
-    loadedSeconds,
-    playedSeconds,
-    toggleMute,
-  ])
+  }, [changeVolume, duration, togglePlay, seekPlayer, toggleFullscreen, loadedSeconds, playedSeconds, toggleMute])
 
   const theme = useDarkModeStore((store) => store.theme)
 
@@ -388,6 +398,10 @@ export const VideoPlayer = ({
   const inOpening = hasOpening && marks && playedSeconds >= marks.openingStart && playedSeconds < marks.openingEnd - 1
   const inEnding = hasEnding && marks && playedSeconds >= marks.endingStart && playedSeconds < marks.endingEnd - 1
   const skipTo = (seconds: number) => seekPlayer(seconds, playerRef)
+  const markRanges: MarkRange[] = []
+  if (hasOpening && marks) markRanges.push({ start: marks.openingStart, end: marks.openingEnd })
+  if (hasEnding && marks) markRanges.push({ start: marks.endingStart, end: marks.endingEnd })
+  const controlsVisible = awake || !playing || menuOpen
 
   // ---------- Следующая серия ----------
   const [countdown, setCountdown] = useState<number | null>(null)
@@ -413,7 +427,12 @@ export const VideoPlayer = ({
       <p className={cl.title} style={{ color: `${theme === 'dark' ? 'lightgrey' : '#000'}` }}>
         {title}
       </p>
-      <div className={cl.video__wrapper} ref={fullscreenRef}>
+      <div
+        className={`${cl.video__wrapper} ${controlsVisible ? '' : cl.idle}`}
+        ref={fullscreenRef}
+        onMouseMove={wake}
+        onMouseLeave={() => setAwake(false)}
+      >
         {src && playerReady ? (
           <>
             <ReactPlayer
@@ -466,11 +485,7 @@ export const VideoPlayer = ({
               </button>
             )}
             {inEnding && marks && (
-              <button
-                type='button'
-                className={cl.skip}
-                onClick={() => (onNext ? onNext() : skipTo(marks.endingEnd))}
-              >
+              <button type='button' className={cl.skip} onClick={() => (onNext ? onNext() : skipTo(marks.endingEnd))}>
                 {onNext ? 'Следующая серия ›' : 'Пропустить эндинг ›'}
               </button>
             )}
@@ -491,6 +506,10 @@ export const VideoPlayer = ({
               playerRef={playerRef}
               toggleFullscreen={toggleFullscreen}
               togglePip={togglePip}
+              visible={controlsVisible}
+              fullscreen={fullscreen}
+              onMenu={setMenuOpen}
+              marks={markRanges}
               audioTracks={audioTracks}
               audioTrack={audioTrack}
               onAudio={chooseAudio}

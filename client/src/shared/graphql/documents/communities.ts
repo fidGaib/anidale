@@ -254,6 +254,7 @@ export const COMMUNITY_VIDEOS = graphql(`
       title
       file
       fileAv1
+      hls
       size
       type
       date

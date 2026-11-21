@@ -1,12 +1,14 @@
 import { formatFileSize } from './time'
 
-/** Один видеофайл (как на сервере): 2 ГБ, как серия. */
-export const MAX_VIDEO_BYTES = 2 * 1024 ** 3
+/** Любой файл пользователя (как storage.MaxUserFile на сервере): 2 ГБ. Отдельных пределов для картинок, музыки и вложений нет. */
+export const MAX_FILE_BYTES = 2 * 1024 ** 3 - 1
+/** Один видеофайл: как любой файл, 2 ГБ. */
+export const MAX_VIDEO_BYTES = MAX_FILE_BYTES
 /** Серия целиком: сервер принимает потоком до 2 ГБ. */
 export const MAX_ANIME_VIDEO_BYTES = 2 * 1024 ** 3
 /** Весь запрос: ограничение nginx и сервера. Небольшой запас оставлен на служебные части multipart. */
 export const MAX_REQUEST_BYTES = 2100 * 1024 * 1024
-const REQUEST_MARGIN = 256 * 1024
+export const REQUEST_MARGIN = 256 * 1024
 // mkv тоже: сервер узнаёт его по сигнатуре и сохраняет все озвучки и субтитры при нарезке HLS
 const VIDEO_NAME = /\.(mp4|webm|ogv|mkv)$/i
 

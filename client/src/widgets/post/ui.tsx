@@ -346,7 +346,7 @@ export const Posts = ({
             ) : (
               <>
                 <PostImages images={post.images} postId={post.id} ownerId={post.user.id} />
-                <PostVideos videos={post.videos} ownerId={post.user.id} />
+                <PostVideos videos={post.videos} ownerId={post.user.id} postId={post.id} />
               </>
             )}
             {post.description && !post.article ? (

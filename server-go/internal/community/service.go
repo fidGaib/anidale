@@ -774,7 +774,7 @@ func (s *Service) Remove(ctx context.Context, id int) (bool, error) {
 	}
 	var files []string
 	for _, v := range videos {
-		files = append(files, v.File, v.FileAv1)
+		files = append(files, v.File, v.FileAv1, v.Hls)
 	}
 	s.cleanup.Videos.RemoveFilesIfUnused(ctx, files...)
 	s.removeImages(c.Avatar, c.Cover)

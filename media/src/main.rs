@@ -81,7 +81,17 @@ impl Media for Service {
             .map_err(|_| Status::unavailable("сервис останавливается"))?;
         let root = self.root.clone();
         let saved = tokio::task::spawn_blocking(move || {
-            images::save(&root, &req.dir, &req.data, req.avatar)
+            // Большая картинка лежит в хранилище: Go-сервер принял её потоком и передал путь
+            if req.source.is_empty() {
+                images::save(&root, &req.dir, &req.data, req.avatar)
+            } else {
+                let full = storage::resolve(&root, &req.source)
+                    .ok_or_else(|| images::ImageError::Rejected("Неверный путь картинки".into()))?;
+                let data = std::fs::read(&full).map_err(|e| {
+                    images::ImageError::Internal(format!("не удалось прочитать {}: {e}", req.source))
+                })?;
+                images::save(&root, &req.dir, &data, req.avatar)
+            }
         })
         .await
         .map_err(|e| Status::internal(format!("сбой обработки картинки: {e}")))?;
@@ -91,6 +101,8 @@ impl Media for Service {
                 small: s.small,
                 vertical: s.vertical,
                 r#type: s.kind,
+                width: s.width as i32,
+                height: s.height as i32,
             })),
             // InvalidArgument — текст для человека, Go-сервер показывает его как есть
             Err(images::ImageError::Rejected(m)) => Err(Status::invalid_argument(m)),
@@ -115,7 +127,7 @@ impl Media for Service {
         // Если Go-сервер оборвёт вызов, future будет брошен, а ffmpeg убит (kill_on_drop)
         match self
             .tools
-            .transcode(&self.root, &source, hls_dir.as_deref())
+            .transcode(&self.root, &source, hls_dir.as_deref(), request.user_video)
             .await
         {
             Ok(out) => {
@@ -377,7 +389,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tonic::transport::Server::builder()
         .add_service(
             MediaServer::new(service)
-                // Картинка до 5 МБ плюс запас на заголовки
+                // Небольшие картинки приходят байтами, большие — путём в хранилище (source)
                 .max_decoding_message_size(8 * 1024 * 1024),
         )
         .serve_with_shutdown(addr, async {

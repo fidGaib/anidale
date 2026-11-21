@@ -115,21 +115,23 @@ func postInput(in model.CreatePost) postsvc.CreateInput {
 		return out
 	}
 	return postsvc.CreateInput{
-		Description: str(in.Description),
-		Images:      uploads(in.Images),
-		Videos:      uploads(in.Videos),
-		CommunityID: in.CommunityID,
-		Music:       uploads(in.Music),
-		MusicIDs:    in.MusicIds,
-		VideoIDs:    in.VideoIds,
+		Description:  str(in.Description),
+		Images:       uploads(in.Images),
+		Uncompressed: boolOr(in.Uncompressed),
+		Videos:       uploads(in.Videos),
+		CommunityID:  in.CommunityID,
+		Music:        uploads(in.Music),
+		MusicIDs:     in.MusicIds,
+		VideoIDs:     in.VideoIds,
 	}
 }
 
 // messageFiles — вложения сообщения из загрузок GraphQL.
-func messageFiles(list []graphql.Upload) []messagesvc.File {
+func messageFiles(list []graphql.Upload, uncompressed bool) []messagesvc.File {
 	files := make([]messagesvc.File, len(list))
 	for i, u := range list {
-		files[i] = messagesvc.File{Reader: u.File, Name: u.Filename, Size: u.Size, ContentType: u.ContentType}
+		files[i] = messagesvc.File{Reader: u.File, Name: u.Filename, Size: u.Size, ContentType: u.ContentType,
+			Uncompressed: uncompressed}
 	}
 	return files
 }
