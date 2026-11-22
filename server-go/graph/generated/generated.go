@@ -154,6 +154,7 @@ type ComplexityRoot struct {
 		Title         func(childComplexity int) int
 		Type          func(childComplexity int) int
 		UpdatedAt     func(childComplexity int) int
+		WatchLinks    func(childComplexity int) int
 		Year          func(childComplexity int) int
 	}
 
@@ -168,6 +169,11 @@ type ComplexityRoot struct {
 		ID            func(childComplexity int) int
 		Release       func(childComplexity int) int
 		ReleaseID     func(childComplexity int) int
+	}
+
+	AnimeWatchLink struct {
+		Title func(childComplexity int) int
+		URL   func(childComplexity int) int
 	}
 
 	AnimeWatchProgress struct {
@@ -422,6 +428,7 @@ type ComplexityRoot struct {
 		SaveAnimeListEntry        func(childComplexity int, releaseID int, status string, score *int) int
 		SaveAnimeRelease          func(childComplexity int, input model.AnimeReleaseInput) int
 		SaveAnimeSchedule         func(childComplexity int, input model.AnimeScheduleInput) int
+		SaveAnimeWatchLinks       func(childComplexity int, releaseID int, links []model.AnimeWatchLinkInput) int
 		SaveAnimeWatchProgress    func(childComplexity int, input model.AnimeWatchProgressInput) int
 		SavePhoto                 func(childComplexity int, source string, id int, saved bool) int
 		SaveVideo                 func(childComplexity int, id int, saved bool) int
@@ -536,6 +543,7 @@ type ComplexityRoot struct {
 		AdminAnimeGenres         func(childComplexity int) int
 		AdminAnimeReleases       func(childComplexity int, search *string, limit *int, offset *int) int
 		AdminAnimeSchedule       func(childComplexity int, limit *int) int
+		AdminAnimeWatchLinks     func(childComplexity int, releaseID int) int
 		AnimeCatalog             func(childComplexity int, filter *model.AnimeReleaseFilter, sort *string, limit *int, offset *int) int
 		AnimeContinueWatching    func(childComplexity int, limit *int) int
 		AnimeEpisodeComments     func(childComplexity int, episodeID int, limit *int, beforeID *int) int
@@ -543,6 +551,7 @@ type ComplexityRoot struct {
 		AnimeHome                func(childComplexity int, from time.Time, to time.Time) int
 		AnimeList                func(childComplexity int, userID int, status *string, limit *int, offset *int) int
 		AnimeListCounts          func(childComplexity int, userID int) int
+		AnimePlayback            func(childComplexity int) int
 		AnimeRelease             func(childComplexity int, id int) int
 		AnimeSchedule            func(childComplexity int, from time.Time, to time.Time) int
 		AnimeWatchProgress       func(childComplexity int, releaseID int) int
@@ -768,6 +777,7 @@ type MutationResolver interface {
 	JoinWatchParty(ctx context.Context, code string) (*anime.Party, error)
 	LeaveWatchParty(ctx context.Context, code string) (bool, error)
 	SyncWatchParty(ctx context.Context, code string, episodeID int, position float64, paused bool) (*anime.Party, error)
+	SaveAnimeWatchLinks(ctx context.Context, releaseID int, links []model.AnimeWatchLinkInput) ([]anime.WatchLink, error)
 	CreateCommunity(ctx context.Context, name string, description *string, avatar *graphql.Upload, isClosed *bool) (*community.Community, error)
 	UpdateCommunity(ctx context.Context, id int, name *string, description *string, status *string, website *string, isClosed *bool, avatar *graphql.Upload, cover *graphql.Upload, removeCover *bool) (*community.Community, error)
 	JoinCommunity(ctx context.Context, id int) (*community.Community, error)
@@ -853,6 +863,8 @@ type QueryResolver interface {
 	AnimeListCounts(ctx context.Context, userID int) (*anime.ListCounts, error)
 	AnimeEpisodeComments(ctx context.Context, episodeID int, limit *int, beforeID *int) ([]anime.EpisodeComment, error)
 	WatchParty(ctx context.Context, code string) (*anime.Party, error)
+	AnimePlayback(ctx context.Context) (bool, error)
+	AdminAnimeWatchLinks(ctx context.Context, releaseID int) ([]anime.WatchLink, error)
 	GetCommunities(ctx context.Context, search *string, filter *string, limit int, offset int) ([]community.Community, error)
 	GetCommunity(ctx context.Context, id int) (*community.Community, error)
 	GetCommunityMembers(ctx context.Context, id int, limit int, offset int) ([]community.Member, error)
@@ -1395,6 +1407,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.AnimeRelease.UpdatedAt(childComplexity), true
+	case "AnimeRelease.watchLinks":
+		if e.ComplexityRoot.AnimeRelease.WatchLinks == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AnimeRelease.WatchLinks(childComplexity), true
 	case "AnimeRelease.year":
 		if e.ComplexityRoot.AnimeRelease.Year == nil {
 			break
@@ -1445,6 +1463,19 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.AnimeScheduleEntry.ReleaseID(childComplexity), true
+
+	case "AnimeWatchLink.title":
+		if e.ComplexityRoot.AnimeWatchLink.Title == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AnimeWatchLink.Title(childComplexity), true
+	case "AnimeWatchLink.url":
+		if e.ComplexityRoot.AnimeWatchLink.URL == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AnimeWatchLink.URL(childComplexity), true
 
 	case "AnimeWatchProgress.completed":
 		if e.ComplexityRoot.AnimeWatchProgress.Completed == nil {
@@ -2932,6 +2963,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.SaveAnimeSchedule(childComplexity, args["input"].(model.AnimeScheduleInput)), true
+	case "Mutation.saveAnimeWatchLinks":
+		if e.ComplexityRoot.Mutation.SaveAnimeWatchLinks == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_saveAnimeWatchLinks_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.SaveAnimeWatchLinks(childComplexity, args["releaseId"].(int), args["links"].([]model.AnimeWatchLinkInput)), true
 	case "Mutation.saveAnimeWatchProgress":
 		if e.ComplexityRoot.Mutation.SaveAnimeWatchProgress == nil {
 			break
@@ -3573,6 +3615,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.AdminAnimeSchedule(childComplexity, args["limit"].(*int)), true
+	case "Query.adminAnimeWatchLinks":
+		if e.ComplexityRoot.Query.AdminAnimeWatchLinks == nil {
+			break
+		}
+
+		args, err := ec.field_Query_adminAnimeWatchLinks_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.AdminAnimeWatchLinks(childComplexity, args["releaseId"].(int)), true
 	case "Query.animeCatalog":
 		if e.ComplexityRoot.Query.AnimeCatalog == nil {
 			break
@@ -3645,6 +3698,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.AnimeListCounts(childComplexity, args["userId"].(int)), true
+	case "Query.animePlayback":
+		if e.ComplexityRoot.Query.AnimePlayback == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.AnimePlayback(childComplexity), true
 	case "Query.animeRelease":
 		if e.ComplexityRoot.Query.AnimeRelease == nil {
 			break
@@ -4830,6 +4889,7 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 			graphql.NewInputUnmarshaler("AnimeReleaseFilter", ec.unmarshalInputAnimeReleaseFilter),
 			graphql.NewInputUnmarshaler("AnimeReleaseInput", ec.unmarshalInputAnimeReleaseInput),
 			graphql.NewInputUnmarshaler("AnimeScheduleInput", ec.unmarshalInputAnimeScheduleInput),
+			graphql.NewInputUnmarshaler("AnimeWatchLinkInput", ec.unmarshalInputAnimeWatchLinkInput),
 			graphql.NewInputUnmarshaler("AnimeWatchProgressInput", ec.unmarshalInputAnimeWatchProgressInput),
 			graphql.NewInputUnmarshaler("CommunityContactInput", ec.unmarshalInputCommunityContactInput),
 			graphql.NewInputUnmarshaler("CommunityLinkInput", ec.unmarshalInputCommunityLinkInput),
@@ -5253,6 +5313,37 @@ extend type Mutation {
   leaveWatchParty(code: String!): Boolean!
   "Пауза, перемотка или смена серии — остальные получат событие watchParty"
   syncWatchParty(code: String!, episodeId: Int!, position: Float!, paused: Boolean!): WatchParty!
+}
+
+# ---------- Где смотреть ----------
+
+"Ссылка на легальную площадку, где можно посмотреть релиз"
+type AnimeWatchLink {
+  "Название площадки на кнопке"
+  title: String!
+  url: String!
+}
+
+extend type AnimeRelease {
+  "Где смотреть: ссылки на легальные площадки (только на странице релиза)"
+  watchLinks: [AnimeWatchLink!]!
+}
+
+input AnimeWatchLinkInput {
+  title: String!
+  url: String!
+}
+
+extend type Query {
+  "Можно ли смотреть серии на сайте; false — только ссылки «Где смотреть»"
+  animePlayback: Boolean!
+  "Ссылки «Где смотреть» релиза для админки"
+  adminAnimeWatchLinks(releaseId: Int!): [AnimeWatchLink!]!
+}
+
+extend type Mutation {
+  "Заменить ссылки «Где смотреть» релиза (администратор)"
+  saveAnimeWatchLinks(releaseId: Int!, links: [AnimeWatchLinkInput!]!): [AnimeWatchLink!]!
 }
 `, BuiltIn: false},
 	{Name: "../schema/article.graphqls", Input: `type Query {
@@ -5989,6 +6080,8 @@ input Registration {
   email: String!
   pass: String!
   pass2: String!
+  "Согласие на обработку персональных данных (152-ФЗ). Без него регистрация не проходит"
+  consent: Boolean
 }
 input Login {
   email: String!
@@ -6255,6 +6348,8 @@ func (ec *executionContext) childFields_AnimeRelease(ctx context.Context, field 
 		return ec.fieldContext_AnimeRelease_rating(ctx, field)
 	case "similar":
 		return ec.fieldContext_AnimeRelease_similar(ctx, field)
+	case "watchLinks":
+		return ec.fieldContext_AnimeRelease_watchLinks(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type AnimeRelease", field.Name)
 }
@@ -6283,6 +6378,16 @@ func (ec *executionContext) childFields_AnimeScheduleEntry(ctx context.Context, 
 		return ec.fieldContext_AnimeScheduleEntry_airAt(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type AnimeScheduleEntry", field.Name)
+}
+
+func (ec *executionContext) childFields_AnimeWatchLink(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "title":
+		return ec.fieldContext_AnimeWatchLink_title(ctx, field)
+	case "url":
+		return ec.fieldContext_AnimeWatchLink_url(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type AnimeWatchLink", field.Name)
 }
 
 func (ec *executionContext) childFields_AnimeWatchProgress(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -8449,6 +8554,28 @@ func (ec *executionContext) field_Mutation_saveAnimeSchedule_args(ctx context.Co
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_saveAnimeWatchLinks_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "releaseId",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["releaseId"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "links",
+		func(ctx context.Context, v any) ([]model.AnimeWatchLinkInput, error) {
+			return ec.unmarshalNAnimeWatchLinkInput2ᚕanidaleᚋgraphᚋmodelᚐAnimeWatchLinkInputᚄ(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["links"] = arg1
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_saveAnimeWatchProgress_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -9016,6 +9143,20 @@ func (ec *executionContext) field_Query_adminAnimeSchedule_args(ctx context.Cont
 		return nil, err
 	}
 	args["limit"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_adminAnimeWatchLinks_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "releaseId",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["releaseId"] = arg0
 	return args, nil
 }
 
@@ -12372,6 +12513,38 @@ func (ec *executionContext) fieldContext_AnimeRelease_similar(ctx context.Contex
 	return fc, nil
 }
 
+func (ec *executionContext) _AnimeRelease_watchLinks(ctx context.Context, field graphql.CollectedField, obj *anime.Release) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AnimeRelease_watchLinks(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.WatchLinks, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []anime.WatchLink) graphql.Marshaler {
+			return ec.marshalNAnimeWatchLink2ᚕanidaleᚋinternalᚋanimeᚐWatchLinkᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AnimeRelease_watchLinks(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AnimeRelease",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AnimeWatchLink(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _AnimeReleasePage_items(ctx context.Context, field graphql.CollectedField, obj *anime.ReleasePage) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -12549,6 +12722,52 @@ func (ec *executionContext) _AnimeScheduleEntry_airAt(ctx context.Context, field
 }
 func (ec *executionContext) fieldContext_AnimeScheduleEntry_airAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("AnimeScheduleEntry", field, false, false, "Date")
+}
+
+func (ec *executionContext) _AnimeWatchLink_title(ctx context.Context, field graphql.CollectedField, obj *anime.WatchLink) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AnimeWatchLink_title(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Title, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AnimeWatchLink_title(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AnimeWatchLink", field, false, false, "String")
+}
+
+func (ec *executionContext) _AnimeWatchLink_url(ctx context.Context, field graphql.CollectedField, obj *anime.WatchLink) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AnimeWatchLink_url(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.URL, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AnimeWatchLink_url(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AnimeWatchLink", field, false, false, "String")
 }
 
 func (ec *executionContext) _AnimeWatchProgress_release(ctx context.Context, field graphql.CollectedField, obj *anime.WatchProgress) (ret graphql.Marshaler) {
@@ -16395,6 +16614,50 @@ func (ec *executionContext) fieldContext_Mutation_syncWatchParty(ctx context.Con
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Mutation_syncWatchParty_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_saveAnimeWatchLinks(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_saveAnimeWatchLinks(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().SaveAnimeWatchLinks(ctx, fc.Args["releaseId"].(int), fc.Args["links"].([]model.AnimeWatchLinkInput))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []anime.WatchLink) graphql.Marshaler {
+			return ec.marshalNAnimeWatchLink2ᚕanidaleᚋinternalᚋanimeᚐWatchLinkᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_saveAnimeWatchLinks(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AnimeWatchLink(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_saveAnimeWatchLinks_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -21504,6 +21767,73 @@ func (ec *executionContext) fieldContext_Query_watchParty(ctx context.Context, f
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Query_watchParty_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_animePlayback(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_animePlayback(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().AnimePlayback(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_animePlayback(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Query", field, true, true, "Boolean")
+}
+
+func (ec *executionContext) _Query_adminAnimeWatchLinks(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_adminAnimeWatchLinks(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().AdminAnimeWatchLinks(ctx, fc.Args["releaseId"].(int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []anime.WatchLink) graphql.Marshaler {
+			return ec.marshalNAnimeWatchLink2ᚕanidaleᚋinternalᚋanimeᚐWatchLinkᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_adminAnimeWatchLinks(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AnimeWatchLink(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_adminAnimeWatchLinks_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -27583,6 +27913,55 @@ func UnmarshalAnimeScheduleInput(ctx context.Context, raw any) (model.AnimeSched
 	return out, err
 }
 
+func (ec *executionContext) unmarshalInputAnimeWatchLinkInput(ctx context.Context, obj any) (model.AnimeWatchLinkInput, error) {
+	var it model.AnimeWatchLinkInput
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"title", "url"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "title":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("title"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Title = data
+		case "url":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("url"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.URL = data
+		}
+	}
+	return it, nil
+}
+
+// UnmarshalAnimeWatchLinkInput unmarshals raw into the AnimeWatchLinkInput input type, using the
+// unmarshaler bound to ctx's request. Call it from a resolver to decode an input
+// object that was not passed as a field argument.
+//
+// ctx must come from a gqlgen request; outside one there is no unmarshaler to use
+// and the returned error says so.
+func UnmarshalAnimeWatchLinkInput(ctx context.Context, raw any) (model.AnimeWatchLinkInput, error) {
+	var out model.AnimeWatchLinkInput
+	err := graphql.UnmarshalNamedInputFromContext(ctx, "AnimeWatchLinkInput", raw, &out)
+	return out, err
+}
+
 func (ec *executionContext) unmarshalInputAnimeWatchProgressInput(ctx context.Context, obj any) (model.AnimeWatchProgressInput, error) {
 	var it model.AnimeWatchProgressInput
 	if obj == nil {
@@ -28112,7 +28491,7 @@ func (ec *executionContext) unmarshalInputRegistration(ctx context.Context, obj 
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"email", "pass", "pass2"}
+	fieldsInOrder := [...]string{"email", "pass", "pass2", "consent"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -28140,6 +28519,13 @@ func (ec *executionContext) unmarshalInputRegistration(ctx context.Context, obj 
 				return it, err
 			}
 			it.Pass2 = data
+		case "consent":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("consent"))
+			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Consent = data
 		}
 	}
 	return it, nil
@@ -28929,6 +29315,11 @@ func (ec *executionContext) _AnimeRelease(ctx context.Context, sel ast.Selection
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._AnimeRelease_similar(ctx, field, obj)
 				})
+		case "watchLinks":
+			out.Values[i] = ec._AnimeRelease_watchLinks(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -29017,6 +29408,44 @@ func (ec *executionContext) _AnimeScheduleEntry(ctx context.Context, sel ast.Sel
 			}
 		case "airAt":
 			out.Values[i] = ec._AnimeScheduleEntry_airAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var animeWatchLinkImplementors = []string{"AnimeWatchLink"}
+
+func (ec *executionContext) _AnimeWatchLink(ctx context.Context, sel ast.SelectionSet, obj *anime.WatchLink) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, animeWatchLinkImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("AnimeWatchLink")
+		case "title":
+			out.Values[i] = ec._AnimeWatchLink_title(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "url":
+			out.Values[i] = ec._AnimeWatchLink_url(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -30369,6 +30798,13 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "saveAnimeWatchLinks":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_saveAnimeWatchLinks(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "createCommunity":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_createCommunity(ctx, field)
@@ -31513,6 +31949,18 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				true, false,
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_watchParty(ctx, field)
+				})
+		case "animePlayback":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_animePlayback(ctx, field)
+				})
+		case "adminAnimeWatchLinks":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_adminAnimeWatchLinks(ctx, field)
 				})
 		case "getCommunities":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
@@ -33283,6 +33731,45 @@ func (ec *executionContext) marshalNAnimeScheduleEntry2ᚖanidaleᚋinternalᚋa
 func (ec *executionContext) unmarshalNAnimeScheduleInput2anidaleᚋgraphᚋmodelᚐAnimeScheduleInput(ctx context.Context, v any) (model.AnimeScheduleInput, error) {
 	res, err := ec.unmarshalInputAnimeScheduleInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNAnimeWatchLink2anidaleᚋinternalᚋanimeᚐWatchLink(ctx context.Context, sel ast.SelectionSet, v anime.WatchLink) graphql.Marshaler {
+	return ec._AnimeWatchLink(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNAnimeWatchLink2ᚕanidaleᚋinternalᚋanimeᚐWatchLinkᚄ(ctx context.Context, sel ast.SelectionSet, v []anime.WatchLink) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNAnimeWatchLink2anidaleᚋinternalᚋanimeᚐWatchLink(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) unmarshalNAnimeWatchLinkInput2anidaleᚋgraphᚋmodelᚐAnimeWatchLinkInput(ctx context.Context, v any) (model.AnimeWatchLinkInput, error) {
+	res, err := ec.unmarshalInputAnimeWatchLinkInput(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) unmarshalNAnimeWatchLinkInput2ᚕanidaleᚋgraphᚋmodelᚐAnimeWatchLinkInputᚄ(ctx context.Context, v any) ([]model.AnimeWatchLinkInput, error) {
+	vSlice := graphql.CoerceList(v)
+	var err error
+	res := make([]model.AnimeWatchLinkInput, len(vSlice))
+	for i := range vSlice {
+		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithIndex(i))
+		res[i], err = ec.unmarshalNAnimeWatchLinkInput2anidaleᚋgraphᚋmodelᚐAnimeWatchLinkInput(ctx, vSlice[i])
+		if err != nil {
+			return nil, err
+		}
+	}
+	return res, nil
 }
 
 func (ec *executionContext) marshalNAnimeWatchProgress2anidaleᚋinternalᚋanimeᚐWatchProgress(ctx context.Context, sel ast.SelectionSet, v anime.WatchProgress) graphql.Marshaler {

@@ -6,6 +6,8 @@ package fileaccessdb
 
 import (
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type AnimeEpisode struct {
@@ -81,6 +83,14 @@ type AnimeScheduleEntry struct {
 	CreatedAt     time.Time
 }
 
+type AnimeWatchLink struct {
+	ID        int
+	ReleaseId int
+	Title     string
+	Url       string
+	Position  int
+}
+
 type AnimeWatchProgress struct {
 	ID        int
 	UserId    int
@@ -118,6 +128,7 @@ type Attachment struct {
 	OriginalSize int
 	Width        int
 	Height       int
+	NameSealed   []byte
 }
 
 type Bookmark struct {
@@ -255,6 +266,7 @@ type Message struct {
 	HiddenBy       []int
 	FwdUserId      *int
 	FwdLogin       string
+	TextSealed     []byte
 }
 
 type MessageReaction struct {
@@ -407,23 +419,25 @@ type Token struct {
 }
 
 type User struct {
-	ID              int
-	Email           string
-	Pass            string
-	Login           string
-	Avatar          string
-	Role            string
-	Status          string
-	City            string
-	Work            string
-	Education       string
-	About           string
-	Website         string
-	BirthDate       *time.Time
-	BackgroundImage string
-	IsActivated     bool
-	CreatedAt       time.Time
-	LastSeenAt      *time.Time
+	ID                    int
+	Email                 string
+	Pass                  string
+	Login                 string
+	Avatar                string
+	Role                  string
+	Status                string
+	City                  string
+	Work                  string
+	Education             string
+	About                 string
+	Website               string
+	BirthDate             *time.Time
+	BackgroundImage       string
+	IsActivated           bool
+	CreatedAt             time.Time
+	LastSeenAt            *time.Time
+	PrivacyConsentAt      pgtype.Timestamptz
+	PrivacyConsentVersion string
 }
 
 type Video struct {

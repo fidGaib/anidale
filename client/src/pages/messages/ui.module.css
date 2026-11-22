@@ -1,8 +1,7 @@
 .page {
   display: flex;
   gap: 10px;
-  width: 70%;
-  max-width: 1100px;
+  width: var(--page-width);
   height: calc(100vh - 90px - var(--dock-space));
   min-height: 400px;
   margin: 10px auto;
@@ -31,12 +30,6 @@
   color: gray;
   font-family: var(--font-text-main);
   font-size: var(--size-text-main);
-}
-
-@media (max-width: 1300px) {
-  .page {
-    width: 92%;
-  }
 }
 
 @media (max-width: 800px) {

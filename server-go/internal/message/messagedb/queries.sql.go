@@ -22,7 +22,7 @@ func (q *Queries) AttachmentFileUsed(ctx context.Context, file string) (bool, er
 }
 
 const attachmentsOf = `-- name: AttachmentsOf :many
-SELECT id, "messageId", kind, name, size, file, thumb, high, original, "originalSize", width, height FROM "Attachment"
+SELECT id, "messageId", kind, name, "nameSealed", size, file, thumb, high, original, "originalSize", width, height FROM "Attachment"
 WHERE "messageId" = ANY($1::int[]) ORDER BY id
 `
 
@@ -31,6 +31,7 @@ type AttachmentsOfRow struct {
 	MessageId    int
 	Kind         string
 	Name         string
+	NameSealed   []byte
 	Size         int
 	File         string
 	Thumb        string
@@ -55,6 +56,7 @@ func (q *Queries) AttachmentsOf(ctx context.Context, ids []int) ([]AttachmentsOf
 			&i.MessageId,
 			&i.Kind,
 			&i.Name,
+			&i.NameSealed,
 			&i.Size,
 			&i.File,
 			&i.Thumb,
@@ -290,17 +292,17 @@ func (q *Queries) DeleteReaction(ctx context.Context, arg DeleteReactionParams) 
 }
 
 const editMessage = `-- name: EditMessage :exec
-UPDATE "Message" SET text = $2, "editedAt" = $3 WHERE id = $1
+UPDATE "Message" SET text = '', "textSealed" = $2, "editedAt" = $3 WHERE id = $1
 `
 
 type EditMessageParams struct {
-	ID       int
-	Text     string
-	EditedAt *time.Time
+	ID         int
+	TextSealed []byte
+	EditedAt   *time.Time
 }
 
 func (q *Queries) EditMessage(ctx context.Context, arg EditMessageParams) error {
-	_, err := q.db.Exec(ctx, editMessage, arg.ID, arg.Text, arg.EditedAt)
+	_, err := q.db.Exec(ctx, editMessage, arg.ID, arg.TextSealed, arg.EditedAt)
 	return err
 }
 
@@ -320,14 +322,14 @@ func (q *Queries) HideMessage(ctx context.Context, arg HideMessageParams) error 
 }
 
 const insertAttachment = `-- name: InsertAttachment :exec
-INSERT INTO "Attachment" ("messageId", kind, name, size, file, thumb, high, original, "originalSize", width, height)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+INSERT INTO "Attachment" ("messageId", kind, name, "nameSealed", size, file, thumb, high, original, "originalSize", width, height)
+VALUES ($1, $2, '', $3, $4, $5, $6, $7, $8, $9, $10, $11)
 `
 
 type InsertAttachmentParams struct {
 	MessageId    int
 	Kind         string
-	Name         string
+	NameSealed   []byte
 	Size         int
 	File         string
 	Thumb        string
@@ -342,7 +344,7 @@ func (q *Queries) InsertAttachment(ctx context.Context, arg InsertAttachmentPara
 	_, err := q.db.Exec(ctx, insertAttachment,
 		arg.MessageId,
 		arg.Kind,
-		arg.Name,
+		arg.NameSealed,
 		arg.Size,
 		arg.File,
 		arg.Thumb,
@@ -356,7 +358,7 @@ func (q *Queries) InsertAttachment(ctx context.Context, arg InsertAttachmentPara
 }
 
 const insertMessage = `-- name: InsertMessage :one
-INSERT INTO "Message" ("conversationId", "senderId", text, "fwdUserId", "fwdLogin", "replyToId")
+INSERT INTO "Message" ("conversationId", "senderId", "textSealed", "fwdUserId", "fwdLogin", "replyToId")
 VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING id, date
 `
@@ -364,7 +366,7 @@ RETURNING id, date
 type InsertMessageParams struct {
 	ConversationId int
 	SenderId       int
-	Text           string
+	TextSealed     []byte
 	FwdUserId      *int
 	FwdLogin       string
 	ReplyToId      *int
@@ -379,7 +381,7 @@ func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) (I
 	row := q.db.QueryRow(ctx, insertMessage,
 		arg.ConversationId,
 		arg.SenderId,
-		arg.Text,
+		arg.TextSealed,
 		arg.FwdUserId,
 		arg.FwdLogin,
 		arg.ReplyToId,
@@ -405,14 +407,76 @@ func (q *Queries) LastMessage(ctx context.Context, conversationid int) (LastMess
 	return i, err
 }
 
+const legacyAttachments = `-- name: LegacyAttachments :many
+SELECT a.id, m."conversationId", a.name FROM "Attachment" a JOIN "Message" m ON m.id = a."messageId"
+WHERE a."nameSealed" IS NULL AND a.name <> '' ORDER BY a.id LIMIT $1::int
+`
+
+type LegacyAttachmentsRow struct {
+	ID             int
+	ConversationId int
+	Name           string
+}
+
+func (q *Queries) LegacyAttachments(ctx context.Context, take int) ([]LegacyAttachmentsRow, error) {
+	rows, err := q.db.Query(ctx, legacyAttachments, take)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LegacyAttachmentsRow{}
+	for rows.Next() {
+		var i LegacyAttachmentsRow
+		if err := rows.Scan(&i.ID, &i.ConversationId, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const legacyMessages = `-- name: LegacyMessages :many
+SELECT id, "conversationId", text FROM "Message"
+WHERE "textSealed" IS NULL AND text <> '' ORDER BY id LIMIT $1::int
+`
+
+type LegacyMessagesRow struct {
+	ID             int
+	ConversationId int
+	Text           string
+}
+
+// Старые сообщения и вложения, сохранённые до шифрования (или другим ключом): их дошифровывает SealLegacy.
+func (q *Queries) LegacyMessages(ctx context.Context, take int) ([]LegacyMessagesRow, error) {
+	rows, err := q.db.Query(ctx, legacyMessages, take)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LegacyMessagesRow{}
+	for rows.Next() {
+		var i LegacyMessagesRow
+		if err := rows.Scan(&i.ID, &i.ConversationId, &i.Text); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listMessageIDs = `-- name: ListMessageIDs :many
 SELECT id FROM "Message"
 WHERE "conversationId" = $1::int AND id > $2::int
   AND ($3::int IS NULL OR id < $3::int)
   AND NOT ($4::int = ANY("hiddenBy"))
-  AND ($5::text = '' OR text ILIKE '%' || $5::text || '%')
 ORDER BY id DESC
-LIMIT $6::int
+LIMIT $5::int
 `
 
 type ListMessageIDsParams struct {
@@ -420,18 +484,16 @@ type ListMessageIDsParams struct {
 	Cleared      int
 	Before       *int
 	Viewer       int
-	Search       string
 	Take         int
 }
 
-// Сообщения диалога, видимые пользователю, новые сверху. search — по тексту, before — подгрузка старых.
+// Сообщения диалога, видимые пользователю, новые сверху; before — подгрузка старых.
 func (q *Queries) ListMessageIDs(ctx context.Context, arg ListMessageIDsParams) ([]int, error) {
 	rows, err := q.db.Query(ctx, listMessageIDs,
 		arg.Conversation,
 		arg.Cleared,
 		arg.Before,
 		arg.Viewer,
-		arg.Search,
 		arg.Take,
 	)
 	if err != nil {
@@ -470,6 +532,58 @@ func (q *Queries) MarkRead(ctx context.Context, arg MarkReadParams) (int, error)
 	var lastMessageId int
 	err := row.Scan(&lastMessageId)
 	return lastMessageId, err
+}
+
+const messageTexts = `-- name: MessageTexts :many
+SELECT id, text, "textSealed" FROM "Message"
+WHERE "conversationId" = $1::int AND id > $2::int
+  AND ($3::int IS NULL OR id < $3::int)
+  AND NOT ($4::int = ANY("hiddenBy"))
+  AND (text <> '' OR "textSealed" IS NOT NULL)
+ORDER BY id DESC
+LIMIT $5::int
+`
+
+type MessageTextsParams struct {
+	Conversation int
+	Cleared      int
+	Before       *int
+	Viewer       int
+	Take         int
+}
+
+type MessageTextsRow struct {
+	ID         int
+	Text       string
+	TextSealed []byte
+}
+
+// Тексты для поиска: текст зашифрован, поэтому ищет сервер — расшифровывая видимые сообщения диалога
+// по порядку, новые сверху, пачками по take.
+func (q *Queries) MessageTexts(ctx context.Context, arg MessageTextsParams) ([]MessageTextsRow, error) {
+	rows, err := q.db.Query(ctx, messageTexts,
+		arg.Conversation,
+		arg.Cleared,
+		arg.Before,
+		arg.Viewer,
+		arg.Take,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MessageTextsRow{}
+	for rows.Next() {
+		var i MessageTextsRow
+		if err := rows.Scan(&i.ID, &i.Text, &i.TextSealed); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const messageWithConversation = `-- name: MessageWithConversation :one
@@ -515,13 +629,14 @@ func (q *Queries) MessageWithConversation(ctx context.Context, id int) (MessageW
 }
 
 const messagesByIDs = `-- name: MessagesByIDs :many
-SELECT id, text, date, "senderId", "editedAt", "replyToId", "fwdUserId", "fwdLogin", "conversationId"
+SELECT id, text, "textSealed", date, "senderId", "editedAt", "replyToId", "fwdUserId", "fwdLogin", "conversationId"
 FROM "Message" WHERE id = ANY($1::int[])
 `
 
 type MessagesByIDsRow struct {
 	ID             int
 	Text           string
+	TextSealed     []byte
 	Date           time.Time
 	SenderId       int
 	EditedAt       *time.Time
@@ -543,6 +658,7 @@ func (q *Queries) MessagesByIDs(ctx context.Context, ids []int) ([]MessagesByIDs
 		if err := rows.Scan(
 			&i.ID,
 			&i.Text,
+			&i.TextSealed,
 			&i.Date,
 			&i.SenderId,
 			&i.EditedAt,
@@ -624,9 +740,10 @@ func (q *Queries) RepairConversation(ctx context.Context, arg RepairConversation
 }
 
 const replyPreviews = `-- name: ReplyPreviews :many
-SELECT m.id, m."senderId", left(m.text, 200)::text AS text,
+SELECT m.id, m."senderId", m."conversationId", m.text, m."textSealed",
        COALESCE((SELECT a.kind FROM "Attachment" a WHERE a."messageId" = m.id ORDER BY a.id LIMIT 1), '')::text AS attachment_kind,
-       COALESCE((SELECT a.name FROM "Attachment" a WHERE a."messageId" = m.id ORDER BY a.id LIMIT 1), '')::text AS attachment_name
+       COALESCE((SELECT a.name FROM "Attachment" a WHERE a."messageId" = m.id ORDER BY a.id LIMIT 1), '')::text AS attachment_name,
+       (SELECT a."nameSealed" FROM "Attachment" a WHERE a."messageId" = m.id ORDER BY a.id LIMIT 1) AS attachment_name_sealed
 FROM "Message" m
 WHERE m.id = ANY($1::int[])
   AND ($2::int = 0 OR (m.id > $3::int AND NOT ($2::int = ANY(m."hiddenBy"))))
@@ -639,11 +756,14 @@ type ReplyPreviewsParams struct {
 }
 
 type ReplyPreviewsRow struct {
-	ID             int
-	SenderId       int
-	Text           string
-	AttachmentKind string
-	AttachmentName string
+	ID                   int
+	SenderId             int
+	ConversationId       int
+	Text                 string
+	TextSealed           []byte
+	AttachmentKind       string
+	AttachmentName       string
+	AttachmentNameSealed []byte
 }
 
 // Оригиналы для ответов. viewer = 0 — без фильтра (рассылка по сокету).
@@ -659,9 +779,12 @@ func (q *Queries) ReplyPreviews(ctx context.Context, arg ReplyPreviewsParams) ([
 		if err := rows.Scan(
 			&i.ID,
 			&i.SenderId,
+			&i.ConversationId,
 			&i.Text,
+			&i.TextSealed,
 			&i.AttachmentKind,
 			&i.AttachmentName,
+			&i.AttachmentNameSealed,
 		); err != nil {
 			return nil, err
 		}
@@ -671,6 +794,36 @@ func (q *Queries) ReplyPreviews(ctx context.Context, arg ReplyPreviewsParams) ([
 		return nil, err
 	}
 	return items, nil
+}
+
+const sealAttachmentName = `-- name: SealAttachmentName :exec
+UPDATE "Attachment" SET name = '', "nameSealed" = $2 WHERE id = $1 AND name = $3
+`
+
+type SealAttachmentNameParams struct {
+	ID         int
+	NameSealed []byte
+	Name       string
+}
+
+func (q *Queries) SealAttachmentName(ctx context.Context, arg SealAttachmentNameParams) error {
+	_, err := q.db.Exec(ctx, sealAttachmentName, arg.ID, arg.NameSealed, arg.Name)
+	return err
+}
+
+const sealMessageText = `-- name: SealMessageText :exec
+UPDATE "Message" SET text = '', "textSealed" = $2 WHERE id = $1 AND text = $3
+`
+
+type SealMessageTextParams struct {
+	ID         int
+	TextSealed []byte
+	Text       string
+}
+
+func (q *Queries) SealMessageText(ctx context.Context, arg SealMessageTextParams) error {
+	_, err := q.db.Exec(ctx, sealMessageText, arg.ID, arg.TextSealed, arg.Text)
+	return err
 }
 
 const setConversationSettings = `-- name: SetConversationSettings :exec

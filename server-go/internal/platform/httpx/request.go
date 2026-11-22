@@ -111,15 +111,22 @@ func (q *Request) SetCookie(name, value string, maxAge time.Duration) {
 	})
 }
 
-// IP — адрес клиента. X-Forwarded-For учитываем, только если сервер за своим прокси (TRUST_PROXY=1).
+// IP — адрес клиента. Заголовки прокси учитываем, только если сервер за своим nginx (TRUST_PROXY=1).
+// Первый адрес X-Forwarded-For присылает сам клиент — ему верить нельзя: подставляя каждый раз новый,
+// он обходил бы лимиты по адресу (вход, регистрация, сброс пароля). Поэтому — X-Real-IP, который nginx
+// ставит из адреса соединения, а без него последний адрес X-Forwarded-For (его дописал наш прокси).
 func (q *Request) IP() string {
 	if q == nil {
 		return "unknown"
 	}
 	if q.trustProxy {
+		if real := strings.TrimSpace(q.r.Header.Get("X-Real-IP")); real != "" {
+			return real
+		}
 		if forwarded := q.r.Header.Get("X-Forwarded-For"); forwarded != "" {
-			if first := strings.TrimSpace(strings.Split(forwarded, ",")[0]); first != "" {
-				return first
+			parts := strings.Split(forwarded, ",")
+			if last := strings.TrimSpace(parts[len(parts)-1]); last != "" {
+				return last
 			}
 		}
 	}

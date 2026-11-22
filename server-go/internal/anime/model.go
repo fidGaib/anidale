@@ -33,6 +33,8 @@ type Release struct {
 	LatestEpisode *Episode
 	// NextEpisode — ближайшая запланированная серия, только на странице релиза.
 	NextEpisode *ScheduleEntry
+	// WatchLinks — «Где смотреть», только на странице релиза.
+	WatchLinks []WatchLink
 }
 
 type Genre struct {
@@ -121,7 +123,7 @@ func releaseFrom(r animedb.AnimeRelease) Release {
 		ID: r.ID, Title: r.Title, OriginalTitle: r.OriginalTitle, Description: r.Description, Year: r.Year,
 		Season: r.Season, Type: r.Type, AgeRating: r.AgeRating, Status: r.Status, Poster: r.Poster,
 		Preview: r.Preview, Franchise: r.Franchise, IsPublished: r.IsPublished, CreatedAt: r.CreatedAt,
-		UpdatedAt: r.UpdatedAt, Genres: []Genre{}, Episodes: []Episode{},
+		UpdatedAt: r.UpdatedAt, Genres: []Genre{}, Episodes: []Episode{}, WatchLinks: []WatchLink{},
 	}
 }
 

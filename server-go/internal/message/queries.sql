@@ -11,13 +11,13 @@ ON CONFLICT ("userAId", "userBId") DO UPDATE SET "userAId" = EXCLUDED."userAId"
 RETURNING *;
 
 -- name: InsertMessage :one
-INSERT INTO "Message" ("conversationId", "senderId", text, "fwdUserId", "fwdLogin", "replyToId")
+INSERT INTO "Message" ("conversationId", "senderId", "textSealed", "fwdUserId", "fwdLogin", "replyToId")
 VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING id, date;
 
 -- name: InsertAttachment :exec
-INSERT INTO "Attachment" ("messageId", kind, name, size, file, thumb, high, original, "originalSize", width, height)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);
+INSERT INTO "Attachment" ("messageId", kind, name, "nameSealed", size, file, thumb, high, original, "originalSize", width, height)
+VALUES ($1, $2, '', $3, $4, $5, $6, $7, $8, $9, $10, $11);
 
 -- После отправки: последнее сообщение, свои сообщения прочитаны автоматически, а диалог возвращается
 -- из архива, если он не заглушён (как в Телеграме).
@@ -32,32 +32,43 @@ UPDATE "Conversation" SET
 WHERE id = sqlc.arg(id)::int;
 
 -- name: MessagesByIDs :many
-SELECT id, text, date, "senderId", "editedAt", "replyToId", "fwdUserId", "fwdLogin", "conversationId"
+SELECT id, text, "textSealed", date, "senderId", "editedAt", "replyToId", "fwdUserId", "fwdLogin", "conversationId"
 FROM "Message" WHERE id = ANY(sqlc.arg(ids)::int[]);
 
 -- name: AttachmentsOf :many
-SELECT id, "messageId", kind, name, size, file, thumb, high, original, "originalSize", width, height FROM "Attachment"
+SELECT id, "messageId", kind, name, "nameSealed", size, file, thumb, high, original, "originalSize", width, height FROM "Attachment"
 WHERE "messageId" = ANY(sqlc.arg(ids)::int[]) ORDER BY id;
 
 -- name: ReactionsOf :many
 SELECT "messageId", "userId", emoji FROM "MessageReaction"
 WHERE "messageId" = ANY(sqlc.arg(ids)::int[]) ORDER BY id;
 
--- Сообщения диалога, видимые пользователю, новые сверху. search — по тексту, before — подгрузка старых.
+-- Сообщения диалога, видимые пользователю, новые сверху; before — подгрузка старых.
 -- name: ListMessageIDs :many
 SELECT id FROM "Message"
 WHERE "conversationId" = sqlc.arg(conversation)::int AND id > sqlc.arg(cleared)::int
   AND (sqlc.narg(before)::int IS NULL OR id < sqlc.narg(before)::int)
   AND NOT (sqlc.arg(viewer)::int = ANY("hiddenBy"))
-  AND (sqlc.arg(search)::text = '' OR text ILIKE '%' || sqlc.arg(search)::text || '%')
+ORDER BY id DESC
+LIMIT sqlc.arg(take)::int;
+
+-- Тексты для поиска: текст зашифрован, поэтому ищет сервер — расшифровывая видимые сообщения диалога
+-- по порядку, новые сверху, пачками по take.
+-- name: MessageTexts :many
+SELECT id, text, "textSealed" FROM "Message"
+WHERE "conversationId" = sqlc.arg(conversation)::int AND id > sqlc.arg(cleared)::int
+  AND (sqlc.narg(before)::int IS NULL OR id < sqlc.narg(before)::int)
+  AND NOT (sqlc.arg(viewer)::int = ANY("hiddenBy"))
+  AND (text <> '' OR "textSealed" IS NOT NULL)
 ORDER BY id DESC
 LIMIT sqlc.arg(take)::int;
 
 -- Оригиналы для ответов. viewer = 0 — без фильтра (рассылка по сокету).
 -- name: ReplyPreviews :many
-SELECT m.id, m."senderId", left(m.text, 200)::text AS text,
+SELECT m.id, m."senderId", m."conversationId", m.text, m."textSealed",
        COALESCE((SELECT a.kind FROM "Attachment" a WHERE a."messageId" = m.id ORDER BY a.id LIMIT 1), '')::text AS attachment_kind,
-       COALESCE((SELECT a.name FROM "Attachment" a WHERE a."messageId" = m.id ORDER BY a.id LIMIT 1), '')::text AS attachment_name
+       COALESCE((SELECT a.name FROM "Attachment" a WHERE a."messageId" = m.id ORDER BY a.id LIMIT 1), '')::text AS attachment_name,
+       (SELECT a."nameSealed" FROM "Attachment" a WHERE a."messageId" = m.id ORDER BY a.id LIMIT 1) AS attachment_name_sealed
 FROM "Message" m
 WHERE m.id = ANY(sqlc.arg(ids)::int[])
   AND (sqlc.arg(viewer)::int = 0 OR (m.id > sqlc.arg(cleared)::int AND NOT (sqlc.arg(viewer)::int = ANY(m."hiddenBy"))));
@@ -115,7 +126,22 @@ WHERE id = sqlc.arg(id)::int
 RETURNING "lastMessageId";
 
 -- name: EditMessage :exec
-UPDATE "Message" SET text = $2, "editedAt" = $3 WHERE id = $1;
+UPDATE "Message" SET text = '', "textSealed" = $2, "editedAt" = $3 WHERE id = $1;
+
+-- Старые сообщения и вложения, сохранённые до шифрования (или другим ключом): их дошифровывает SealLegacy.
+-- name: LegacyMessages :many
+SELECT id, "conversationId", text FROM "Message"
+WHERE "textSealed" IS NULL AND text <> '' ORDER BY id LIMIT sqlc.arg(take)::int;
+
+-- name: SealMessageText :exec
+UPDATE "Message" SET text = '', "textSealed" = $2 WHERE id = $1 AND text = $3;
+
+-- name: LegacyAttachments :many
+SELECT a.id, m."conversationId", a.name FROM "Attachment" a JOIN "Message" m ON m.id = a."messageId"
+WHERE a."nameSealed" IS NULL AND a.name <> '' ORDER BY a.id LIMIT sqlc.arg(take)::int;
+
+-- name: SealAttachmentName :exec
+UPDATE "Attachment" SET name = '', "nameSealed" = $2 WHERE id = $1 AND name = $3;
 
 -- name: HideMessage :exec
 UPDATE "Message" SET "hiddenBy" = array_append("hiddenBy", sqlc.arg(viewer)::int)

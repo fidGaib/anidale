@@ -8,7 +8,7 @@ param(
 )
 
 $cores = [Environment]::ProcessorCount
-$groups = @('node', 'postgres', 'k6', 'memurai', 'redis-server')
+$groups = @('node', 'anidale', 'postgres', 'k6', 'memurai', 'redis-server')
 $stopAt = (Get-Date).AddSeconds($DurationSeconds)
 while ((Get-Date) -lt $stopAt) {
   $samples = (Get-Counter '\Process(*)\% Processor Time', '\Processor Information(_Total)\% Processor Utility' -SampleInterval $IntervalSeconds -MaxSamples 1 -ErrorAction SilentlyContinue).CounterSamples

@@ -2,7 +2,6 @@ import { useQuery } from '@apollo/client'
 import { PropsWithChildren, ReactNode, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { useDarkModeStore } from '@/shared/lib/theme'
 import { useRefreshStore } from '@/entities/session'
 import Content from '@/shared/content'
 import {
@@ -11,7 +10,9 @@ import {
   AnimeScheduleFieldsFragment,
 } from '@/shared/graphql/gql/graphql'
 import { ANIME_CONTINUE_WATCHING, ANIME_HOME } from '@/shared/graphql/schema'
+import { episodeHref, useAnimePlayback } from '@/shared/lib/anime-playback'
 import { imageUrl } from '@/shared/lib/image-source'
+import { useDarkModeStore } from '@/shared/lib/theme'
 import { formatMediaTime } from '@/shared/lib/time'
 import { Empty, FormError } from '@/shared/ui/notice'
 
@@ -89,6 +90,7 @@ export const Anime = () => {
   const theme = useDarkModeStore((store) => store.theme)
   const isAdmin = useRefreshStore((store) => store.refreshData.isAdmin)
   const userId = useRefreshStore((store) => store.refreshData.id)
+  const playback = useAnimePlayback()
   const [day, setDay] = useState<ScheduleDay>('today')
   const [range] = useState(scheduleRange)
   const { data, loading, error } = useQuery(ANIME_HOME, {
@@ -97,7 +99,7 @@ export const Anime = () => {
   // «Продолжить просмотр» есть только у вошедших: гостю запрос не нужен
   const { data: progressData } = useQuery(ANIME_CONTINUE_WATCHING, {
     variables: { limit: 8 },
-    skip: !userId,
+    skip: !userId || !playback,
     fetchPolicy: 'cache-and-network',
   })
   const continueWatching = progressData?.animeContinueWatching ?? []
@@ -133,13 +135,13 @@ export const Anime = () => {
   }, [home])
 
   return (
-    <Content id={cl.content}>
+    <Content wide>
       <div className={`${cl.page} ${theme === 'dark' ? cl.dark : cl.light}`}>
         <nav className={cl.nav} aria-label='Разделы каталога'>
           <Link to='/anime/catalog' className={`${cl.navLink} ${cl.navLinkActive}`}>
             Все аниме
           </Link>
-          {PAGE_NAV.map((item) => (
+          {PAGE_NAV.filter((item) => playback || item.href !== '#videos').map((item) => (
             <a key={item.href} href={item.href} className={cl.navLink}>
               {item.label}
             </a>
@@ -156,9 +158,9 @@ export const Anime = () => {
 
         {home && (
           <>
-            {featured.length > 0 && <Hero releases={featured} />}
+            {featured.length > 0 && <Hero releases={featured} playback={playback} />}
 
-            {continueWatching.length > 0 && (
+            {playback && continueWatching.length > 0 && (
               <Section id='continue' title='Продолжить просмотр' subtitle='Серии, на которых вы остановились'>
                 <div className={cl.wideGrid}>
                   {continueWatching.map((item) => {
@@ -208,7 +210,7 @@ export const Anime = () => {
                 <div className={cl.posters}>
                   {home.newEpisodes.map((episode) => (
                     <Link
-                      to={`/watch/${episode.releaseId}?episode=${episode.id}`}
+                      to={episodeHref(playback, episode.releaseId, episode.id)}
                       className={cl.posterCard}
                       key={episode.id}
                       title={episode.release.title}
@@ -300,36 +302,38 @@ export const Anime = () => {
               )}
             </Section>
 
-            <Section id='videos' title='Последние видео' subtitle='Серии, которые можно посмотреть прямо сейчас'>
-              {home.videos.length === 0 ? (
-                <Empty>Пока нет серий с видео</Empty>
-              ) : (
-                <div className={cl.wideGrid}>
-                  {home.videos.map((episode) => (
-                    <Link
-                      to={`/watch/${episode.releaseId}?episode=${episode.id}`}
-                      className={cl.wideCard}
-                      key={episode.id}
-                    >
-                      <span className={cl.wideThumb}>
-                        <img src={episodeImage(episode)} alt='' loading='lazy' />
-                        {episode.duration && <span className={cl.duration}>{episode.duration}</span>}
-                      </span>
-                      <span className={cl.wideBody}>
-                        <span className={cl.cardTitle}>
-                          {episode.release.title} — Эпизод {episode.number}
+            {playback && (
+              <Section id='videos' title='Последние видео' subtitle='Серии, которые можно посмотреть прямо сейчас'>
+                {home.videos.length === 0 ? (
+                  <Empty>Пока нет серий с видео</Empty>
+                ) : (
+                  <div className={cl.wideGrid}>
+                    {home.videos.map((episode) => (
+                      <Link
+                        to={`/watch/${episode.releaseId}?episode=${episode.id}`}
+                        className={cl.wideCard}
+                        key={episode.id}
+                      >
+                        <span className={cl.wideThumb}>
+                          <img src={episodeImage(episode)} alt='' loading='lazy' />
+                          {episode.duration && <span className={cl.duration}>{episode.duration}</span>}
                         </span>
-                        <span className={cl.cardMeta}>{episode.title || releaseMeta(episode.release)}</span>
-                        <span className={cl.smallButton}>
-                          <span className={cl.playGlyph} aria-hidden />
-                          Смотреть
+                        <span className={cl.wideBody}>
+                          <span className={cl.cardTitle}>
+                            {episode.release.title} — Эпизод {episode.number}
+                          </span>
+                          <span className={cl.cardMeta}>{episode.title || releaseMeta(episode.release)}</span>
+                          <span className={cl.smallButton}>
+                            <span className={cl.playGlyph} aria-hidden />
+                            Смотреть
+                          </span>
                         </span>
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </Section>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </Section>
+            )}
 
             <Section id='franchises' title='Франшизы' subtitle='Сериалы с продолжениями, собранные вместе'>
               {home.franchises.length === 0 ? (
@@ -398,7 +402,7 @@ export const Anime = () => {
 }
 
 /** Большой баннер наверху: релизы со свежими сериями, листаются сами и стрелками. */
-const Hero = ({ releases }: { releases: AnimeReleaseCardFragment[] }) => {
+const Hero = ({ releases, playback }: { releases: AnimeReleaseCardFragment[]; playback: boolean }) => {
   const [index, setIndex] = useState(0)
   const [paused, setPaused] = useState(false)
   const count = releases.length
@@ -413,9 +417,7 @@ const Hero = ({ releases }: { releases: AnimeReleaseCardFragment[] }) => {
   }, [index, paused, count])
 
   const go = (step: number) => setIndex((value) => (value + step + count) % count)
-  const watchHref = current.latestEpisode
-    ? `/watch/${current.id}?episode=${current.latestEpisode.id}`
-    : `/anime/${current.id}`
+  const watchHref = episodeHref(playback, current.id, current.latestEpisode?.id)
 
   return (
     <section
@@ -446,13 +448,21 @@ const Hero = ({ releases }: { releases: AnimeReleaseCardFragment[] }) => {
         </p>
         {current.description && <p className={cl.heroDescription}>{current.description}</p>}
         <div className={cl.heroActions}>
-          <Link to={watchHref} className={cl.button}>
-            <span className={cl.playGlyph} aria-hidden />
-            Смотреть
-          </Link>
-          <Link to={`/anime/${current.id}`} className={cl.ghostButton}>
-            О релизе
-          </Link>
+          {playback ? (
+            <>
+              <Link to={watchHref} className={cl.button}>
+                <span className={cl.playGlyph} aria-hidden />
+                Смотреть
+              </Link>
+              <Link to={`/anime/${current.id}`} className={cl.ghostButton}>
+                О релизе
+              </Link>
+            </>
+          ) : (
+            <Link to={`/anime/${current.id}`} className={cl.button}>
+              Где смотреть
+            </Link>
+          )}
         </div>
       </div>
 

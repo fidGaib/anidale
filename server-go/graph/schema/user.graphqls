@@ -85,6 +85,8 @@ input Registration {
   email: String!
   pass: String!
   pass2: String!
+  "Согласие на обработку персональных данных (152-ФЗ). Без него регистрация не проходит"
+  consent: Boolean
 }
 input Login {
   email: String!

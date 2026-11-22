@@ -8,6 +8,8 @@ package main
 //	anidale storage prune [--apply]    видео и каталоги HLS, на которые не ссылается база (старше PRUNE_HOURS, 24 ч)
 //	anidale storage s3-sync [--remove] [папки…]  отправить файлы с диска в бакет S3; --remove — потом удалить с диска
 //	anidale storage s3-cors <origin…>  разрешить сайту читать бакет из браузера (CORS)
+//	anidale storage s3-private         создать закрытый бакет S3_PRIVATE_BUCKET (вложения сообщений)
+//	anidale storage seal               зашифровать вложения сообщений, уже лежащие в бакете, и перенести их в S3_PRIVATE_BUCKET
 
 import (
 	"context"
@@ -29,7 +31,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"anidale/internal/config"
-	"anidale/internal/platform/storage"
 )
 
 func envInt(key string, fallback int) int {
@@ -355,14 +356,22 @@ func runTool(ctx context.Context, pool *pgxpool.Pool, cfg *config.Config, args [
 			return true, storagePrune(ctx, pool, cfg, len(args) > 2 && args[2] == "--apply")
 		case len(args) > 1 && args[1] == "s3-sync":
 			return true, s3Sync(ctx, cfg, args[2:])
+		case len(args) > 1 && args[1] == "seal":
+			return true, sealStorage(ctx, cfg)
+		case len(args) > 1 && args[1] == "s3-private":
+			files, err := openFiles(cfg, slog.Default())
+			if err != nil {
+				return true, err
+			}
+			return true, files.MakePrivateBucket(ctx)
 		case len(args) > 2 && args[1] == "s3-cors":
-			files := storage.New(cfg.StorageDir, slog.Default())
-			if err := files.UseS3(cfg.S3); err != nil {
+			files, err := openFiles(cfg, slog.Default())
+			if err != nil {
 				return true, err
 			}
 			return true, files.AllowOrigins(ctx, args[2:])
 		}
-		return true, errors.New("использование: anidale storage report | prune [--apply] | s3-sync [--remove] [папки…] | s3-cors <origin…>")
+		return true, errors.New("использование: anidale storage report | prune [--apply] | s3-sync [--remove] [папки…] | s3-cors <origin…> | s3-private | seal")
 	}
 	return false, nil
 }
@@ -379,8 +388,8 @@ func s3Sync(ctx context.Context, cfg *config.Config, args []string) error {
 			dirs = append(dirs, a)
 		}
 	}
-	files := storage.New(cfg.StorageDir, slog.Default())
-	if err := files.UseS3(cfg.S3); err != nil {
+	files, err := openFiles(cfg, slog.Default())
+	if err != nil {
 		return err
 	}
 	if len(dirs) == 0 {
@@ -396,7 +405,7 @@ func s3Sync(ctx context.Context, cfg *config.Config, args []string) error {
 	}
 	var count, total int64
 	started, last := time.Now(), time.Now()
-	err := files.Sync(ctx, dirs, remove, func(rel string, size int64) {
+	err = files.Sync(ctx, dirs, remove, func(rel string, size int64) {
 		count++
 		total += size
 		if time.Since(last) > 5*time.Second {
@@ -406,5 +415,24 @@ func s3Sync(ctx context.Context, cfg *config.Config, args []string) error {
 		}
 	})
 	fmt.Printf("Готово: %d файлов, %.1f ГБ\n", count, float64(total)/(1<<30))
+	return err
+}
+
+// sealStorage — вложения сообщений, отправленные в бакет до шифрования: шифрует и переносит в закрытый бакет.
+// Можно прерывать и запускать снова.
+func sealStorage(ctx context.Context, cfg *config.Config) error {
+	files, err := openFiles(cfg, slog.Default())
+	if err != nil {
+		return err
+	}
+	var count, total int64
+	err = files.SealRemote(ctx, "messages/", func(rel string, size int64) {
+		count++
+		total += size
+		if count%100 == 0 {
+			fmt.Printf("%d файлов, %.1f МБ — %s\n", count, float64(total)/(1<<20), rel)
+		}
+	})
+	fmt.Printf("Зашифровано и перенесено: %d файлов, %.1f МБ\n", count, float64(total)/(1<<20))
 	return err
 }

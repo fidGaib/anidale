@@ -7,6 +7,7 @@ function New-Secret([int]$size) { $bytes = New-Object byte[] $size; $rng.GetByte
 $text = Get-Content (Join-Path $root 'server-go\.env.example') -Raw -Encoding UTF8
 $text = $text -replace '(?m)^JWT_ACCESS_SECRET=$', "JWT_ACCESS_SECRET='$(New-Secret 64)'"
 $text = $text -replace '(?m)^JWT_REFRESH_SECRET=$', "JWT_REFRESH_SECRET='$(New-Secret 64)'"
-$text = $text -replace '(?m)^PASS_PEPPER=$', "PASS_PEPPER='$(New-Secret 8)'"
+$text = $text -replace '(?m)^PASS_PEPPER=$', "PASS_PEPPER='$(New-Secret 32)'"
+$text = $text -replace '(?m)^MESSAGE_KEY=$', "MESSAGE_KEY='$(New-Secret 32)'"
 [IO.File]::WriteAllText($target, $text, (New-Object Text.UTF8Encoding $false))
 Write-Host "Создан $target"

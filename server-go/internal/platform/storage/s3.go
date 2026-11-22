@@ -16,6 +16,8 @@ import (
 	"github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/cors"
 	"github.com/minio/minio-go/v7/pkg/credentials"
+
+	"anidale/internal/platform/seal"
 )
 
 // S3Config — бакет, где файлы живут постоянно. Локальный каталог тогда — только рабочий: загрузки,
@@ -29,6 +31,8 @@ type S3Config struct {
 	// PublicURL — адрес, по которому бакет открыт на чтение (домен Selectel). Через него nginx и сервер
 	// отдают файлы, а клиент берёт публичные папки напрямую.
 	PublicURL string
+	// PrivateBucket — закрытый бакет для зашифрованных файлов (вложения сообщений); "" — они лежат в Bucket.
+	PrivateBucket string
 }
 
 func (c S3Config) Enabled() bool {
@@ -39,6 +43,8 @@ type remote struct {
 	c         *minio.Client
 	bucket    string
 	publicURL string
+	private   string
+	region    string
 }
 
 func init() {
@@ -65,16 +71,16 @@ func (r *Root) UseS3(cfg S3Config) error {
 	if err != nil {
 		return err
 	}
-	r.s3 = &remote{c: c, bucket: cfg.Bucket, publicURL: strings.TrimRight(cfg.PublicURL, "/")}
+	r.s3 = &remote{c: c, bucket: cfg.Bucket, publicURL: strings.TrimRight(cfg.PublicURL, "/"), private: cfg.PrivateBucket, region: cfg.Region}
 	return nil
 }
 
 // Remote — подключён ли бакет.
 func (r *Root) Remote() bool { return r.s3 != nil }
 
-// PublicURL — адрес файла в бакете ("" — бакета нет).
+// PublicURL — адрес файла в бакете ("" — бакета нет или файл зашифрован: его отдаёт только сервер).
 func (r *Root) PublicURL(rel string) string {
-	if r.s3 == nil || r.s3.publicURL == "" {
+	if r.s3 == nil || r.s3.publicURL == "" || r.Sealed(rel) {
 		return ""
 	}
 	return r.s3.publicURL + "/" + (&url.URL{Path: rel}).EscapedPath()
@@ -89,6 +95,13 @@ func contentType(rel string) string {
 }
 
 func (r *Root) upload(ctx context.Context, rel string) error {
+	if r.Sealed(rel) {
+		if err := r.sealLocal(rel); err != nil {
+			return err
+		}
+		_, err := r.s3.c.FPutObject(ctx, r.bucketFor(rel), rel, r.Full(rel), sealedPut())
+		return err
+	}
 	opts := minio.PutObjectOptions{ContentType: contentType(rel)}
 	// Плейлисты меняются при перенарезке, остальное с тем же именем не меняется никогда
 	if path.Ext(rel) == ".m3u8" {
@@ -104,7 +117,7 @@ func (r *Root) upload(ctx context.Context, rel string) error {
 // Отсутствующий на диске путь пропускается: значит, он уже в бакете или его не было.
 func (r *Root) Publish(ctx context.Context, rels ...string) error {
 	if r.s3 == nil {
-		return nil
+		return r.sealOnDisk(rels)
 	}
 	for _, rel := range rels {
 		if rel = Clean(rel); rel == "" {
@@ -158,7 +171,7 @@ func (r *Root) Publish(ctx context.Context, rels ...string) error {
 
 // PublishImage — Publish для картинки по пути без расширения: webp, AVIF, варианты и оригинал.
 func (r *Root) PublishImage(ctx context.Context, stem string) error {
-	if r.s3 == nil || Clean(stem) == "" {
+	if (r.s3 == nil && !r.Sealed(stem)) || Clean(stem) == "" {
 		return nil
 	}
 	return r.Publish(ctx, append(ImageFiles(stem), localOriginals(r.dir, stem)...)...)
@@ -167,7 +180,7 @@ func (r *Root) PublishImage(ctx context.Context, stem string) error {
 // PublishAsync — Publish в фоне для вызовов, которым незачем ждать загрузки (видео перед сжатием).
 // Ошибка — в журнал: файл остаётся на диске и будет отправлен при следующей попытке (s3-sync).
 func (r *Root) PublishAsync(rels ...string) {
-	if r.s3 == nil {
+	if r.s3 == nil && r.keys == nil {
 		return
 	}
 	go func() {
@@ -201,7 +214,7 @@ func (r *Root) Local(ctx context.Context, rel string) (string, error) {
 	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 		return "", err
 	}
-	if err := r.s3.c.FGetObject(ctx, r.s3.bucket, clean, full, minio.GetObjectOptions{}); err != nil {
+	if err := r.s3.c.FGetObject(ctx, r.bucketFor(clean), clean, full, minio.GetObjectOptions{}); err != nil {
 		return "", fmt.Errorf("скачивание %s из бакета: %w", clean, err)
 	}
 	return full, nil
@@ -220,6 +233,22 @@ func (r *Root) removeRemote(keys []string, prefix string) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
+	// Зашифрованные файлы — в закрытом бакете (и, пока не перенесены, могут быть ещё в общем)
+	if r.s3.private != "" {
+		var private []string
+		for _, k := range keys {
+			if r.Sealed(k) {
+				private = append(private, k)
+			}
+		}
+		if len(private) > 0 || r.Sealed(prefix) {
+			r.removeFrom(ctx, r.s3.private, private, prefix)
+		}
+	}
+	r.removeFrom(ctx, r.s3.bucket, keys, prefix)
+}
+
+func (r *Root) removeFrom(ctx context.Context, bucket string, keys []string, prefix string) {
 	objects := make(chan minio.ObjectInfo)
 	go func() {
 		defer close(objects)
@@ -227,7 +256,7 @@ func (r *Root) removeRemote(keys []string, prefix string) {
 			objects <- minio.ObjectInfo{Key: k}
 		}
 		if prefix != "" {
-			for o := range r.s3.c.ListObjects(ctx, r.s3.bucket, minio.ListObjectsOptions{Prefix: prefix, Recursive: true}) {
+			for o := range r.s3.c.ListObjects(ctx, bucket, minio.ListObjectsOptions{Prefix: prefix, Recursive: true}) {
 				if o.Err != nil {
 					r.log.Error("не удалось перечислить каталог в бакете", "dir", prefix, "err", o.Err)
 					break
@@ -236,7 +265,7 @@ func (r *Root) removeRemote(keys []string, prefix string) {
 			}
 		}
 	}()
-	for e := range r.s3.c.RemoveObjects(ctx, r.s3.bucket, objects, minio.RemoveObjectsOptions{}) {
+	for e := range r.s3.c.RemoveObjects(ctx, bucket, objects, minio.RemoveObjectsOptions{}) {
 		if e.Err != nil {
 			r.log.Error("не удалось удалить файл из бакета", "file", e.ObjectName, "err", e.Err)
 		}
@@ -251,7 +280,7 @@ func (r *Root) remoteOriginals(stem string) []string {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	var out []string
-	for o := range r.s3.c.ListObjects(ctx, r.s3.bucket, minio.ListObjectsOptions{Prefix: stem + "-orig."}) {
+	for o := range r.s3.c.ListObjects(ctx, r.bucketFor(stem), minio.ListObjectsOptions{Prefix: stem + "-orig."}) {
 		if o.Err != nil {
 			r.log.Error("не удалось найти оригинал картинки в бакете", "stem", stem, "err", o.Err)
 			break
@@ -296,7 +325,11 @@ func (r *Root) Sync(ctx context.Context, dirs []string, remove bool, progress fu
 			if err != nil {
 				return err
 			}
-			if st, err := r.s3.c.StatObject(ctx, r.s3.bucket, rel, minio.StatObjectOptions{}); err != nil || st.Size != info.Size() {
+			want := info.Size()
+			if r.Sealed(rel) && !r.sealedOnDisk(rel) {
+				want = seal.SealedSize(want)
+			}
+			if st, err := r.s3.c.StatObject(ctx, r.bucketFor(rel), rel, minio.StatObjectOptions{}); err != nil || st.Size != want {
 				if err := r.upload(ctx, rel); err != nil {
 					return fmt.Errorf("загрузка %s: %w", rel, err)
 				}

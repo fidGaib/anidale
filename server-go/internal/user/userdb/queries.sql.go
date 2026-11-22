@@ -241,16 +241,17 @@ func (q *Queries) InsertToken(ctx context.Context, arg InsertTokenParams) error 
 }
 
 const insertUser = `-- name: InsertUser :one
-INSERT INTO "User" (email, pass, "isActivated", login, avatar)
-VALUES ($1, $2, false, $3, $4)
+INSERT INTO "User" (email, pass, "isActivated", login, avatar, "privacyConsentAt", "privacyConsentVersion")
+VALUES ($1, $2, false, $3, $4, now(), $5)
 RETURNING id, "createdAt"
 `
 
 type InsertUserParams struct {
-	Email  string
-	Pass   string
-	Login  string
-	Avatar string
+	Email          string
+	Pass           string
+	Login          string
+	Avatar         string
+	ConsentVersion string
 }
 
 type InsertUserRow struct {
@@ -264,6 +265,7 @@ func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) (InsertU
 		arg.Pass,
 		arg.Login,
 		arg.Avatar,
+		arg.ConsentVersion,
 	)
 	var i InsertUserRow
 	err := row.Scan(&i.ID, &i.CreatedAt)

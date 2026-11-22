@@ -39,11 +39,18 @@ func NewHandler(r *Resolver, production bool, log *slog.Logger) http.Handler {
 		srv.Use(extension.Introspection{})
 	}
 
+	// Сложность: сотни алиасов одного тяжёлого поля не должны превращаться в сотни запросов к базе
+	srv.Use(extension.FixedComplexityLimit(maxComplexity))
+
 	srv.AroundOperations(func(ctx context.Context, next graphql.OperationHandler) graphql.ResponseHandler {
 		oc := graphql.GetOperationContext(ctx)
 		if depth := operationDepth(oc.Operation, oc.Doc); depth > maxDepth {
 			return graphql.OneShot(graphql.ErrorResponse(ctx,
 				"Запрос слишком глубокий: %d уровней, допустимо не больше %d", depth, maxDepth))
+		}
+		if oc.Operation != nil && len(oc.Operation.SelectionSet) > maxRootFields {
+			return graphql.OneShot(graphql.ErrorResponse(ctx,
+				"Слишком много полей в одном запросе: %d, допустимо не больше %d", len(oc.Operation.SelectionSet), maxRootFields))
 		}
 		return next(ctx)
 	})

@@ -1,0 +1,55 @@
+.page {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 24px 16px 96px;
+  color: var(--text);
+  font-family: var(--font-text-main);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.page h1 {
+  margin: 0 0 4px;
+  font-size: 26px;
+  line-height: 1.25;
+}
+
+.meta {
+  margin: 0 0 24px;
+  opacity: 0.65;
+  font-size: 13px;
+}
+
+.page h2 {
+  margin: 28px 0 8px;
+  font-size: 18px;
+}
+
+.page p,
+.page li {
+  margin: 6px 0;
+}
+
+.page ul {
+  padding-left: 22px;
+}
+
+.page a {
+  color: var(--accent);
+}
+
+/* Поле оператора, которое ещё не заполнено в shared/config/legal.ts */
+.missing {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(220, 40, 40, 0.15);
+  color: var(--accent);
+  font-weight: bold;
+}
+
+.related {
+  margin-top: 32px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(127, 127, 127, 0.25);
+  font-size: 14px;
+}

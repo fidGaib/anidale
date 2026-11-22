@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/joho/godotenv"
 )
@@ -41,12 +42,23 @@ type Config struct {
 	MediaAddr string
 	// SearchAddr — адрес сервиса search (Rust, tantivy, gRPC): полнотекстовый поиск.
 	SearchAddr string
+	// RenderAddr — адрес сервиса render (Rust, Dioxus, gRPC): серверная отрисовка поста по ссылке.
+	RenderAddr string
+	// ClientDist — сборка клиента (index.html), в которую вставляется отрисованный пост.
+	ClientDist string
 	// TrustProxy — верить X-Forwarded-For (сервер за nginx).
 	TrustProxy bool
 
 	SMTP SMTP
 	// S3 — бакет для файлов; без него файлы живут в StorageDir.
 	S3 platformstorage.S3Config
+	// MessageKey — мастер-ключ шифрования личных сообщений (32 байта в base64), MessageKeysOld — прежние
+	// ключи через запятую (только чтение, на время смены ключа). Потеря ключа = потеря всех переписок.
+	MessageKey     string
+	MessageKeysOld []string
+	// AnimePlayback — серии аниме можно смотреть на сайте (ANIME_PLAYBACK=on). По умолчанию выключено:
+	// без прав на серии каталог работает со ссылками «Где смотреть», а видео не отдаётся.
+	AnimePlayback bool
 }
 
 type SMTP struct {
@@ -79,7 +91,10 @@ func Load() (*Config, error) {
 		StorageDir:       env("STORAGE_DIR", "storage"),
 		MediaAddr:        env("MEDIA_ADDR", "127.0.0.1:50051"),
 		SearchAddr:       env("SEARCH_ADDR", "127.0.0.1:50052"),
+		RenderAddr:       env("RENDER_ADDR", "127.0.0.1:50053"),
+		ClientDist:       env("CLIENT_DIST", "../client/dist"),
 		TrustProxy:       env("TRUST_PROXY", "") == "1",
+		AnimePlayback:    on(env("ANIME_PLAYBACK", "")),
 	}
 
 	dsn, err := databaseURL(env("DB_LINK", ""))
@@ -93,6 +108,11 @@ func Load() (*Config, error) {
 
 	if cfg.JWTAccessSecret == "" || cfg.JWTRefreshSecret == "" {
 		return nil, fmt.Errorf("не заданы JWT_ACCESS_SECRET и JWT_REFRESH_SECRET")
+	}
+	if cfg.Production {
+		if err := checkSecrets(cfg); err != nil {
+			return nil, err
+		}
 	}
 
 	storage, err := filepath.Abs(cfg.StorageDir)
@@ -108,6 +128,14 @@ func Load() (*Config, error) {
 		AccessKey: env("S3_ACCESS_KEY", ""),
 		SecretKey: os.Getenv("S3_SECRET_KEY"),
 		PublicURL: env("S3_PUBLIC_URL", ""),
+		// Закрытый бакет для вложений сообщений (зашифрованных)
+		PrivateBucket: env("S3_PRIVATE_BUCKET", ""),
+	}
+	cfg.MessageKey = os.Getenv("MESSAGE_KEY")
+	for _, k := range strings.Split(os.Getenv("MESSAGE_KEYS_OLD"), ",") {
+		if k = strings.TrimSpace(k); k != "" {
+			cfg.MessageKeysOld = append(cfg.MessageKeysOld, k)
+		}
 	}
 	port, _ := strconv.Atoi(env("SMTP_PORT", "465"))
 	cfg.SMTP = SMTP{
@@ -126,14 +154,28 @@ func Load() (*Config, error) {
 }
 
 // AllowedOrigins — откуда браузеру можно обращаться к API с куками.
+// Адреса dev-сервера Vite — только при разработке: на проде любая страница на localhost:5173 у посетителя
+// (чужой dev-сервер, вредная локальная программа) могла бы читать его данные с куками входа.
 func (c *Config) AllowedOrigins() []string {
 	origins := []string{c.ClientURL}
+	if c.Production {
+		return origins
+	}
 	for _, dev := range []string{"http://localhost:5173", "http://127.0.0.1:5173"} {
 		if dev != c.ClientURL {
 			origins = append(origins, dev)
 		}
 	}
 	return origins
+}
+
+// on — значение флага окружения «включено»: on, 1, true, yes.
+func on(v string) bool {
+	switch strings.ToLower(v) {
+	case "on", "1", "true", "yes":
+		return true
+	}
+	return false
 }
 
 func env(key, fallback string) string {
@@ -168,4 +210,25 @@ func databaseURL(raw string) (string, error) {
 	q.Del("connection_limit")
 	u.RawQuery = q.Encode()
 	return u.String(), nil
+}
+
+// minSecret — короче секрет можно подобрать перебором: тогда подпись JWT подделывается и вход под чужим именем
+// не требует пароля. 32 символа — нижняя граница; DEPLOY.md советует 64.
+const minSecret = 32
+
+// checkSecrets — на проде сервер не стартует со слабыми или одинаковыми секретами.
+func checkSecrets(cfg *Config) error {
+	for _, s := range []struct{ name, value string }{
+		{"JWT_ACCESS_SECRET", cfg.JWTAccessSecret},
+		{"JWT_REFRESH_SECRET", cfg.JWTRefreshSecret},
+		{"PASS_PEPPER", cfg.PassPepper},
+	} {
+		if utf8.RuneCountInString(s.value) < minSecret {
+			return fmt.Errorf("%s короче %d символов: на проде нужен длинный случайный секрет (openssl rand -base64 48)", s.name, minSecret)
+		}
+	}
+	if cfg.JWTAccessSecret == cfg.JWTRefreshSecret {
+		return fmt.Errorf("JWT_ACCESS_SECRET и JWT_REFRESH_SECRET совпадают: нужны разные")
+	}
+	return nil
 }

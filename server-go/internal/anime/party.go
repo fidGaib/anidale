@@ -131,6 +131,9 @@ func (s *Service) WatchParty(ctx context.Context, code string) (*Party, error) {
 
 // CreateWatchParty создаёт комнату, ведущий сразу в ней.
 func (s *Service) CreateWatchParty(ctx context.Context, releaseID, episodeID int) (*Party, error) {
+	if err := s.requirePlayback(); err != nil {
+		return nil, err
+	}
 	sess, err := s.users.Current(ctx)
 	if err != nil {
 		return nil, err
@@ -157,6 +160,9 @@ func (s *Service) CreateWatchParty(ctx context.Context, releaseID, episodeID int
 
 // JoinWatchParty — войти в комнату по коду.
 func (s *Service) JoinWatchParty(ctx context.Context, code string) (*Party, error) {
+	if err := s.requirePlayback(); err != nil {
+		return nil, err
+	}
 	sess, err := s.users.Current(ctx)
 	if err != nil {
 		return nil, err
@@ -217,6 +223,9 @@ func (s *Service) LeaveWatchParty(ctx context.Context, code string) (bool, error
 
 // SyncWatchParty — участник поставил паузу, перемотал или сменил серию.
 func (s *Service) SyncWatchParty(ctx context.Context, code string, episodeID int, position float64, paused bool) (*Party, error) {
+	if err := s.requirePlayback(); err != nil {
+		return nil, err
+	}
 	sess, err := s.users.Current(ctx)
 	if err != nil {
 		return nil, err

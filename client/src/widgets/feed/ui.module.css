@@ -21,7 +21,7 @@
   .layout {
     grid-template-columns: minmax(0, 620px) 320px;
     justify-content: center;
-    width: min(1000px, 100% - 32px);
+    width: var(--page-width);
   }
 
   .sideOnly {

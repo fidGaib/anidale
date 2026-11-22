@@ -346,14 +346,18 @@ export const formatDuration = (seconds: number) => {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
 }
 
-/** Постер-заглушка: у треков нет обложек, поэтому рисуем стабильный градиент по названию. */
+/**
+ * Постер-заглушка: у треков нет обложек, поэтому рисуем стабильный градиент по названию.
+ * Оттенки — тёплые, вокруг красно-коричневого акцента сайта (от малинового до охры), а не вся радуга.
+ */
 export const coverGradient = (track: Track) => {
   let hash = 0
   const source = `${track.title}${track.artist}`
   for (let i = 0; i < source.length; i++) hash = (hash * 31 + source.charCodeAt(i)) % 360
-  const from = hash
-  const to = (hash + 48) % 360
-  return `linear-gradient(135deg, hsl(${from} 62% 52%), hsl(${to} 68% 38%))`
+  const from = (340 + (hash % 60)) % 360
+  const to = (from + 14) % 360
+  const light = 34 + (hash % 3) * 6
+  return `linear-gradient(135deg, hsl(${from} 52% ${light + 12}%), hsl(${to} 58% ${light - 6}%))`
 }
 
 /** «12 треков» с правильным окончанием. */

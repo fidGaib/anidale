@@ -1,8 +1,14 @@
 #wrapper {
+  width: var(--page-width);
   height: 60px;
   display: flex;
   align-items: center;
   position: relative;
+}
+
+/* Пока на экране широкая страница, шапка той же ширины: края логотипа и аватара совпадают с контентом */
+:global(body:has([data-wide])) #wrapper {
+  width: var(--wide-width);
 }
 .logo {
   height: 40px;

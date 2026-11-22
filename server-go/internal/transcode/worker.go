@@ -9,7 +9,10 @@ package transcode
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
+	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -41,7 +44,14 @@ type Worker struct {
 	// parallel — сколько видео сжимается одновременно (TRANSCODE_WORKERS). Больше одного имеет смысл,
 	// когда media нарезает часть серий на видеоядре (HLS_GPU=amf): видеоядро и процессор работают вместе
 	parallel int
+	// passthrough — нарезка выключена (по умолчанию, пока не на чем кодировать): видео проверяется,
+	// mp4 переупаковывается для быстрого старта, оригинал уходит в бакет и сразу считается готовым.
+	// Уже нарезанные видео сохраняют свой HLS. Включить нарезку — TRANSCODE=on.
+	passthrough bool
 }
+
+// SetPassthrough выключает (true) или включает нарезку видео в HLS.
+func (w *Worker) SetPassthrough(on bool) { w.passthrough = on }
 
 // SetParallel задаёт, сколько видео сжимать одновременно (не меньше одного).
 func (w *Worker) SetParallel(n int) { w.parallel = max(n, 1) }
@@ -63,7 +73,9 @@ func (w *Worker) Nudge() {
 
 // Run работает до отмены ctx. Отмена прерывает текущее кодирование: видео вернётся в очередь при запуске.
 func (w *Worker) Run(ctx context.Context) {
-	if !w.waitForMedia(ctx) {
+	if w.passthrough {
+		w.log.Info("нарезка видео выключена: оригиналы уходят в бакет без перекодирования (TRANSCODE=on — включить)")
+	} else if !w.waitForMedia(ctx) {
 		return
 	}
 	// После падения или перезапуска часть видео осталась «в работе» — возвращаем их в очередь
@@ -73,7 +85,9 @@ func (w *Worker) Run(ctx context.Context) {
 	if err := w.q.ResetVideos(ctx); err != nil {
 		w.log.Error("очередь сжатия: не удалось сбросить видео", "err", err)
 	}
-	w.log.Info("сжатие видео в AV1 включено", "parallel", max(w.parallel, 1))
+	if !w.passthrough {
+		w.log.Info("сжатие видео в AV1 включено", "parallel", max(w.parallel, 1))
+	}
 	// Несколько одинаковых циклов: ClaimEpisode/ClaimVideo отдают видео только одному из них
 	var wg sync.WaitGroup
 	for range max(w.parallel, 1) {
@@ -171,7 +185,7 @@ func (w *Worker) nextEpisode(ctx context.Context) (bool, error) {
 		return err == nil, err
 	}
 	// Серии раздаются через HLS: лестница качеств вместо отдельного файла AV1
-	out, err := w.transcode(ctx, ep.Video, anime.HLSDir+"/", false)
+	out, err := w.transcode(ctx, ep.Video, anime.HLSDir+"/", false, media.TranscodeResult{AV1: ep.VideoAv1, HLS: ep.Hls})
 	if err != nil {
 		w.fail(ctx, err, "серию", ep.Video, func(c context.Context, state string) error {
 			return w.q.FailEpisode(c, transcodedb.FailEpisodeParams{State: state, ID: ep.ID, Source: ep.Video})
@@ -202,7 +216,7 @@ func (w *Worker) nextEpisode(ctx context.Context) (bool, error) {
 	if ep.Hls != "" && ep.Hls != out.HLS {
 		w.files.RemoveDir(ep.Hls)
 	}
-	w.log.Info("серия сжата", "id", ep.ID, "hls", out.HLS != "")
+	w.log.Info(w.doneText("серия"), "id", ep.ID, "hls", out.HLS != "")
 	if w.episodeDone != nil {
 		w.episodeDone(ctx, ep.ID)
 	}
@@ -224,7 +238,7 @@ func (w *Worker) nextVideo(ctx context.Context) (bool, error) {
 		return err == nil, err
 	}
 	// HLS с лестницей качеств и запасной mp4 в H.264 для браузеров без AV1
-	out, err := w.transcode(ctx, file, video.HLSDir+"/", true)
+	out, err := w.transcode(ctx, file, video.HLSDir+"/", true, media.TranscodeResult{AV1: next.FileAv1, HLS: next.Hls})
 	if err != nil {
 		w.fail(ctx, err, "видео", file, func(c context.Context, state string) error {
 			return w.q.FailVideo(c, transcodedb.FailVideoParams{State: state, Source: file})
@@ -254,7 +268,7 @@ func (w *Worker) nextVideo(ctx context.Context) (bool, error) {
 	if next.Hls != "" && next.Hls != out.HLS {
 		w.files.RemoveDir(next.Hls)
 	}
-	w.log.Info("видео сжато", "file", file, "hls", out.HLS != "")
+	w.log.Info(w.doneText("видео"), "file", file, "hls", out.HLS != "")
 	return true, nil
 }
 
@@ -274,7 +288,12 @@ func (w *Worker) fail(ctx context.Context, err error, what, file string, mark fu
 
 // transcode — сжатие с бакетом: исходник, которого нет на диске (перенарезка), скачивается из бакета,
 // а результат уходит в бакет до того, как видео отмечено готовым, — клиент сразу найдёт файлы.
-func (w *Worker) transcode(ctx context.Context, source, hlsDir string, userVideo bool) (media.TranscodeResult, error) {
+// Без нарезки (passthrough) возвращается keep — прежние AV1 и HLS видео, если они были: тогда вызывающий
+// ничего не удаляет, а раздаётся исходник.
+func (w *Worker) transcode(ctx context.Context, source, hlsDir string, userVideo bool, keep media.TranscodeResult) (media.TranscodeResult, error) {
+	if w.passthrough {
+		return keep, w.passOriginal(ctx, source, userVideo)
+	}
 	if _, err := w.files.Local(ctx, source); err != nil {
 		return media.TranscodeResult{}, err
 	}
@@ -296,4 +315,33 @@ func (w *Worker) remove(keys ...string) {
 			w.files.Remove(k, "")
 		}
 	}
+}
+
+// passOriginal — режим без нарезки: видео пользователя проверяется в media (ffprobe) и mp4 с индексом
+// в конце переупаковывается, чтобы ролик начинал играть сразу; серии это уже прошли при загрузке.
+// Потом оригинал уходит в бакет. Уже отправленный (его нет на диске) пропускается.
+func (w *Worker) passOriginal(ctx context.Context, source string, userVideo bool) error {
+	if _, err := os.Stat(w.files.Full(source)); err != nil {
+		return nil
+	}
+	if userVideo {
+		if _, err := w.media.PrepareVideo(ctx, source, strings.HasSuffix(source, ".mp4")); err != nil {
+			var rejected *media.ErrRejected
+			if errors.As(err, &rejected) {
+				return fmt.Errorf("%w: %s", media.ErrBadVideo, rejected.Reason)
+			}
+			return err
+		}
+	}
+	if err := w.files.Publish(ctx, source); err != nil {
+		return status.Error(codes.Unavailable, err.Error())
+	}
+	return nil
+}
+
+func (w *Worker) doneText(what string) string {
+	if w.passthrough {
+		return what + ": оригинал в бакете, без нарезки"
+	}
+	return what + ": нарезка готова"
 }

@@ -130,6 +130,10 @@ export const ANIME_RELEASE = graphql(`
         episodeNumber
         airAt
       }
+      watchLinks {
+        title
+        url
+      }
       rating {
         ...AnimeRatingFields
       }
@@ -477,5 +481,30 @@ export const DELETE_ANIME_SCHEDULE = graphql(`
 export const DELETE_ANIME_GENRE = graphql(`
   mutation DELETE_ANIME_GENRE($id: Int!) {
     deleteAnimeGenre(id: $id)
+  }
+`)
+
+/** Можно ли смотреть серии на сайте; false — только ссылки «Где смотреть». */
+export const ANIME_PLAYBACK = graphql(`
+  query ANIME_PLAYBACK {
+    animePlayback
+  }
+`)
+
+export const ADMIN_ANIME_WATCH_LINKS = graphql(`
+  query ADMIN_ANIME_WATCH_LINKS($releaseId: Int!) {
+    adminAnimeWatchLinks(releaseId: $releaseId) {
+      title
+      url
+    }
+  }
+`)
+
+export const SAVE_ANIME_WATCH_LINKS = graphql(`
+  mutation SAVE_ANIME_WATCH_LINKS($releaseId: Int!, $links: [AnimeWatchLinkInput!]!) {
+    saveAnimeWatchLinks(releaseId: $releaseId, links: $links) {
+      title
+      url
+    }
   }
 `)

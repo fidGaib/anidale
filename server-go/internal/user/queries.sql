@@ -19,8 +19,8 @@ DELETE FROM "Token" WHERE "userId" = $1;
 DELETE FROM "Token" WHERE "createdAt" < $1;
 
 -- name: InsertUser :one
-INSERT INTO "User" (email, pass, "isActivated", login, avatar)
-VALUES ($1, $2, false, $3, $4)
+INSERT INTO "User" (email, pass, "isActivated", login, avatar, "privacyConsentAt", "privacyConsentVersion")
+VALUES ($1, $2, false, $3, $4, now(), sqlc.arg(consent_version))
 RETURNING id, "createdAt";
 
 -- name: CredentialsByEmail :one

@@ -1,7 +1,3 @@
-#content {
-  width: min(1180px, 94vw);
-}
-
 .page {
   --text: #18181b;
   --muted: #6b7280;
@@ -573,5 +569,24 @@
   }
   .reportActions {
     flex-direction: row;
+  }
+}
+
+/* Где смотреть: строка ссылки — площадка, адрес, порядок */
+.linkRow {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(180px, 2fr) auto;
+  align-items: end;
+  gap: 10px;
+}
+
+.linkTools {
+  display: flex;
+  gap: 6px;
+}
+
+@media (max-width: 560px) {
+  .linkRow {
+    grid-template-columns: 1fr;
   }
 }

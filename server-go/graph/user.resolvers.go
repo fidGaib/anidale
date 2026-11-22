@@ -12,7 +12,7 @@ import (
 
 // Registration is the resolver for the registration field.
 func (r *mutationResolver) Registration(ctx context.Context, user model.Registration) (*model.User, error) {
-	auth, err := r.Users.Register(ctx, user.Email, user.Pass, user.Pass2)
+	auth, err := r.Users.Register(ctx, user.Email, user.Pass, user.Pass2, user.Consent != nil && *user.Consent)
 	if err != nil {
 		return nil, err
 	}

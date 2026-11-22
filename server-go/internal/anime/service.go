@@ -46,6 +46,8 @@ type Service struct {
 	notifier EpisodeNotifier
 	// hub — события совместного просмотра по WebSocket; nil — без рассылки
 	hub Realtime
+	// playback — серии можно смотреть на сайте (ANIME_PLAYBACK); выключено — только «Где смотреть»
+	playback bool
 }
 
 // Nudger — очередь сжатия видео.
@@ -162,7 +164,7 @@ func (s *Service) cards(ctx context.Context, rows []animedb.AnimeRelease) ([]Rel
 	}
 	for _, st := range stats {
 		r := &releases[index[st.AnimeEpisode.ReleaseId]]
-		latest := episodeFrom(st.AnimeEpisode)
+		latest := s.public(episodeFrom(st.AnimeEpisode))
 		r.LatestEpisode = &latest
 		r.EpisodesCount = st.EpisodesCount
 	}
@@ -201,7 +203,7 @@ func (s *Service) episodesWithRelease(ctx context.Context, rows []animedb.Latest
 	}
 	episodes := make([]Episode, len(rows))
 	for i, row := range rows {
-		episodes[i] = episodeFrom(row.AnimeEpisode)
+		episodes[i] = s.public(episodeFrom(row.AnimeEpisode))
 		episodes[i].Release = byID[row.AnimeRelease.ID]
 	}
 	return episodes, nil
@@ -243,12 +245,16 @@ func (s *Service) Home(ctx context.Context, from, to time.Time) (Home, error) {
 		if home.NewEpisodes, err = s.episodesWithRelease(ctx, latest); err != nil {
 			return home, err
 		}
-		withVideo, err := s.q.LatestEpisodes(ctx, animedb.LatestEpisodesParams{WithVideo: true, Take: 4})
-		if err != nil {
-			return home, err
-		}
-		if home.Videos, err = s.episodesWithRelease(ctx, withVideo); err != nil {
-			return home, err
+		// Просмотр выключен — блока «Видео» нет
+		home.Videos = []Episode{}
+		if s.playback {
+			withVideo, err := s.q.LatestEpisodes(ctx, animedb.LatestEpisodesParams{WithVideo: true, Take: 4})
+			if err != nil {
+				return home, err
+			}
+			if home.Videos, err = s.episodesWithRelease(ctx, withVideo); err != nil {
+				return home, err
+			}
 		}
 		if home.Schedule, err = s.scheduleBetween(ctx, from, to); err != nil {
 			return home, err
@@ -318,7 +324,10 @@ func (s *Service) fullRelease(ctx context.Context, row animedb.AnimeRelease) (*R
 	}
 	release.Episodes = make([]Episode, len(episodes))
 	for i, e := range episodes {
-		release.Episodes[i] = episodeFrom(e)
+		release.Episodes[i] = s.public(episodeFrom(e))
+	}
+	if release.WatchLinks, err = s.watchLinks(ctx, row.ID); err != nil {
+		return nil, err
 	}
 	schedule, err := s.q.ReleaseSchedule(ctx, row.ID)
 	if err != nil {
@@ -427,7 +436,7 @@ func (s *Service) progressViews(ctx context.Context, rows []progressRow) ([]Watc
 	views := make([]WatchProgress, len(rows))
 	for i, r := range rows {
 		release := byID[r.release.ID]
-		episode := episodeFrom(r.episode)
+		episode := s.public(episodeFrom(r.episode))
 		episode.Release = release
 		views[i] = WatchProgress{Release: release, Episode: &episode, Position: r.progress.Position,
 			Duration: r.progress.Duration, Completed: r.progress.Completed, UpdatedAt: r.progress.UpdatedAt}
@@ -484,6 +493,9 @@ type ProgressInput struct {
 
 // SaveProgress запоминает, где пользователь остановился. Одна запись на релиз.
 func (s *Service) SaveProgress(ctx context.Context, in ProgressInput) (*WatchProgress, error) {
+	if err := s.requirePlayback(); err != nil {
+		return nil, err
+	}
 	sess, err := s.users.Current(ctx)
 	if err != nil {
 		return nil, err

@@ -157,6 +157,15 @@ func (r *mutationResolver) SyncWatchParty(ctx context.Context, code string, epis
 	return r.Anime.SyncWatchParty(ctx, code, episodeID, position, paused)
 }
 
+// SaveAnimeWatchLinks is the resolver for the saveAnimeWatchLinks field.
+func (r *mutationResolver) SaveAnimeWatchLinks(ctx context.Context, releaseID int, links []model.AnimeWatchLinkInput) ([]anime.WatchLink, error) {
+	in := make([]anime.WatchLink, len(links))
+	for i, l := range links {
+		in[i] = anime.WatchLink{Title: l.Title, URL: l.URL}
+	}
+	return r.Anime.SaveWatchLinks(ctx, releaseID, in)
+}
+
 // AnimeHome is the resolver for the animeHome field.
 func (r *queryResolver) AnimeHome(ctx context.Context, from time.Time, to time.Time) (*anime.Home, error) {
 	home, err := r.Anime.Home(ctx, from, to)
@@ -244,6 +253,16 @@ func (r *queryResolver) AnimeEpisodeComments(ctx context.Context, episodeID int,
 // WatchParty is the resolver for the watchParty field.
 func (r *queryResolver) WatchParty(ctx context.Context, code string) (*anime.Party, error) {
 	return r.Anime.WatchParty(ctx, code)
+}
+
+// AnimePlayback is the resolver for the animePlayback field.
+func (r *queryResolver) AnimePlayback(ctx context.Context) (bool, error) {
+	return r.Anime.Playback(), nil
+}
+
+// AdminAnimeWatchLinks is the resolver for the adminAnimeWatchLinks field.
+func (r *queryResolver) AdminAnimeWatchLinks(ctx context.Context, releaseID int) ([]anime.WatchLink, error) {
+	return r.Anime.AdminWatchLinks(ctx, releaseID)
 }
 
 // AnimeEpisode returns generated.AnimeEpisodeResolver implementation.

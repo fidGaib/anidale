@@ -38,6 +38,8 @@ models:
     model: anidale/internal/anime.Release
   AnimeGenre:
     model: anidale/internal/anime.Genre
+  AnimeWatchLink:
+    model: anidale/internal/anime.WatchLink
   AnimeEpisode:
     model: anidale/internal/anime.Episode
   AnimeScheduleEntry:

@@ -350,3 +350,15 @@ LIMIT 3;
 
 -- name: ReleaseEpisodesReady :many
 SELECT * FROM "AnimeEpisode" WHERE "releaseId" = $1 AND video <> '' AND transcode = 'done' ORDER BY number;
+
+-- ---------- Где смотреть ----------
+
+-- name: ReleaseWatchLinks :many
+SELECT * FROM "AnimeWatchLink" WHERE "releaseId" = $1 ORDER BY position, id;
+
+-- name: DeleteReleaseWatchLinks :exec
+DELETE FROM "AnimeWatchLink" WHERE "releaseId" = $1;
+
+-- name: InsertWatchLink :exec
+INSERT INTO "AnimeWatchLink" ("releaseId", title, url, position)
+VALUES (sqlc.arg(release_id), sqlc.arg(title), sqlc.arg(url), sqlc.arg(position));

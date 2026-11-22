@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 
 import { useRefreshStore } from '@/entities/session'
 import { ANIME_CONTINUE_WATCHING, ANIME_HOME } from '@/shared/graphql/schema'
+import { episodeHref, useAnimePlayback } from '@/shared/lib/anime-playback'
 import { imageUrl } from '@/shared/lib/image-source'
 
 import cl from './anime-side.module.css'
@@ -39,10 +40,11 @@ const Card = ({ title, link, children }: { title: string; link?: string; childre
 const useFeedAnime = () => {
   const userId = useRefreshStore((s) => s.refreshData.id) ?? 0
   const [range] = useState(todayRange)
+  const playback = useAnimePlayback()
   const { data } = useQuery(ANIME_HOME, { variables: range, fetchPolicy: 'cache-and-network' })
   const { data: progress } = useQuery(ANIME_CONTINUE_WATCHING, {
     variables: { limit: 3 },
-    skip: !userId,
+    skip: !userId || !playback,
     fetchPolicy: 'cache-and-network',
   })
   return {
@@ -52,13 +54,15 @@ const useFeedAnime = () => {
       .slice(0, NEW_LIMIT),
     today: data?.animeHome.schedule ?? [],
     genres: [...(data?.animeHome.genres ?? [])].sort((a, b) => b.releasesCount - a.releasesCount).slice(0, 12),
-    continueWatching: progress?.animeContinueWatching ?? [],
+    // Просмотр выключен — досматривать нечего
+    continueWatching: playback ? progress?.animeContinueWatching ?? [] : [],
+    playback,
   }
 }
 
 /** Правая колонка ленты: что досмотреть, свежие серии и что выходит сегодня. */
 export const FeedAnimeSide = () => {
-  const { newEpisodes, today, continueWatching, genres } = useFeedAnime()
+  const { newEpisodes, today, continueWatching, genres, playback } = useFeedAnime()
 
   return (
     <aside className={cl.side} aria-label='Аниме'>
@@ -95,13 +99,9 @@ export const FeedAnimeSide = () => {
       {newEpisodes.length > 0 && (
         <Card title='Новые серии' link='/anime'>
           {newEpisodes.map((episode) => (
-            <Link key={episode.id} to={`/watch/${episode.releaseId}?episode=${episode.id}`} className={cl.row}>
+            <Link key={episode.id} to={episodeHref(playback, episode.releaseId, episode.id)} className={cl.row}>
               <span className={cl.thumb}>
-                <img
-                  src={imageUrl(episode.release.poster || episode.release.preview, 480)}
-                  alt=''
-                  loading='lazy'
-                />
+                <img src={imageUrl(episode.release.poster || episode.release.preview, 480)} alt='' loading='lazy' />
               </span>
               <span className={cl.rowText}>
                 <span className={cl.rowTitle}>{episode.release.title}</span>
@@ -117,7 +117,11 @@ export const FeedAnimeSide = () => {
       {today.length > 0 && (
         <Card title='Сегодня в эфире'>
           {today.map((entry) => (
-            <Link key={`${entry.releaseId}-${entry.episodeNumber}`} to={`/anime/${entry.releaseId}`} className={cl.airRow}>
+            <Link
+              key={`${entry.releaseId}-${entry.episodeNumber}`}
+              to={`/anime/${entry.releaseId}`}
+              className={cl.airRow}
+            >
               <span className={cl.airTime}>{timeOf(entry.airAt)}</span>
               <span className={cl.rowText}>
                 <span className={cl.rowTitle}>{entry.release.title}</span>
@@ -146,7 +150,7 @@ export const FeedAnimeSide = () => {
 
 /** На узком экране вместо колонки — лента постеров свежих серий над постами. */
 export const FeedAnimeStrip = () => {
-  const { newEpisodes } = useFeedAnime()
+  const { newEpisodes, playback } = useFeedAnime()
   if (newEpisodes.length === 0) return null
   return (
     <section className={cl.strip} aria-label='Новые серии'>
@@ -160,7 +164,7 @@ export const FeedAnimeStrip = () => {
         {newEpisodes.map((episode) => (
           <Link
             key={episode.id}
-            to={`/watch/${episode.releaseId}?episode=${episode.id}`}
+            to={episodeHref(playback, episode.releaseId, episode.id)}
             className={cl.stripItem}
             title={episode.release.title}
           >

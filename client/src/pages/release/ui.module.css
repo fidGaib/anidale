@@ -1,7 +1,3 @@
-#content {
-  width: min(1240px, 94vw);
-}
-
 .page {
   --accent: #a52a2a;
   --text: #18181b;
@@ -435,4 +431,60 @@
   .related {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* Где смотреть: ссылки на легальные площадки */
+.where {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.whereLabel {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.whereLinks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.whereLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease;
+}
+
+.whereLink:hover {
+  border-color: rgba(165, 42, 42, 0.5);
+  background: var(--card-hover);
+}
+
+.whereArrow {
+  opacity: 0.7;
+  font-size: 13px;
+}
+
+.episodeStatic,
+.episodeStatic:hover {
+  border-color: var(--line);
+  background: var(--card);
+  cursor: default;
 }

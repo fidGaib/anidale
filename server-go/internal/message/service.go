@@ -22,6 +22,7 @@ import (
 	"anidale/internal/platform/db"
 	"anidale/internal/platform/media"
 	"anidale/internal/platform/ratelimit"
+	"anidale/internal/platform/seal"
 	"anidale/internal/platform/storage"
 	"anidale/internal/realtime"
 	"anidale/internal/user"
@@ -35,12 +36,40 @@ type Service struct {
 	limiter *ratelimit.Limiter
 	files   *storage.Root
 	images  *media.Client
+	keys    *seal.Keys
 	log     *slog.Logger
 }
 
+// NewService — keys шифруют текст сообщений и имена вложений (файлы шифрует storage).
 func NewService(pool *pgxpool.Pool, users *user.Service, hub *realtime.Hub, limiter *ratelimit.Limiter, files *storage.Root,
-	images *media.Client, log *slog.Logger) *Service {
-	return &Service{db: pool, q: messagedb.New(pool), users: users, hub: hub, limiter: limiter, files: files, images: images, log: log}
+	images *media.Client, keys *seal.Keys, log *slog.Logger) *Service {
+	return &Service{db: pool, q: messagedb.New(pool), users: users, hub: hub, limiter: limiter, files: files, images: images,
+		keys: keys, log: log}
+}
+
+// scope — к чему привязана шифровка: к диалогу (перенести её в чужой диалог нельзя).
+func scope(conversationID int) string { return fmt.Sprintf("conversation:%d", conversationID) }
+
+// open — текст из базы: зашифрованный (sealed) или старый открытый. Нерасшифровываемый текст
+// (потерян прежний ключ, подмена) показывается заглушкой, а не ломает всю переписку.
+func (s *Service) open(sealed []byte, plain string, conversationID int) string {
+	if sealed == nil {
+		return plain
+	}
+	text, err := s.keys.Open(sealed, scope(conversationID))
+	if err != nil {
+		s.log.Error("не удалось расшифровать сообщение", "conversation", conversationID, "err", err)
+		return "⚠ Не удалось расшифровать"
+	}
+	return text
+}
+
+// sealText — шифровка текста; пустой текст хранится как NULL (у сообщения только вложения).
+func (s *Service) sealText(text string, conversationID int) []byte {
+	if text == "" {
+		return nil
+	}
+	return s.keys.Seal(text, scope(conversationID))
 }
 
 var errNotFound = apperr.New("Сообщение не найдено")
@@ -69,7 +98,7 @@ func (s *Service) load(ctx context.Context, ids []int, userA, userB int, v viewe
 		if r.SenderId == userA {
 			recipient = userB
 		}
-		m := &Message{ID: r.ID, Text: r.Text, Date: r.Date, SenderID: r.SenderId, RecipientID: recipient,
+		m := &Message{ID: r.ID, Text: s.open(r.TextSealed, r.Text, r.ConversationId), Date: r.Date, SenderID: r.SenderId, RecipientID: recipient,
 			EditedAt: r.EditedAt, ForwardedFromID: r.FwdUserId, ReplyToID: r.ReplyToId,
 			Attachments: []Attachment{}, Reactions: []Reaction{}}
 		if r.FwdLogin != "" {
@@ -85,9 +114,14 @@ func (s *Service) load(ctx context.Context, ids []int, userA, userB int, v viewe
 	if err != nil {
 		return nil, err
 	}
+	convOf := make(map[int]int, len(rows))
+	for _, r := range rows {
+		convOf[r.ID] = r.ConversationId
+	}
 	for _, a := range attachments {
 		if m := byID[a.MessageId]; m != nil {
-			m.Attachments = append(m.Attachments, Attachment{ID: a.ID, Kind: a.Kind, Name: a.Name, Size: a.Size,
+			m.Attachments = append(m.Attachments, Attachment{ID: a.ID, Kind: a.Kind,
+				Name: s.open(a.NameSealed, a.Name, convOf[a.MessageId]), Size: a.Size,
 				File: a.File, Thumb: a.Thumb, high: a.High, Original: a.Original, OriginalSize: a.OriginalSize,
 				Width: a.Width, Height: a.Height})
 		}
@@ -108,8 +142,10 @@ func (s *Service) load(ctx context.Context, ids []int, userA, userB int, v viewe
 		}
 		byReply := make(map[int]*ReplyPreview, len(previews))
 		for _, p := range previews {
-			byReply[p.ID] = &ReplyPreview{ID: p.ID, SenderID: p.SenderId, Text: p.Text, AttachmentKind: orNil(p.AttachmentKind),
-				AttachmentName: orNil(p.AttachmentName)}
+			text := []rune(s.open(p.TextSealed, p.Text, p.ConversationId))
+			byReply[p.ID] = &ReplyPreview{ID: p.ID, SenderID: p.SenderId, Text: string(text[:min(len(text), 200)]),
+				AttachmentKind: orNil(p.AttachmentKind),
+				AttachmentName: orNil(s.open(p.AttachmentNameSealed, p.AttachmentName, p.ConversationId))}
 		}
 		for _, m := range byID {
 			if m.ReplyToID != nil {
@@ -189,15 +225,17 @@ func (s *Service) persist(ctx context.Context, from, to int, data newMessage) (*
 		if err != nil {
 			return err
 		}
-		row, err := q.InsertMessage(ctx, messagedb.InsertMessageParams{ConversationId: conv.ID, SenderId: from, Text: data.text,
-			FwdUserId: data.fwdUserID, FwdLogin: data.fwdLogin, ReplyToId: data.replyToID})
+		row, err := q.InsertMessage(ctx, messagedb.InsertMessageParams{ConversationId: conv.ID, SenderId: from,
+			TextSealed: s.sealText(data.text, conv.ID),
+			FwdUserId:  data.fwdUserID, FwdLogin: data.fwdLogin, ReplyToId: data.replyToID})
 		if err != nil {
 			return err
 		}
 		id = row.ID
 		for _, att := range data.attachments {
-			if err := q.InsertAttachment(ctx, messagedb.InsertAttachmentParams{MessageId: id, Kind: att.Kind, Name: att.Name,
-				Size: att.Size, File: att.File, Thumb: att.Thumb, High: att.high,
+			if err := q.InsertAttachment(ctx, messagedb.InsertAttachmentParams{MessageId: id, Kind: att.Kind,
+				NameSealed: s.keys.Seal(att.Name, scope(conv.ID)),
+				Size:       att.Size, File: att.File, Thumb: att.Thumb, High: att.high,
 				Original: att.Original, OriginalSize: att.OriginalSize, Width: att.Width, Height: att.Height}); err != nil {
 				return err
 			}
@@ -394,8 +432,14 @@ func (s *Service) find(ctx context.Context, other int, before *int, limit int, s
 		return []Message{}, err
 	}
 	cleared := clearedOf(conv, sess.ID)
-	ids, err := s.q.ListMessageIDs(ctx, messagedb.ListMessageIDsParams{Conversation: conv.ID, Cleared: cleared, Before: before,
-		Viewer: sess.ID, Search: escapeLike(search), Take: min(max(limit, 1), maxPage)})
+	take := min(max(limit, 1), maxPage)
+	var ids []int
+	if search == "" {
+		ids, err = s.q.ListMessageIDs(ctx, messagedb.ListMessageIDsParams{Conversation: conv.ID, Cleared: cleared, Before: before,
+			Viewer: sess.ID, Take: take})
+	} else {
+		ids, err = s.searchIDs(ctx, conv.ID, cleared, sess.ID, before, search, take)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -630,7 +674,8 @@ func (s *Service) Edit(ctx context.Context, id int, text string) (*Message, erro
 		return nil, apperr.New("Сообщение пустое")
 	}
 	now := time.Now().UTC()
-	if err := s.q.EditMessage(ctx, messagedb.EditMessageParams{ID: id, Text: clean, EditedAt: &now}); err != nil {
+	if err := s.q.EditMessage(ctx, messagedb.EditMessageParams{ID: id, TextSealed: s.sealText(clean, row.ConversationID),
+		EditedAt: &now}); err != nil {
 		return nil, err
 	}
 	m, err := s.one(ctx, id, row.UserAId, row.UserBId, viewer{})
@@ -916,7 +961,73 @@ func (s *Service) Pin(ctx context.Context, id int, pinned bool) (bool, error) {
 	return true, nil
 }
 
-// escapeLike экранирует % и _ в поиске.
-func escapeLike(s string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
+// Поиск: текст в базе зашифрован, поэтому сервер расшифровывает видимые сообщения диалога пачками,
+// от новых к старым, пока не наберёт take совпадений. Просмотр ограничен searchScan сообщениями
+// за запрос: дальше клиент подгружает следующую страницу (before) как обычно.
+const (
+	searchBatch = 500
+	searchScan  = 20000
+)
+
+func (s *Service) searchIDs(ctx context.Context, conversation, cleared, me int, before *int, needle string, take int) ([]int, error) {
+	needle = strings.ToLower(needle)
+	var ids []int
+	for scanned := 0; scanned < searchScan; scanned += searchBatch {
+		rows, err := s.q.MessageTexts(ctx, messagedb.MessageTextsParams{Conversation: conversation, Cleared: cleared,
+			Before: before, Viewer: me, Take: searchBatch})
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range rows {
+			if strings.Contains(strings.ToLower(s.open(r.TextSealed, r.Text, conversation)), needle) {
+				if ids = append(ids, r.ID); len(ids) == take {
+					return ids, nil
+				}
+			}
+		}
+		if len(rows) < searchBatch {
+			break
+		}
+		last := rows[len(rows)-1].ID
+		before = &last
+	}
+	return ids, nil
+}
+
+// SealLegacy дошифровывает сообщения и имена вложений, сохранённые до включения шифрования.
+// Идёт пачками; строку, изменённую за это время (правка), не трогает — её запишет уже зашифрованной Edit.
+func (s *Service) SealLegacy(ctx context.Context) (int, error) {
+	total := 0
+	for {
+		rows, err := s.q.LegacyMessages(ctx, 500)
+		if err != nil {
+			return total, err
+		}
+		for _, r := range rows {
+			if err := s.q.SealMessageText(ctx, messagedb.SealMessageTextParams{ID: r.ID,
+				TextSealed: s.keys.Seal(r.Text, scope(r.ConversationId)), Text: r.Text}); err != nil {
+				return total, err
+			}
+		}
+		total += len(rows)
+		if len(rows) < 500 {
+			break
+		}
+	}
+	for {
+		rows, err := s.q.LegacyAttachments(ctx, 500)
+		if err != nil {
+			return total, err
+		}
+		for _, r := range rows {
+			if err := s.q.SealAttachmentName(ctx, messagedb.SealAttachmentNameParams{ID: r.ID,
+				NameSealed: s.keys.Seal(r.Name, scope(r.ConversationId)), Name: r.Name}); err != nil {
+				return total, err
+			}
+		}
+		total += len(rows)
+		if len(rows) < 500 {
+			return total, nil
+		}
+	}
 }

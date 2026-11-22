@@ -20,24 +20,26 @@ func (q *Queries) ArticleByImage(ctx context.Context, cover string) (int, error)
 	return postId, err
 }
 
-const messageFileParticipants = `-- name: MessageFileParticipants :one
-SELECT c."userAId", c."userBId"
-FROM "Attachment" a JOIN "Message" m ON m.id = a."messageId" JOIN "Conversation" c ON c.id = m."conversationId"
-WHERE a.file = ANY($1::text[]) OR a.thumb = ANY($1::text[]) OR a.high = ANY($1::text[])
-LIMIT 1
+const messageFileVisible = `-- name: MessageFileVisible :one
+SELECT EXISTS (
+  SELECT 1 FROM "Attachment" a JOIN "Message" m ON m.id = a."messageId" JOIN "Conversation" c ON c.id = m."conversationId"
+  WHERE (a.file = ANY($1::text[]) OR a.thumb = ANY($1::text[]) OR a.high = ANY($1::text[]))
+    AND (c."userAId" = $2::int OR c."userBId" = $2::int)
+)
 `
 
-type MessageFileParticipantsRow struct {
-	UserAId int
-	UserBId int
+type MessageFileVisibleParams struct {
+	Names  []string
+	Viewer int
 }
 
-// Вложение сообщения видят только двое участников диалога.
-func (q *Queries) MessageFileParticipants(ctx context.Context, names []string) (MessageFileParticipantsRow, error) {
-	row := q.db.QueryRow(ctx, messageFileParticipants, names)
-	var i MessageFileParticipantsRow
-	err := row.Scan(&i.UserAId, &i.UserBId)
-	return i, err
+// Вложение сообщения видят только участники диалога. Пересланный файл общий для нескольких диалогов:
+// достаточно быть участником любого из них.
+func (q *Queries) MessageFileVisible(ctx context.Context, arg MessageFileVisibleParams) (bool, error) {
+	row := q.db.QueryRow(ctx, messageFileVisible, arg.Names, arg.Viewer)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const musicByFile = `-- name: MusicByFile :one

@@ -451,6 +451,15 @@ func (q *Queries) DeleteRelease(ctx context.Context, id int) error {
 	return err
 }
 
+const deleteReleaseWatchLinks = `-- name: DeleteReleaseWatchLinks :exec
+DELETE FROM "AnimeWatchLink" WHERE "releaseId" = $1
+`
+
+func (q *Queries) DeleteReleaseWatchLinks(ctx context.Context, releaseid int) error {
+	_, err := q.db.Exec(ctx, deleteReleaseWatchLinks, releaseid)
+	return err
+}
+
 const deleteSchedule = `-- name: DeleteSchedule :exec
 DELETE FROM "AnimeScheduleEntry" WHERE id = $1
 `
@@ -853,6 +862,28 @@ func (q *Queries) InsertRelease(ctx context.Context, arg InsertReleaseParams) (A
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const insertWatchLink = `-- name: InsertWatchLink :exec
+INSERT INTO "AnimeWatchLink" ("releaseId", title, url, position)
+VALUES ($1, $2, $3, $4)
+`
+
+type InsertWatchLinkParams struct {
+	ReleaseID int
+	Title     string
+	Url       string
+	Position  int
+}
+
+func (q *Queries) InsertWatchLink(ctx context.Context, arg InsertWatchLinkParams) error {
+	_, err := q.db.Exec(ctx, insertWatchLink,
+		arg.ReleaseID,
+		arg.Title,
+		arg.Url,
+		arg.Position,
+	)
+	return err
 }
 
 const latestEpisodes = `-- name: LatestEpisodes :many
@@ -1383,6 +1414,38 @@ func (q *Queries) ReleaseUsesImage(ctx context.Context, poster string) (bool, er
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const releaseWatchLinks = `-- name: ReleaseWatchLinks :many
+
+SELECT id, "releaseId", title, url, position FROM "AnimeWatchLink" WHERE "releaseId" = $1 ORDER BY position, id
+`
+
+// ---------- Где смотреть ----------
+func (q *Queries) ReleaseWatchLinks(ctx context.Context, releaseid int) ([]AnimeWatchLink, error) {
+	rows, err := q.db.Query(ctx, releaseWatchLinks, releaseid)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AnimeWatchLink{}
+	for rows.Next() {
+		var i AnimeWatchLink
+		if err := rows.Scan(
+			&i.ID,
+			&i.ReleaseId,
+			&i.Title,
+			&i.Url,
+			&i.Position,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const scheduleBetween = `-- name: ScheduleBetween :many

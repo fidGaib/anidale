@@ -71,6 +71,11 @@ type AnimeScheduleInput struct {
 	AirAt         time.Time `json:"airAt"`
 }
 
+type AnimeWatchLinkInput struct {
+	Title string `json:"title"`
+	URL   string `json:"url"`
+}
+
 type AnimeWatchProgressInput struct {
 	ReleaseID int `json:"releaseId"`
 	EpisodeID int `json:"episodeId"`
@@ -155,6 +160,8 @@ type Registration struct {
 	Email string `json:"email"`
 	Pass  string `json:"pass"`
 	Pass2 string `json:"pass2"`
+	// Согласие на обработку персональных данных (152-ФЗ). Без него регистрация не проходит
+	Consent *bool `json:"consent,omitempty"`
 }
 
 type SearchResult struct {

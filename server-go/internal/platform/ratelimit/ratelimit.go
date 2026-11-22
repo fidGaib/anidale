@@ -41,13 +41,16 @@ var (
 	EmailResend     = Policy{3, time.Hour, "Письмо можно запросить не больше трёх раз в час"}
 	PasswordReset   = Policy{3, time.Hour, "Слишком много запросов на восстановление пароля"}
 	PasswordChange  = Policy{5, 15 * time.Minute, "Слишком много попыток смены пароля"}
+	// UploadVolume — объём загрузок в мегабайтах за сутки (ThrottleN с весом = размер запроса):
+	// 40 загрузок за 10 минут по 2 ГБ — это до 80 ГБ, без квоты один аккаунт забивал бы диск и бакет.
+	UploadVolume = Policy{20 << 10, 24 * time.Hour, "Превышен суточный объём загрузок (20 ГБ)"}
 )
 
 const redisPrefix = "anidale:limit:"
 
 // INCR и установка окна одним скриптом: одновременные обращения не обгоняют друг друга.
 var hitScript = redis.NewScript(`
-local count = redis.call('INCR', KEYS[1])
+local count = redis.call('INCRBY', KEYS[1], ARGV[2])
 local ttl = redis.call('PTTL', KEYS[1])
 if ttl < 0 then
   redis.call('PEXPIRE', KEYS[1], ARGV[1])
@@ -74,8 +77,13 @@ type result struct {
 // Сбой счётчиков действие не блокирует: лимиты не должны ронять сайт.
 // key — имя политики, subject — кто действует (адрес, id, почта).
 func (l *Limiter) Throttle(ctx context.Context, key string, p Policy, subject any) error {
+	return l.ThrottleN(ctx, key, p, subject, 1)
+}
+
+// ThrottleN — как Throttle, но действие весит n (например, мегабайты загрузки), а не 1.
+func (l *Limiter) ThrottleN(ctx context.Context, key string, p Policy, subject any, n int) error {
 	full := fmt.Sprintf("%s:%v", key, subject)
-	res, err := l.hit(ctx, full, p)
+	res, err := l.hit(ctx, full, p, max(n, 1))
 	if err != nil {
 		l.log.Error("не удалось проверить лимит", "key", full, "err", err)
 		return nil
@@ -100,29 +108,29 @@ func (l *Limiter) Reset(ctx context.Context, key string, subject any) {
 	_, _ = l.db.Exec(ctx, `DELETE FROM "RateLimit" WHERE "key" = $1`, full)
 }
 
-func (l *Limiter) hit(ctx context.Context, key string, p Policy) (result, error) {
+func (l *Limiter) hit(ctx context.Context, key string, p Policy, n int) (result, error) {
 	if l.redis != nil {
-		values, err := hitScript.Run(ctx, l.redis, []string{redisPrefix + key}, p.Window.Milliseconds()).Int64Slice()
+		values, err := hitScript.Run(ctx, l.redis, []string{redisPrefix + key}, p.Window.Milliseconds(), n).Int64Slice()
 		if err == nil && len(values) == 2 {
 			return result{allowed: values[0] <= int64(p.Max), retryAfter: time.Duration(values[1]) * time.Millisecond}, nil
 		}
 		l.log.Error("Redis: не удалось проверить лимит, считаем в базе", "key", key, "err", err)
 	}
-	return l.databaseHit(ctx, key, p)
+	return l.databaseHit(ctx, key, p, n)
 }
 
 // databaseHit — запасной путь: один INSERT … ON CONFLICT, время в UTC, как хранила Prisma.
-func (l *Limiter) databaseHit(ctx context.Context, key string, p Policy) (result, error) {
+func (l *Limiter) databaseHit(ctx context.Context, key string, p Policy, n int) (result, error) {
 	now := time.Now().UTC()
 	reset := now.Add(p.Window)
 	var count int
 	var resetAt time.Time
 	err := l.db.QueryRow(ctx, `
-		INSERT INTO "RateLimit" ("key", "count", "resetAt") VALUES ($1, 1, $3)
+		INSERT INTO "RateLimit" ("key", "count", "resetAt") VALUES ($1, $4, $3)
 		ON CONFLICT ("key") DO UPDATE SET
-		  "count"   = CASE WHEN "RateLimit"."resetAt" <= $2 THEN 1 ELSE "RateLimit"."count" + 1 END,
+		  "count"   = CASE WHEN "RateLimit"."resetAt" <= $2 THEN $4 ELSE "RateLimit"."count" + $4 END,
 		  "resetAt" = CASE WHEN "RateLimit"."resetAt" <= $2 THEN $3 ELSE "RateLimit"."resetAt" END
-		RETURNING "count", "resetAt"`, key, now, reset).Scan(&count, &resetAt)
+		RETURNING "count", "resetAt"`, key, now, reset, n).Scan(&count, &resetAt)
 	if err != nil {
 		return result{}, err
 	}

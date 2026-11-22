@@ -22,6 +22,8 @@ const Communities = lazy(() => import('@/pages/communities'))
 const Community = lazy(() => import('@/pages/community'))
 const Article = lazy(() => import('@/pages/article'))
 const ArticleEditor = lazy(() => import('@/pages/article-editor'))
+const Privacy = lazy(() => import('@/pages/legal/ui').then((m) => ({ default: m.Privacy })))
+const Consent = lazy(() => import('@/pages/legal/ui').then((m) => ({ default: m.Consent })))
 
 // private routes
 export const privateRoutes = [
@@ -47,6 +49,8 @@ export const privateRoutes = [
   { path: '/verify-email', element: VerifyEmail },
   { path: '/forgot-password', element: ForgotPassword },
   { path: '/reset-password', element: ResetPassword },
+  { path: '/privacy', element: Privacy },
+  { path: '/consent', element: Consent },
 ]
 // public routes
 export const publicRoutes = [
@@ -60,4 +64,6 @@ export const publicRoutes = [
   { path: '/verify-email', element: VerifyEmail },
   { path: '/forgot-password', element: ForgotPassword },
   { path: '/reset-password', element: ResetPassword },
+  { path: '/privacy', element: Privacy },
+  { path: '/consent', element: Consent },
 ]

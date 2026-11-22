@@ -30,15 +30,18 @@ import (
 	"anidale/internal/notify"
 	"anidale/internal/photo"
 	"anidale/internal/platform/db"
+	"anidale/internal/platform/httpx"
 	"anidale/internal/platform/mail"
 	"anidale/internal/platform/media"
 	"anidale/internal/platform/ratelimit"
 	"anidale/internal/platform/redisx"
+	"anidale/internal/platform/seal"
 	"anidale/internal/platform/storage"
 	"anidale/internal/post"
 	"anidale/internal/realtime"
 	"anidale/internal/search"
 	"anidale/internal/server"
+	"anidale/internal/ssr"
 	"anidale/internal/story"
 	"anidale/internal/transcode"
 	"anidale/internal/user"
@@ -112,8 +115,9 @@ func run() error {
 	limiter := ratelimit.New(pool, rdb, log)
 	// Сервис media (Rust, gRPC): картинки и сжатие видео. Соединение ленивое: media может стартовать позже
 	// Файлы: рабочий каталог на диске и, если настроен, бакет S3, где готовые файлы живут постоянно
-	files := storage.New(cfg.StorageDir, log)
-	if err := files.UseS3(cfg.S3); err != nil {
+	// Вложения сообщений шифруются (MESSAGE_KEY) и лежат в закрытом бакете
+	files, err := openFiles(cfg, log)
+	if err != nil {
 		return err
 	}
 	if files.Remote() {
@@ -130,6 +134,10 @@ func run() error {
 	animeService := anime.NewService(pool, rdb, users, cfg.StorageDir, images, log)
 	animeService.SetFiles(files)
 	animeService.SetImages(images)
+	animeService.SetPlayback(cfg.AnimePlayback)
+	if !cfg.AnimePlayback {
+		log.Info("просмотр аниме на сайте выключен: только «Где смотреть» (ANIME_PLAYBACK=on — включить)")
+	}
 	// Сжатие видео в AV1: очередь здесь, кодирование — в сервисе media
 	transcoder := transcode.New(pool, images, files, log)
 	animeService.SetTranscoder(transcoder)
@@ -138,10 +146,25 @@ func run() error {
 	if n, err := strconv.Atoi(os.Getenv("TRANSCODE_WORKERS")); err == nil {
 		transcoder.SetParallel(n)
 	}
+	// Нарезка в HLS (лестница качеств AV1) — только с TRANSCODE=on: без неё оригиналы сразу уходят в бакет
+	transcoder.SetPassthrough(os.Getenv("TRANSCODE") != "on")
 	go transcoder.Run(ctx)
 	communities := community.NewAccess(pool)
 	// События в реальном времени: между процессами — через Redis
 	hub := realtime.NewHub(rdb, log)
+	keys, err := messageKeys(cfg)
+	if err != nil {
+		return err
+	}
+	messages := message.NewService(pool, users, hub, limiter, files, images, keys, log)
+	// Переписки, сохранённые до шифрования, дошифровываются в фоне
+	go func() {
+		if n, err := messages.SealLegacy(context.WithoutCancel(ctx)); err != nil {
+			log.Error("не удалось дошифровать старые сообщения", "err", err)
+		} else if n > 0 {
+			log.Info("старые сообщения зашифрованы", "rows", n)
+		}
+	}()
 	go hub.Run(ctx)
 	notifications := notify.NewService(pool, hub, users, log)
 	animeService.SetNotifier(notifications)
@@ -159,6 +182,7 @@ func run() error {
 	tracks.SetPosts(posts)
 	photos.SetPosts(posts)
 	access := fileaccess.NewService(pool, users, communities, posts)
+	access.SetAnimeVideo(cfg.AnimePlayback)
 	communityService := community.NewService(pool, communities, users, notifications, limiter, files, log)
 	communityService.SetImages(images)
 	// Полнотекстовый поиск: индекс в сервисе search, обновляется по уведомлениям базы.
@@ -183,11 +207,19 @@ func run() error {
 		Photos:        photos,
 		Videos:        videos,
 		Music:         tracks,
-		Messages:      message.NewService(pool, users, hub, limiter, files, images, log),
+		Messages:      messages,
 		Notifications: notifications,
 		Communities:   communityService,
 		Articles:      article.NewService(pool, users, communities, posts, limiter, files, images, log),
 		Stories:       story.NewService(pool, users, communities, hub, files, images, limiter, log),
+	}
+
+	// Пост, релиз, серия и статья по ссылке: содержимое отрисовывает сервис render (Rust, Dioxus), сервер
+	// вставляет его в index.html клиента. Без render или сборки клиента отдаётся обычная страница
+	pages, err := ssr.New(cfg.RenderAddr, ssr.Sources{Posts: posts, Anime: animeService, Articles: resolver.Articles,
+		Files: files}, cfg.ClientDist, cfg.ClientURL, log)
+	if err != nil {
+		return err
 	}
 
 	srv := &http.Server{
@@ -197,11 +229,12 @@ func run() error {
 			DB:          pool,
 			Redis:       rdb,
 			Log:         log,
-			GraphQL:     graph.NewHandler(resolver, cfg.Production, log),
+			GraphQL:     graph.WithLimits(graph.NewHandler(resolver, cfg.Production, log), uploadQuota(users, limiter)),
 			Upload:      animeService.UploadHandler(),
 			StorageAuth: access.AuthHandler(),
 			Realtime:    hub.Handler(users, cfg.AllowedOrigins()),
 			Storage:     access.FileHandler(files),
+			Pages:       pages.Routes(),
 			Started:     time.Now(),
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
@@ -234,4 +267,41 @@ func newLogger(production bool) *slog.Logger {
 		return slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	}
 	return slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
+}
+
+// uploadQuota — суточный объём загрузок через /graphql (фото, видео, музыка, вложения): мегабайты считаются
+// по Content-Length ещё до чтения тела. Вошедший — по id, гость — по адресу.
+func uploadQuota(users *user.Service, limiter *ratelimit.Limiter) graph.QuotaFunc {
+	return func(r *http.Request, bytes int64) error {
+		ctx := r.Context()
+		subject := "ip:" + httpx.FromContext(ctx).IP()
+		if id := users.OptionalID(ctx); id != 0 {
+			subject = "user:" + strconv.Itoa(id)
+		}
+		mb := int((bytes + 1<<20 - 1) >> 20)
+		return limiter.ThrottleN(ctx, "uploadVolume", ratelimit.UploadVolume, subject, mb)
+	}
+}
+
+// openFiles — хранилище: диск, бакет S3 (если настроен) и шифрование вложений сообщений.
+// Без MESSAGE_KEY сервер не стартует: иначе переписки легли бы в базу и бакет открытыми.
+func openFiles(cfg *config.Config, log *slog.Logger) (*storage.Root, error) {
+	keys, err := messageKeys(cfg)
+	if err != nil {
+		return nil, err
+	}
+	files := storage.New(cfg.StorageDir, log)
+	if err := files.UseS3(cfg.S3); err != nil {
+		return nil, err
+	}
+	files.UseSeal(keys, "messages/")
+	return files, nil
+}
+
+func messageKeys(cfg *config.Config) (*seal.Keys, error) {
+	keys, err := seal.New(cfg.MessageKey, cfg.MessageKeysOld...)
+	if err != nil {
+		return nil, fmt.Errorf("MESSAGE_KEY: %w (создать: openssl rand -base64 32; хранить отдельно от базы — без него переписки не прочитать)", err)
+	}
+	return keys, nil
 }

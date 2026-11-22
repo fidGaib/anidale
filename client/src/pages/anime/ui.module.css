@@ -1,7 +1,3 @@
-#content {
-  width: min(1240px, 94vw);
-}
-
 .page {
   --accent: #a52a2a;
   --accent-hover: #b93636;

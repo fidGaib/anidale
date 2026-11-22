@@ -1,5 +1,5 @@
 .content.content {
-  width: min(1000px, 100%);
+  width: var(--page-width);
   margin: 10px auto;
 }
 

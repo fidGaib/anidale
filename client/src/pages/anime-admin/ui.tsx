@@ -2,7 +2,6 @@ import { useMutation, useQuery } from '@apollo/client'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { useDarkModeStore } from '@/shared/lib/theme'
 import { useRefreshStore } from '@/entities/session'
 import Content from '@/shared/content'
 import { AnimeReleaseCardFragment, AnimeScheduleFieldsFragment } from '@/shared/graphql/gql/graphql'
@@ -16,6 +15,7 @@ import {
   OPEN_REPORTS_COUNT,
 } from '@/shared/graphql/schema'
 import { imageUrl } from '@/shared/lib/image-source'
+import { useDarkModeStore } from '@/shared/lib/theme'
 import { formatDateTime, toTimestamp } from '@/shared/lib/time'
 import { Btn } from '@/shared/ui/btn'
 import { Empty, FormError } from '@/shared/ui/notice'
@@ -25,6 +25,7 @@ import { ReleaseForm } from './release-form'
 import { ReportsPanel } from './reports'
 import { ScheduleForm } from './schedule-form'
 import cl from './ui.module.css'
+import { WatchLinksForm } from './watch-links-form'
 
 type Tab = 'releases' | 'schedule' | 'genres' | 'reports'
 
@@ -46,6 +47,7 @@ export const AnimeAdmin = () => {
   const [search, setSearch] = useState('')
   const [releaseForm, setReleaseForm] = useState<AnimeReleaseCardFragment | 'new' | null>(null)
   const [episodesOf, setEpisodesOf] = useState<{ release: AnimeReleaseCardFragment; upload: boolean } | null>(null)
+  const [linksOf, setLinksOf] = useState<AnimeReleaseCardFragment | null>(null)
   const [scheduleForm, setScheduleForm] = useState<{ entry?: AnimeScheduleFieldsFragment; releaseId?: number } | null>(
     null,
   )
@@ -65,7 +67,7 @@ export const AnimeAdmin = () => {
 
   if (!isAdmin) {
     return (
-      <Content id={cl.content}>
+      <Content wide>
         <div className={`${cl.page} ${theme === 'dark' ? cl.dark : cl.light}`}>
           <Empty>Раздел доступен только администратору сайта.</Empty>
           <Link className={cl.back} to='/anime'>
@@ -113,7 +115,7 @@ export const AnimeAdmin = () => {
   }
 
   return (
-    <Content id={cl.content}>
+    <Content wide>
       <div className={`${cl.page} ${theme === 'dark' ? cl.dark : cl.light}`}>
         <Link className={cl.back} to='/anime'>
           ← Каталог аниме
@@ -198,6 +200,7 @@ export const AnimeAdmin = () => {
                       </Btn>
                       <Btn onClick={() => setEpisodesOf({ release, upload: false })}>Серии и видео</Btn>
                       <Btn onClick={() => setScheduleForm({ releaseId: release.id })}>В расписание</Btn>
+                      <Btn onClick={() => setLinksOf(release)}>Где смотреть</Btn>
                       <Btn onClick={() => setReleaseForm(release)}>Изменить</Btn>
                       <Btn variant='danger' onClick={() => removeRelease(release)}>
                         Удалить
@@ -280,6 +283,9 @@ export const AnimeAdmin = () => {
           onClose={() => setEpisodesOf(null)}
           onChanged={refreshAll}
         />
+      )}
+      {linksOf && (
+        <WatchLinksForm releaseId={linksOf.id} releaseTitle={linksOf.title} onClose={() => setLinksOf(null)} />
       )}
       {scheduleForm && (
         <ScheduleForm

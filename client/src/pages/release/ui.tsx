@@ -2,13 +2,14 @@ import { useQuery } from '@apollo/client'
 import { useEffect, useMemo } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
-import { useDarkModeStore } from '@/shared/lib/theme'
-import { AnimeListControls } from '@/features/anime-list'
 import { useRefreshStore } from '@/entities/session'
+import { AnimeListControls } from '@/features/anime-list'
 import Content from '@/shared/content'
 import { AnimeReleaseCardFragment } from '@/shared/graphql/gql/graphql'
 import { ANIME_RELEASE, ANIME_WATCH_PROGRESS } from '@/shared/graphql/schema'
+import { useAnimePlayback } from '@/shared/lib/anime-playback'
 import { imageUrl } from '@/shared/lib/image-source'
+import { useDarkModeStore } from '@/shared/lib/theme'
 import { formatDateTime, formatMediaTime, toTimestamp } from '@/shared/lib/time'
 import { Empty, FormError } from '@/shared/ui/notice'
 
@@ -31,6 +32,7 @@ export const Release = () => {
   const validRelease = Number.isFinite(releaseId) && releaseId > 0
   const theme = useDarkModeStore((store) => store.theme)
   const userId = useRefreshStore((store) => store.refreshData.id)
+  const playback = useAnimePlayback()
 
   const { data, loading, error } = useQuery(ANIME_RELEASE, {
     variables: { id: releaseId },
@@ -38,11 +40,11 @@ export const Release = () => {
   })
   const { data: progressData } = useQuery(ANIME_WATCH_PROGRESS, {
     variables: { releaseId },
-    skip: !validRelease || !userId,
+    skip: !validRelease || !userId || !playback,
     fetchPolicy: 'cache-and-network',
   })
   const release = data?.animeRelease
-  const progress = progressData?.animeWatchProgress
+  const progress = playback ? progressData?.animeWatchProgress : undefined
 
   // Похожие: общие жанры, сначала та же франшиза (считает сервер)
   const related = release?.similar ?? []
@@ -59,7 +61,7 @@ export const Release = () => {
 
   if (!validRelease) {
     return (
-      <Content id={cl.content}>
+      <Content wide>
         <div className={`${cl.page} ${theme === 'dark' ? cl.dark : cl.light}`}>
           <Empty>Релиз не найден</Empty>
           <Link className={cl.back} to='/anime/catalog'>
@@ -72,7 +74,7 @@ export const Release = () => {
 
   if (loading) {
     return (
-      <Content id={cl.content}>
+      <Content wide>
         <div className={`${cl.page} ${theme === 'dark' ? cl.dark : cl.light}`}>
           <Empty>Загружаем релиз…</Empty>
         </div>
@@ -82,7 +84,7 @@ export const Release = () => {
 
   if (error || !release) {
     return (
-      <Content id={cl.content}>
+      <Content wide>
         <div className={`${cl.page} ${theme === 'dark' ? cl.dark : cl.light}`}>
           {error ? <FormError>{error.message}</FormError> : <Empty>Релиз не найден</Empty>}
           <Link className={cl.back} to='/anime/catalog'>
@@ -101,7 +103,7 @@ export const Release = () => {
     progress && progress.duration > 0 ? Math.min(100, Math.round((progress.position / progress.duration) * 100)) : 0
 
   return (
-    <Content id={cl.content}>
+    <Content wide>
       <div className={`${cl.page} ${theme === 'dark' ? cl.dark : cl.light}`}>
         <Link className={cl.back} to='/anime/catalog'>
           ← Все аниме
@@ -139,28 +141,32 @@ export const Release = () => {
               </div>
             )}
 
-            <div className={cl.actions}>
-              {episodes.length > 0 ? (
-                <Link className={cl.watch} to={watchHref}>
-                  <span className={cl.playIcon} aria-hidden />
-                  {resumeEpisode ? `Продолжить с эпизода ${resumeEpisode.number}` : 'Смотреть'}
-                </Link>
-              ) : (
-                <span className={cl.watchDisabled}>Серий пока нет</span>
-              )}
-              {progress && progress.duration > 0 && (
-                <div className={cl.progress}>
-                  <span className={cl.progressText}>
-                    {progress.completed
-                      ? 'Просмотрено'
-                      : `${formatMediaTime(progress.position)} из ${formatMediaTime(progress.duration)}`}
-                  </span>
-                  <span className={cl.progressTrack} aria-hidden>
-                    <span style={{ width: `${progress.completed ? 100 : percent}%` }} />
-                  </span>
-                </div>
-              )}
-            </div>
+            {playback ? (
+              <div className={cl.actions}>
+                {episodes.length > 0 ? (
+                  <Link className={cl.watch} to={watchHref}>
+                    <span className={cl.playIcon} aria-hidden />
+                    {resumeEpisode ? `Продолжить с эпизода ${resumeEpisode.number}` : 'Смотреть'}
+                  </Link>
+                ) : (
+                  <span className={cl.watchDisabled}>Серий пока нет</span>
+                )}
+                {progress && progress.duration > 0 && (
+                  <div className={cl.progress}>
+                    <span className={cl.progressText}>
+                      {progress.completed
+                        ? 'Просмотрено'
+                        : `${formatMediaTime(progress.position)} из ${formatMediaTime(progress.duration)}`}
+                    </span>
+                    <span className={cl.progressTrack} aria-hidden>
+                      <span style={{ width: `${progress.completed ? 100 : percent}%` }} />
+                    </span>
+                  </div>
+                )}
+              </div>
+            ) : null}
+
+            <WatchLinks links={release.watchLinks} primary={!playback} />
 
             <AnimeListControls
               releaseId={release.id}
@@ -194,24 +200,39 @@ export const Release = () => {
           <div className={cl.episodes}>
             {episodes.map((episode) => {
               const active = progress?.episode.id === episode.id
-              return (
-                <Link
-                  key={episode.id}
-                  to={`/watch/${release.id}?episode=${episode.id}`}
-                  className={`${cl.episode} ${active ? cl.episodeActive : ''}`}
-                >
+              const body = (
+                <>
                   <span className={cl.episodeNumber}>{episode.number}</span>
                   <span className={cl.episodeBody}>
                     <span className={cl.episodeTitle}>{episode.title || `Эпизод ${episode.number}`}</span>
                     <span className={cl.episodeMeta}>
                       {formatDateTime(toTimestamp(episode.publishedAt))}
                       {episode.duration ? ` • ${episode.duration}` : ''}
-                      {episode.video ? '' : ' • без видео'}
+                      {playback && !episode.video ? ' • без видео' : ''}
                     </span>
                   </span>
-                  <span className={`${cl.episodePlay} ${episode.video ? '' : cl.episodeNoVideo}`}>
-                    {episode.video ? 'Смотреть' : 'Нет видео'}
-                  </span>
+                  {playback && (
+                    <span className={`${cl.episodePlay} ${episode.video ? '' : cl.episodeNoVideo}`}>
+                      {episode.video ? 'Смотреть' : 'Нет видео'}
+                    </span>
+                  )}
+                </>
+              )
+              // Просмотр выключен — серия только строка списка, без перехода в плеер
+              if (!playback) {
+                return (
+                  <div key={episode.id} className={`${cl.episode} ${cl.episodeStatic}`}>
+                    {body}
+                  </div>
+                )
+              }
+              return (
+                <Link
+                  key={episode.id}
+                  to={`/watch/${release.id}?episode=${episode.id}`}
+                  className={`${cl.episode} ${active ? cl.episodeActive : ''}`}
+                >
+                  {body}
                 </Link>
               )
             })}
@@ -242,5 +263,45 @@ export const Release = () => {
         )}
       </div>
     </Content>
+  )
+}
+
+type WatchLink = { title: string; url: string }
+
+/**
+ * «Где смотреть»: кнопки на легальные площадки, в том числе партнёрские. primary — главные кнопки
+ * страницы (когда своего плеера нет): первая ссылка выделена. rel="sponsored" — так поисковики
+ * понимают партнёрские ссылки; партнёрская программа узнаёт зрителя по меткам в самой ссылке.
+ */
+const WatchLinks = ({ links, primary }: { links: WatchLink[]; primary: boolean }) => {
+  if (links.length === 0) {
+    return primary ? (
+      <div className={cl.where}>
+        <span className={cl.whereLabel}>Где смотреть</span>
+        <span className={cl.watchDisabled}>Ссылок на просмотр пока нет</span>
+      </div>
+    ) : null
+  }
+  return (
+    <div className={cl.where}>
+      <span className={cl.whereLabel}>Где смотреть</span>
+      <div className={cl.whereLinks}>
+        {links.map((link, i) => (
+          <a
+            key={`${link.url}-${i}`}
+            className={primary && i === 0 ? cl.watch : cl.whereLink}
+            href={link.url}
+            target='_blank'
+            rel='noopener noreferrer sponsored'
+          >
+            {primary && i === 0 && <span className={cl.playIcon} aria-hidden />}
+            {link.title}
+            <span className={cl.whereArrow} aria-hidden>
+              ↗
+            </span>
+          </a>
+        ))}
+      </div>
+    </div>
   )
 }

@@ -336,3 +336,34 @@ extend type Mutation {
   "Пауза, перемотка или смена серии — остальные получат событие watchParty"
   syncWatchParty(code: String!, episodeId: Int!, position: Float!, paused: Boolean!): WatchParty!
 }
+
+# ---------- Где смотреть ----------
+
+"Ссылка на легальную площадку, где можно посмотреть релиз"
+type AnimeWatchLink {
+  "Название площадки на кнопке"
+  title: String!
+  url: String!
+}
+
+extend type AnimeRelease {
+  "Где смотреть: ссылки на легальные площадки (только на странице релиза)"
+  watchLinks: [AnimeWatchLink!]!
+}
+
+input AnimeWatchLinkInput {
+  title: String!
+  url: String!
+}
+
+extend type Query {
+  "Можно ли смотреть серии на сайте; false — только ссылки «Где смотреть»"
+  animePlayback: Boolean!
+  "Ссылки «Где смотреть» релиза для админки"
+  adminAnimeWatchLinks(releaseId: Int!): [AnimeWatchLink!]!
+}
+
+extend type Mutation {
+  "Заменить ссылки «Где смотреть» релиза (администратор)"
+  saveAnimeWatchLinks(releaseId: Int!, links: [AnimeWatchLinkInput!]!): [AnimeWatchLink!]!
+}

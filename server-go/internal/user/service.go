@@ -197,7 +197,11 @@ func (s *Service) startSession(ctx context.Context, q *userdb.Queries, id int, l
 
 // ---------- Регистрация и вход ----------
 
-func (s *Service) Register(ctx context.Context, email, pass, pass2 string) (Auth, error) {
+// PrivacyVersion — редакция политики и согласия на обработку персональных данных (дата публикации).
+// Совпадает с датой на страницах /privacy и /consent; хранится у пользователя вместе с датой согласия.
+const PrivacyVersion = "2026-11-22"
+
+func (s *Service) Register(ctx context.Context, email, pass, pass2 string, consent bool) (Auth, error) {
 	req := httpx.FromContext(ctx)
 	if err := s.limiter.Throttle(ctx, "registration", ratelimit.Registration, req.IP()); err != nil {
 		return Auth{}, err
@@ -208,6 +212,9 @@ func (s *Service) Register(ctx context.Context, email, pass, pass2 string) (Auth
 	}
 	if pass != pass2 {
 		return Auth{}, apperr.New("Пароли не совпадают")
+	}
+	if !consent {
+		return Auth{}, apperr.New("Нужно согласие на обработку персональных данных")
 	}
 	if err := ValidateEmail(ctx, email, true); err != nil {
 		return Auth{}, err
@@ -226,7 +233,8 @@ func (s *Service) Register(ctx context.Context, email, pass, pass2 string) (Auth
 	var auth Auth
 	err = db.InTx(ctx, s.db, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
-		row, err := q.InsertUser(ctx, userdb.InsertUserParams{Email: email, Pass: hash, Login: login, Avatar: avatar})
+		row, err := q.InsertUser(ctx, userdb.InsertUserParams{Email: email, Pass: hash, Login: login, Avatar: avatar,
+			ConsentVersion: PrivacyVersion})
 		if db.IsUniqueViolation(err) {
 			return apperr.New("E-mail занят")
 		}

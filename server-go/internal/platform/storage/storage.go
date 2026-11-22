@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"anidale/internal/platform/apperr"
+	"anidale/internal/platform/seal"
 )
 
 // MaxUserFile — один файл от пользователя: 2 ГБ. Больше не влезает в размер файла в базе (integer)
@@ -24,6 +25,9 @@ type Root struct {
 	dir string
 	log *slog.Logger
 	s3  *remote
+	// keys и sealedDirs — шифрование файлов (sealed.go)
+	keys       *seal.Keys
+	sealedDirs []string
 }
 
 func New(dir string, log *slog.Logger) *Root { return &Root{dir: dir, log: log} }

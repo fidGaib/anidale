@@ -7,6 +7,8 @@ package fileaccess
 
 import (
 	"context"
+	"errors"
+	"log/slog"
 	"mime"
 	"net"
 	"net/http"
@@ -48,8 +50,26 @@ type Service struct {
 	communities *community.Access
 	posts       PostVisibility
 
+	// animeVideo — отдавать видео серий (ANIME_PLAYBACK); выключено — только постеры и кадры
+	animeVideo bool
+
 	mu        sync.Mutex
 	decisions map[string]decision
+}
+
+// SetAnimeVideo разрешает отдавать видео серий аниме.
+func (s *Service) SetAnimeVideo(on bool) { s.animeVideo = on }
+
+// animeVideoFile — файл видео серии: HLS-каталог, плейлист, сегмент или целый ролик.
+func animeVideoFile(rel string) bool {
+	if strings.HasPrefix(rel, "anime/hls/") {
+		return true
+	}
+	switch strings.ToLower(path.Ext(rel)) {
+	case ".mp4", ".webm", ".mkv", ".mov", ".m3u8", ".m4s", ".ts":
+		return true
+	}
+	return false
 }
 
 func NewService(pool *pgxpool.Pool, users *user.Service, communities *community.Access, posts PostVisibility) *Service {
@@ -85,6 +105,11 @@ func (s *Service) Allowed(ctx context.Context, rel string, viewer int) bool {
 	if err != nil {
 		return false
 	}
+	// Отказ по вложению сообщения не запоминаем: файл могут переслать человеку через секунду,
+	// и он должен открыться сразу, а не через 30 секунд. Проверка — один запрос по индексу.
+	if !ok && strings.HasPrefix(rel, "messages/") {
+		return false
+	}
 	s.mu.Lock()
 	if len(s.decisions) > 5000 {
 		s.decisions = map[string]decision{}
@@ -100,6 +125,9 @@ func (s *Service) decide(ctx context.Context, rel string, viewer int) (bool, err
 	if dir == "anime" && len(parts) > 1 && parts[1] == "incoming" {
 		return false, nil // загрузки, ещё не привязанные к серии
 	}
+	if dir == "anime" && !s.animeVideo && animeVideoFile(rel) {
+		return false, nil // просмотр серий на сайте выключен
+	}
 	if PublicDirs[dir] {
 		return true, nil
 	}
@@ -114,11 +142,7 @@ func (s *Service) decide(ctx context.Context, rel string, viewer int) (bool, err
 		if viewer == 0 {
 			return false, nil
 		}
-		row, err := s.q.MessageFileParticipants(ctx, []string{rel, stem(rel)})
-		if err != nil {
-			return notFound(err)
-		}
-		return row.UserAId == viewer || row.UserBId == viewer, nil
+		return s.q.MessageFileVisible(ctx, fileaccessdb.MessageFileVisibleParams{Names: []string{rel, stem(rel)}, Viewer: viewer})
 	case "posts":
 		postID, err := s.q.PostImageByStem(ctx, stem(rel))
 		if err != nil {
@@ -226,6 +250,11 @@ func (s *Service) FileHandler(files *storage.Root) http.Handler {
 			http.NotFound(w, r)
 			return
 		}
+		// Вложения сообщений (у файлов нет расширения): отдаёт только сервер, расшифровывая; каталог Open не откроет
+		if files.Sealed(rel) {
+			serveSealed(w, r, files, rel)
+			return
+		}
 		// Каталоги не листаем: у файла в пути всегда есть точка-расширение
 		if path.Ext(rel) == "" {
 			http.NotFound(w, r)
@@ -241,4 +270,29 @@ func (s *Service) FileHandler(files *storage.Root) http.Handler {
 		r2.URL.Path = "/" + rel
 		server.ServeHTTP(w, r2)
 	})
+}
+
+// serveSealed отдаёт зашифрованный файл (вложение сообщения): сервер расшифровывает его на лету,
+// с поддержкой Range. Прямой ссылки на бакет нет ни у кого — только через проверку прав выше.
+func serveSealed(w http.ResponseWriter, r *http.Request, files *storage.Root, rel string) {
+	c, err := files.Open(r.Context(), rel)
+	if err != nil {
+		if !errors.Is(err, storage.ErrNoFile) {
+			slog.Default().Error("не удалось открыть зашифрованный файл", "file", rel, "err", err)
+		}
+		http.NotFound(w, r)
+		return
+	}
+	defer c.Close()
+	ctype := mime.TypeByExtension(path.Ext(rel))
+	if ctype == "" {
+		// Вложение без расширения — только скачивание, браузер не должен угадывать тип
+		ctype = "application/octet-stream"
+	}
+	h := w.Header()
+	h.Set("Content-Type", ctype)
+	h.Set("X-Content-Type-Options", "nosniff")
+	// Файл виден только участникам диалога: общим кэшам (прокси, CDN) хранить его нельзя
+	h.Set("Cache-Control", "private, max-age=86400")
+	http.ServeContent(w, r, "", c.ModTime, c)
 }

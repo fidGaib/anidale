@@ -18,9 +18,11 @@ SELECT "postId", "communityId" FROM "Music" WHERE file = $1 LIMIT 1;
 -- name: ArticleByImage :one
 SELECT "postId" FROM "Article" WHERE cover = $1 OR "coverSmall" = $1 OR content LIKE '%' || $1 || '%' LIMIT 1;
 
--- Вложение сообщения видят только двое участников диалога.
--- name: MessageFileParticipants :one
-SELECT c."userAId", c."userBId"
-FROM "Attachment" a JOIN "Message" m ON m.id = a."messageId" JOIN "Conversation" c ON c.id = m."conversationId"
-WHERE a.file = ANY(sqlc.arg(names)::text[]) OR a.thumb = ANY(sqlc.arg(names)::text[]) OR a.high = ANY(sqlc.arg(names)::text[])
-LIMIT 1;
+-- Вложение сообщения видят только участники диалога. Пересланный файл общий для нескольких диалогов:
+-- достаточно быть участником любого из них.
+-- name: MessageFileVisible :one
+SELECT EXISTS (
+  SELECT 1 FROM "Attachment" a JOIN "Message" m ON m.id = a."messageId" JOIN "Conversation" c ON c.id = m."conversationId"
+  WHERE (a.file = ANY(sqlc.arg(names)::text[]) OR a.thumb = ANY(sqlc.arg(names)::text[]) OR a.high = ANY(sqlc.arg(names)::text[]))
+    AND (c."userAId" = sqlc.arg(viewer)::int OR c."userBId" = sqlc.arg(viewer)::int)
+);

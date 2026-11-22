@@ -1,0 +1,98 @@
+// Сервис render: серверная отрисовка отдельных блоков страницы на Rust (Dioxus SSR).
+//
+// Данные готовит Go-сервер: он ходит в базу, проверяет права и собирает адреса файлов. Сюда приходит
+// уже видимое гостю содержимое, обратно — HTML-фрагмент, который Go вставляет в index.html до загрузки React.
+// Гидрации нет: React при запуске заменяет фрагмент своим интерфейсом.
+syntax = "proto3";
+
+package render.v1;
+
+option go_package = "anidale/internal/platform/renderpb;renderpb";
+
+service Render {
+  // Пост для ссылки /feed?post=<id>: карточка с автором, текстом, картинками и счётчиками.
+  rpc Post(PostCard) returns (Fragment);
+  // Релиз аниме (/anime/<id>) и страница серии (/watch/<id>?episode=N): постер, описание, факты, список серий.
+  rpc Release(ReleaseCard) returns (Fragment);
+  // Статья (/article/<id>): заголовок, автор, обложка и блоки текста.
+  rpc Article(ArticleCard) returns (Fragment);
+}
+
+message PostCard {
+  int64 id = 1;
+  // Автор: человек или сообщество (тогда author_url ведёт на сообщество).
+  string author = 2;
+  string author_url = 3;
+  string avatar_url = 4;
+  string text = 5;
+  // Дата в ISO 8601 (для <time datetime>) и подписью для человека.
+  string date_iso = 6;
+  string date_label = 7;
+  repeated Image images = 8;
+  int32 likes = 9;
+  int32 comments = 10;
+  int32 views = 11;
+  int32 reposts = 12;
+  int32 videos = 13;
+  int32 tracks = 14;
+  // Статья, прикреплённая к посту: заголовок и ссылка; пусто — статьи нет.
+  string article_title = 15;
+  string article_url = 16;
+  // Адрес самого поста (для ссылки «Открыть»).
+  string url = 17;
+}
+
+message Image {
+  string url = 1;
+  bool vertical = 2;
+}
+
+message Fragment {
+  string html = 1;
+}
+
+message ReleaseCard {
+  int64 id = 1;
+  string title = 2;
+  string original_title = 3;
+  string description = 4;
+  string poster_url = 5;
+  // Короткие факты: «2026», «Осень», «ТВ», «12+», «Онгоинг».
+  repeated string facts = 6;
+  repeated string genres = 7;
+  repeated EpisodeLink episodes = 8;
+  // Номер серии для страницы просмотра; 0 — страница релиза.
+  int32 current_episode = 9;
+  // Описание текущей серии (на странице просмотра), может быть пустым.
+  string episode_description = 10;
+  // Ссылка на страницу релиза (с /watch — «назад к релизу»).
+  string release_url = 11;
+}
+
+message EpisodeLink {
+  int32 number = 1;
+  string title = 2;
+  string url = 3;
+  string duration = 4;
+}
+
+message ArticleCard {
+  int64 id = 1;
+  string title = 2;
+  string author = 3;
+  string author_url = 4;
+  string avatar_url = 5;
+  string cover_url = 6;
+  string date_iso = 7;
+  string date_label = 8;
+  repeated Block blocks = 9;
+}
+
+// Блок статьи: p — абзац, h — подзаголовок, quote — цитата, list — список (items), image — картинка (image_url, caption).
+message Block {
+  string type = 1;
+  string text = 2;
+  repeated string items = 3;
+  string image_url = 4;
+  string caption = 5;
+}

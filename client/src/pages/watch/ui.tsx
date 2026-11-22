@@ -1,24 +1,36 @@
 import { useMutation, useQuery } from '@apollo/client'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
-import { useDarkModeStore } from '@/shared/lib/theme'
+import { VideoPlayer, usePlayerStore } from '@/entities/player'
 import { useRefreshStore } from '@/entities/session'
 import { EpisodeComments } from '@/features/episode-comments'
 import { WatchPartyPanel } from '@/features/watch-party'
-import { VideoPlayer, usePlayerStore } from '@/entities/player'
 import { storageUrl } from '@/shared/config'
 import Content from '@/shared/content'
-import { ANIME_RELEASE, ANIME_WATCH_PROGRESS, SAVE_ANIME_WATCH_PROGRESS } from '@/shared/graphql/schema'
+import { ANIME_PLAYBACK, ANIME_RELEASE, ANIME_WATCH_PROGRESS, SAVE_ANIME_WATCH_PROGRESS } from '@/shared/graphql/schema'
 import { imageUrl } from '@/shared/lib/image-source'
+import { useDarkModeStore } from '@/shared/lib/theme'
 import { formatDateTime, formatMediaTime, toTimestamp } from '@/shared/lib/time'
 import { pickEpisodeSource } from '@/shared/lib/video-source'
 import { Empty, FormError } from '@/shared/ui/notice'
 
 import cl from './ui.module.css'
 
-/** Страница просмотра: плеер выбранной серии и список всех вышедших серий релиза. */
+/**
+ * Просмотр выключен на сервере (ANIME_PLAYBACK) — плеера нет, ведём на страницу релиза с кнопками
+ * «Где смотреть». Так продолжают работать старые ссылки: из уведомлений, поиска и закладок.
+ */
 export const Watch = () => {
+  const { id } = useParams()
+  const { data, loading } = useQuery(ANIME_PLAYBACK, { fetchPolicy: 'cache-first' })
+  if (loading && !data) return null
+  if (data?.animePlayback !== true) return <Navigate to={Number(id) > 0 ? `/anime/${Number(id)}` : '/anime'} replace />
+  return <WatchPlayer />
+}
+
+/** Страница просмотра: плеер выбранной серии и список всех вышедших серий релиза. */
+const WatchPlayer = () => {
   const { id } = useParams()
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
@@ -121,7 +133,7 @@ export const Watch = () => {
   if (!validRelease) return <NotFoundRelease />
   if (loading) {
     return (
-      <Content id={cl.content}>
+      <Content wide>
         <div className={`${cl.page} ${theme === 'dark' ? cl.dark : cl.light}`}>
           <Empty>Загружаем релиз…</Empty>
         </div>
@@ -130,7 +142,7 @@ export const Watch = () => {
   }
   if (error || !release) {
     return (
-      <Content id={cl.content}>
+      <Content wide>
         <div className={`${cl.page} ${theme === 'dark' ? cl.dark : cl.light}`}>
           {error ? <FormError>{error.message}</FormError> : <Empty>Релиз не найден</Empty>}
           <Link className={cl.back} to='/anime'>
@@ -148,7 +160,7 @@ export const Watch = () => {
     : release.title
 
   return (
-    <Content id={cl.content}>
+    <Content wide>
       <div className={`${cl.page} ${theme === 'dark' ? cl.dark : cl.light}`}>
         <Link className={cl.back} to={`/anime/${releaseId}`}>
           ← Страница релиза
@@ -270,7 +282,7 @@ export const Watch = () => {
 }
 
 const NotFoundRelease = () => (
-  <Content id={cl.content}>
+  <Content wide>
     <div className={cl.page}>
       <Empty>Релиз не найден</Empty>
       <Link className={cl.back} to='/anime'>

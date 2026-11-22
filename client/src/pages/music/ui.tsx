@@ -145,7 +145,7 @@ export const Music = () => {
   }
 
   return (
-    <Content id={cl.content}>
+    <Content wide>
       <div className={`${cl.page} ${theme === 'dark' ? cl.dark : cl.light}`}>
         <header className={cl.hero}>
           <div>
