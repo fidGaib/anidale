@@ -2,12 +2,14 @@ package media
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"io"
 	"log/slog"
 	"sync/atomic"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
@@ -35,6 +37,7 @@ type Client struct {
 	files       *storage.Root
 	log         *slog.Logger
 	warnedProbe atomic.Bool
+	cache       *pgxpool.Pool // nil — без кэша готовых картинок (cache.go)
 }
 
 // Dial не ждёт соединения: media может запуститься позже, вызовы подключатся сами.
@@ -68,14 +71,18 @@ func (s SavedImage) Paths() []string { return []string{s.Medium, s.Small} }
 
 // SaveImage сохраняет загрузку в каталог dir ("posts/") в webp и AVIF разных размеров.
 func (c *Client) SaveImage(ctx context.Context, src io.Reader, dir string, avatar bool) (SavedImage, error) {
-	img, temp, err := c.process(ctx, src, dir, avatar)
-	if temp != "" {
-		c.files.Remove(temp, "")
+	p, err := c.process(ctx, src, dir, avatar)
+	if p.temp != "" {
+		c.files.Remove(p.temp, "")
 	}
-	if err == nil {
-		err = c.publish(ctx, img)
+	if err != nil || p.hit {
+		return p.img, err
 	}
-	return img, err
+	if err := c.publish(ctx, p.img); err != nil {
+		return p.img, err
+	}
+	c.remember(ctx, p.key, p.img)
+	return p.img, nil
 }
 
 // publish отправляет готовую картинку (все размеры и оригинал) в бакет, если он подключён.
@@ -89,37 +96,69 @@ func (c *Client) publish(ctx context.Context, img SavedImage) error {
 // SaveOriginal — как SaveImage, но исходный файл тоже остаётся, байт в байт: его открывают по клику
 // в полном качестве. Лежит рядом с medium и наследует его права доступа.
 func (c *Client) SaveOriginal(ctx context.Context, src io.Reader, dir string) (SavedImage, error) {
-	img, temp, err := c.process(ctx, src, dir, false)
+	p, err := c.process(ctx, src, dir, false)
 	if err != nil {
-		if temp != "" {
-			c.files.Remove(temp, "")
+		if p.temp != "" {
+			c.files.Remove(p.temp, "")
 		}
-		return img, err
+		return p.img, err
 	}
-	original := img.Medium + "-orig." + originalExt(img.Type)
-	if err := c.files.Move(temp, original); err != nil {
-		c.files.Remove(temp, "")
+	img := p.img
+	img.Original = img.Medium + "-orig." + originalExt(img.Type)
+	// Из кэша: сжатые файлы уже есть; оригинал — тот же исходник байт в байт, если он уже лежит — не нужен
+	if p.hit {
+		if ok, err := c.files.Exists(ctx, img.Original); err == nil && ok {
+			c.files.Remove(p.temp, "")
+			return img, nil
+		}
+	}
+	if err := c.files.Move(p.temp, img.Original); err != nil {
+		c.files.Remove(p.temp, "")
 		return SavedImage{}, err
 	}
-	img.Original = original
-	return img, c.publish(ctx, img)
+	if err := c.publish(ctx, img); err != nil {
+		return img, err
+	}
+	if !p.hit {
+		c.remember(ctx, p.key, img)
+	}
+	return img, nil
 }
 
-// process пишет загрузку во временный файл и отдаёт его media. temp — путь временного файла (удаляет вызывающий).
-func (c *Client) process(ctx context.Context, src io.Reader, dir string, avatar bool) (SavedImage, string, error) {
+// processed — результат process. temp — временный файл с исходником (удаляет вызывающий);
+// hit — картинка взята из кэша: media не вызывался, файлы уже в хранилище; key — ключ кэша.
+type processed struct {
+	img  SavedImage
+	temp string
+	key  string
+	hit  bool
+}
+
+// process пишет загрузку во временный файл и отдаёт его media — или берёт готовый результат из кэша.
+func (c *Client) process(ctx context.Context, src io.Reader, dir string, avatar bool) (processed, error) {
 	anyFile := func([]byte) (storage.Format, bool) { return storage.Format{}, true }
-	saved, err := c.files.Save(src, tempDir, storage.MaxUserFile, anyFile, errTooBig.Error(), "Не удалось сохранить картинку")
+	// sha256 считается на лету, пока файл пишется на диск: повторно читать его не нужно
+	sum := sha256.New()
+	saved, err := c.files.Save(io.TeeReader(src, sum), tempDir, storage.MaxUserFile, anyFile, errTooBig.Error(), "Не удалось сохранить картинку")
 	if err != nil {
-		return SavedImage{}, "", err
+		return processed{}, err
+	}
+	p := processed{temp: saved.File, key: c.cacheKey(sum.Sum(nil), dir, avatar)}
+	if img, ok := c.cached(ctx, p.key); ok {
+		img.OriginalSize = saved.Size
+		p.img, p.hit = img, true
+		c.log.Info("картинка из кэша: сжимать не нужно", "medium", img.Medium)
+		return p, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
 	res, err := c.api.SaveImage(ctx, &mediapb.SaveImageRequest{Source: saved.File, Dir: dir, Avatar: avatar})
 	if err != nil {
-		return SavedImage{}, saved.File, c.publicError(err, "картинка")
+		return p, c.publicError(err, "картинка")
 	}
-	return SavedImage{Medium: res.Medium, Small: res.Small, Vertical: res.Vertical, Type: res.Type,
-		Width: int(res.Width), Height: int(res.Height), OriginalSize: saved.Size}, saved.File, nil
+	p.img = SavedImage{Medium: res.Medium, Small: res.Small, Vertical: res.Vertical, Type: res.Type,
+		Width: int(res.Width), Height: int(res.Height), OriginalSize: saved.Size}
+	return p, nil
 }
 
 // originalExt — расширение оригинала по формату, который определил media (не по имени от клиента).

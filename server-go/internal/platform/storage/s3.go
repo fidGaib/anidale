@@ -198,6 +198,31 @@ func (r *Root) uploadAll(ctx context.Context, rels []string) error {
 	return g.Wait()
 }
 
+// Exists — есть ли файл на диске или в бакете.
+func (r *Root) Exists(ctx context.Context, rel string) (bool, error) {
+	clean := Clean(rel)
+	if clean == "" {
+		return false, nil
+	}
+	if _, err := os.Stat(r.Full(clean)); err == nil {
+		return true, nil
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return false, err
+	}
+	if r.s3 == nil {
+		return false, nil
+	}
+	_, err := r.s3.c.StatObject(ctx, r.bucketFor(clean), clean, minio.StatObjectOptions{})
+	if err == nil {
+		return true, nil
+	}
+	// На HEAD бакет отвечает без тела, поэтому смотрим и на код ответа
+	if resp := minio.ToErrorResponse(err); resp.Code == "NoSuchKey" || resp.StatusCode == 404 {
+		return false, nil
+	}
+	return false, err
+}
+
 // PublishImage — Publish для картинок по путям без расширения: webp, AVIF, варианты и оригинал.
 // Все файлы всех картинок уходят одним параллельным заходом.
 func (r *Root) PublishImage(ctx context.Context, stems ...string) error {

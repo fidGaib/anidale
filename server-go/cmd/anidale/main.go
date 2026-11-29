@@ -128,6 +128,7 @@ func run() error {
 		return err
 	}
 	defer images.Close()
+	images.UseCache(pool)
 	mailer := mail.New(cfg.SMTP, cfg.ClientURL, log)
 	users := user.NewService(cfg, pool, limiter, mailer, log)
 	users.SetImages(images, files)

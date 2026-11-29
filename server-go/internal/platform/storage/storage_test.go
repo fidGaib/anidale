@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"context"
 	"io"
 	"log/slog"
 	"os"
@@ -37,6 +38,19 @@ func TestRemoveImageTakesOriginal(t *testing.T) {
 	}
 	if !exists(r, "posts/ab/abcd-orig.png") {
 		t.Error("удалён оригинал другой картинки")
+	}
+}
+
+// Без бакета Exists смотрит только на диск и не выпускает путь за пределы хранилища.
+func TestExistsOnDisk(t *testing.T) {
+	r := New(t.TempDir(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	write(t, r, "posts/ab/abc.webp")
+	ctx := context.Background()
+	for rel, want := range map[string]bool{"posts/ab/abc.webp": true, "posts/ab/abd.webp": false, "../x": false, "": false} {
+		got, err := r.Exists(ctx, rel)
+		if err != nil || got != want {
+			t.Errorf("Exists(%q) = %v, %v; ждали %v", rel, got, err, want)
+		}
 	}
 }
 
