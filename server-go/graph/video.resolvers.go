@@ -46,3 +46,8 @@ func (r *queryResolver) VideosCount(ctx context.Context, id int) (int, error) {
 func (r *queryResolver) GetSavedVideos(ctx context.Context, limit *int, offset *int) ([]content.Video, error) {
 	return r.Videos.Saved(ctx, limit, offset)
 }
+
+// VideoUpload is the resolver for the videoUpload field.
+func (r *queryResolver) VideoUpload(ctx context.Context) (bool, error) {
+	return r.Videos.Uploads(), nil
+}

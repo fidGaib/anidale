@@ -5,6 +5,7 @@ import { useRefreshStore } from '@/entities/session'
 import { MusicPicker } from '@/features/music'
 import { VideoPicker } from '@/features/video-upload'
 import { CREATE_POST } from '@/shared/graphql/schema'
+import { useVideoUpload } from '@/shared/lib/video-upload'
 import { Btn } from '@/shared/ui/btn'
 import { DeleteIcon } from '@/shared/ui/delete-icon'
 import { Dialog } from '@/shared/ui/dialog'
@@ -72,6 +73,9 @@ export const PostDialog = ({
   const input = useRef<HTMLInputElement>(null)
   const textarea = useRef<HTMLTextAreaElement>(null)
   const [dragging, setDragging] = useState(false)
+  // Загрузка видео выключена на сервере (VIDEO_UPLOAD): к записи можно приложить только фото
+  const videoUpload = useVideoUpload()
+  const [videoRefused, setVideoRefused] = useState(false)
   const [emojiOpen, setEmojiOpen] = useState(false)
 
   const hasMedia = images.length + videos.length > 0
@@ -85,7 +89,8 @@ export const PostDialog = ({
     const photos = files.filter((f) => f.type.startsWith('image/'))
     const clips = files.filter((f) => f.type.startsWith('video/'))
     if (photos.length) void setFiles(photos)
-    if (clips.length) setVideoFiles(clips)
+    setVideoRefused(clips.length > 0 && !videoUpload)
+    if (clips.length && videoUpload) setVideoFiles(clips)
   }
 
   const onDrop = (e: DragEvent) => {
@@ -116,7 +121,8 @@ export const PostDialog = ({
     }
   }
 
-  const message = errorCreate || error?.message
+  const message =
+    errorCreate || error?.message || (videoRefused ? 'Загрузка видео временно отключена — можно приложить только фото' : '')
 
   return (
     <Dialog
@@ -140,7 +146,7 @@ export const PostDialog = ({
         type='file'
         multiple
         hidden
-        accept='image/*,video/*'
+        accept={videoUpload ? 'image/*,video/*' : 'image/*'}
         onChange={(e) => {
           if (e.target.files) addFiles(e.target.files)
           e.target.value = ''
@@ -181,7 +187,7 @@ export const PostDialog = ({
           onDrop={onDrop}
         >
           <span className={cl.dropIcon}>⭡</span>
-          <b>Добавьте фото или видео</b>
+          <b>{videoUpload ? 'Добавьте фото или видео' : 'Добавьте фото'}</b>
           <Btn variant='primary' onClick={() => input.current?.click()}>
             Загрузить с устройства
           </Btn>

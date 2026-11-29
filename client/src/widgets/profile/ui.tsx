@@ -14,6 +14,7 @@ import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
 import { openPhotos } from '@/shared/lib/photo-viewer'
 import { formatLastSeen, toTimestamp } from '@/shared/lib/time'
+import { useVideoUpload } from '@/shared/lib/video-upload'
 import ButtonUI from '@/shared/ui/button'
 import { ContextMenu, ContextMenuItem } from '@/shared/ui/context-menu'
 
@@ -44,6 +45,7 @@ export const ArtWork = () => {
   const id = parseInt(params.id || '')
   const navigate = useNavigate()
   const { data } = useQuery(PROFILE, { variables: { id }, fetchPolicy: 'network-only' })
+  const videoUpload = useVideoUpload()
   const user = {
     login: data?.getUser?.login,
     avatar: data?.getUser?.avatar,
@@ -284,7 +286,7 @@ export const ArtWork = () => {
               {isOwn && (
                 <CreateButton
                   onPost={() => setComposerOpen(true)}
-                  onVideo={() => setVideoDialog(true)}
+                  onVideo={videoUpload ? () => setVideoDialog(true) : undefined}
                   onOpenTab={isLayout}
                 />
               )}
@@ -308,7 +310,7 @@ export const ArtWork = () => {
               key={videosKey}
               id={id}
               isOwn={isOwn}
-              onAdd={() => setVideoDialog(true)}
+              onAdd={videoUpload ? () => setVideoDialog(true) : undefined}
               onCountChange={(delta) => setVideosDelta((value) => value + delta)}
             />
           )}
@@ -322,7 +324,7 @@ export const ArtWork = () => {
           />
         </aside>
       </div>
-      {isOwn && videoDialog && (
+      {isOwn && videoUpload && videoDialog && (
         <VideoUploadDialog
           onClose={() => setVideoDialog(false)}
           onUploaded={(count) => {

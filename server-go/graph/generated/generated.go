@@ -607,6 +607,7 @@ type ComplexityRoot struct {
 		SearchMessages           func(childComplexity int, userID int, query string, beforeID *int, limit int) int
 		StoryViewers             func(childComplexity int, id int) int
 		UnreadNotificationsCount func(childComplexity int) int
+		VideoUpload              func(childComplexity int) int
 		VideosCount              func(childComplexity int, id int) int
 		WatchParty               func(childComplexity int, code string) int
 	}
@@ -917,6 +918,7 @@ type QueryResolver interface {
 	GetAllVideos(ctx context.Context, limit *int, offset *int) ([]content.Video, error)
 	VideosCount(ctx context.Context, id int) (int, error)
 	GetSavedVideos(ctx context.Context, limit *int, offset *int) ([]content.Video, error)
+	VideoUpload(ctx context.Context) (bool, error)
 }
 
 // endregion ************************** generated!.gotpl **************************
@@ -4275,6 +4277,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.UnreadNotificationsCount(childComplexity), true
+	case "Query.videoUpload":
+		if e.ComplexityRoot.Query.VideoUpload == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.VideoUpload(childComplexity), true
 	case "Query.videosCount":
 		if e.ComplexityRoot.Query.VideosCount == nil {
 			break
@@ -6120,6 +6128,8 @@ extend type Query {
   videosCount(id: Int!): Int!
   "Сохранённые видео текущего пользователя, недавно сохранённые сверху"
   getSavedVideos(limit: Int, offset: Int): [Video!]!
+  "Можно ли сейчас загружать видео (VIDEO_UPLOAD). Выключено — кнопки загрузки скрыты"
+  videoUpload: Boolean!
 }
 
 extend type Mutation {
@@ -24008,6 +24018,29 @@ func (ec *executionContext) fieldContext_Query_getSavedVideos(ctx context.Contex
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_videoUpload(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_videoUpload(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().VideoUpload(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_videoUpload(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Query", field, true, true, "Boolean")
+}
+
 func (ec *executionContext) _Query___type(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -32273,6 +32306,12 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				true, true,
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_getSavedVideos(ctx, field)
+				})
+		case "videoUpload":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_videoUpload(ctx, field)
 				})
 		case "__type":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {

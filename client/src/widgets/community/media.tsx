@@ -100,7 +100,7 @@ export const CommunityPhotos = ({ id, canAdd }: { id: number; canAdd: boolean })
 }
 
 /** Вкладка «Видео» сообщества: альбом и ролики из записей. Добавляет администратор через окно загрузки. */
-export const CommunityVideos = ({ id, canAdd, onAdd }: { id: number; canAdd: boolean; onAdd: () => void }) => {
+export const CommunityVideos = ({ id, canAdd, onAdd }: { id: number; canAdd: boolean; onAdd?: () => void }) => {
   const { data, loading, error, fetchMore } = useQuery(COMMUNITY_VIDEOS, {
     variables: { id, limit: PAGE, offset: 0 },
     fetchPolicy: 'network-only',
@@ -110,7 +110,7 @@ export const CommunityVideos = ({ id, canAdd, onAdd }: { id: number; canAdd: boo
 
   return (
     <div className={`playground ${cl.wrap}`}>
-      {canAdd && (
+      {canAdd && onAdd && (
         <div className={cl.toolbar}>
           <Btn variant='primary' onClick={onAdd}>
             ＋ Добавить видео

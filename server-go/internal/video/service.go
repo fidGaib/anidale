@@ -43,7 +43,18 @@ type Service struct {
 	files       *storage.Root
 	transcoder  Nudger
 	hashes      *filehash.Index // nil — одинаковые ролики хранятся копиями
+	// uploads — можно загружать новые видео (VIDEO_UPLOAD). Выключено — уже загруженные смотрятся как раньше
+	uploads bool
 }
+
+// ErrUploadsOff — загрузка видео выключена на этом сервере.
+var ErrUploadsOff = apperr.New("Загрузка видео временно отключена")
+
+// SetUploads разрешает загрузку новых видео.
+func (s *Service) SetUploads(on bool) { s.uploads = on }
+
+// Uploads — можно ли сейчас загружать видео.
+func (s *Service) Uploads() bool { return s != nil && s.uploads }
 
 // Nudger — очередь сжатия видео: новое видео начинает сжиматься сразу.
 type Nudger interface{ Nudge() }
@@ -182,6 +193,9 @@ func (s *Service) SetHashes(x *filehash.Index) { s.hashes = x }
 
 // Store сохраняет видео (до 2 ГБ) в videos/. Формат — по содержимому.
 func (s *Service) Store(ctx context.Context, src io.Reader, name string) (Stored, error) {
+	if !s.Uploads() {
+		return Stored{}, ErrUploadsOff
+	}
 	saved, err := s.files.Save(src, "videos", MaxSize,
 		func(head []byte) (storage.Format, bool) {
 			f, ok := media.Detect(head)

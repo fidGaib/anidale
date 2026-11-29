@@ -100,3 +100,9 @@ export const ALL_VIDEOS = graphql(`
     }
   }
 `)
+
+export const VIDEO_UPLOAD = graphql(`
+  query VIDEO_UPLOAD {
+    videoUpload
+  }
+`)

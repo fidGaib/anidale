@@ -173,6 +173,10 @@ func run() error {
 	animeService.SetRealtime(hub)
 	videos := video.NewService(pool, users, communities, limiter, files)
 	videos.SetTranscoder(transcoder)
+	videos.SetUploads(cfg.VideoUpload)
+	if !cfg.VideoUpload {
+		log.Info("загрузка видео пользователями выключена (VIDEO_UPLOAD=on — включить)")
+	}
 	tracks := music.NewService(pool, rdb, users, communities, notifications, files, log)
 	photos := photo.NewService(pool, users, communities, files, images, limiter)
 	posts := post.NewService(pool, users, communities, notifications, limiter, files,

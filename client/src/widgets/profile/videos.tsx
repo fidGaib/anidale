@@ -35,8 +35,8 @@ type Album = 'all' | 'saved'
 interface Props {
   id: number
   isOwn: boolean
-  /** Открыть окно загрузки нового видео. */
-  onAdd: () => void
+  /** Открыть окно загрузки нового видео; нет — загрузка выключена, плитки «Добавить видео» нет. */
+  onAdd?: () => void
   /** Изменение числа видео для счётчика профиля: -1 после удаления. */
   onCountChange: (delta: number) => void
 }
@@ -163,7 +163,7 @@ export const ProfileVideos = ({ id, isOwn, onAdd, onCountChange }: Props) => {
         </div>
       ) : (
         <div className={cl.grid}>
-          {isOwn && album === 'all' && (
+          {isOwn && album === 'all' && onAdd && (
             <>
               <button type='button' className={`${cl.tile} ${cl.add}`} onClick={onAdd} title='Добавить видео'>
                 <ImageLoading src='/icons/video.svg' className={cl.addIcon} />

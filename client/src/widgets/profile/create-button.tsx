@@ -9,8 +9,8 @@ import cl from './create-button.module.css'
 interface Props {
   /** Открыть окно «Новый пост». */
   onPost: () => void
-  /** Открыть окно «Новое видео». */
-  onVideo: () => void
+  /** Открыть окно «Новое видео»; нет — загрузка видео выключена, пункта в меню нет. */
+  onVideo?: () => void
   /** Перейти на полную вкладку профиля (2 — музыка, 3 — видео, 4 — фото): там есть добавление. */
   onOpenTab: (layout: number) => void
 }
@@ -27,7 +27,7 @@ export const CreateButton = ({ onPost, onVideo, onOpenTab }: Props) => {
     { label: 'История', svg: '/icons/arts.svg', onClick: () => openStoryPicker.current?.() },
     { label: 'Статья', svg: '/icons/edit.svg', onClick: () => navigate('/article/new') },
     { label: 'Фото', svg: '/icons/add_photo.svg', onClick: () => onOpenTab(4) },
-    { label: 'Видео', svg: '/icons/video.svg', onClick: onVideo },
+    ...(onVideo ? [{ label: 'Видео', svg: '/icons/video.svg', onClick: onVideo }] : []),
     { label: 'Музыка', svg: '/icons/music.svg', onClick: () => onOpenTab(2) },
   ]
 

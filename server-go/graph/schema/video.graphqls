@@ -30,6 +30,8 @@ extend type Query {
   videosCount(id: Int!): Int!
   "Сохранённые видео текущего пользователя, недавно сохранённые сверху"
   getSavedVideos(limit: Int, offset: Int): [Video!]!
+  "Можно ли сейчас загружать видео (VIDEO_UPLOAD). Выключено — кнопки загрузки скрыты"
+  videoUpload: Boolean!
 }
 
 extend type Mutation {

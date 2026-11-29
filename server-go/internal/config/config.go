@@ -59,6 +59,9 @@ type Config struct {
 	// AnimePlayback — серии аниме можно смотреть на сайте (ANIME_PLAYBACK=on). По умолчанию выключено:
 	// без прав на серии каталог работает со ссылками «Где смотреть», а видео не отдаётся.
 	AnimePlayback bool
+	// VideoUpload — пользователи могут загружать видео (VIDEO_UPLOAD=on). По умолчанию выключено:
+	// на маленьком сервере без отдельной машины для видео загрузки не принимаются, старые ролики смотрятся.
+	VideoUpload bool
 }
 
 type SMTP struct {
@@ -95,6 +98,7 @@ func Load() (*Config, error) {
 		ClientDist:       env("CLIENT_DIST", "../client/dist"),
 		TrustProxy:       env("TRUST_PROXY", "") == "1",
 		AnimePlayback:    on(env("ANIME_PLAYBACK", "")),
+		VideoUpload:      on(env("VIDEO_UPLOAD", "")),
 	}
 
 	dsn, err := databaseURL(env("DB_LINK", ""))

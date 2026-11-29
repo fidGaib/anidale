@@ -8,6 +8,7 @@ import { PostDialog } from '@/features/profile'
 import { VideoUploadDialog } from '@/features/video-upload'
 import { COMMUNITY, JOIN_COMMUNITY, LEAVE_COMMUNITY, REMOVE_COMMUNITY } from '@/shared/graphql/schema'
 import { formatDateTime, toTimestamp } from '@/shared/lib/time'
+import { useVideoUpload } from '@/shared/lib/video-upload'
 import ButtonUI from '@/shared/ui/button'
 import { ContextMenu, ContextMenuItem } from '@/shared/ui/context-menu'
 import { RichText } from '@/shared/ui/rich-text'
@@ -39,6 +40,7 @@ export const CommunityPage = () => {
   const [leave, leaveState] = useMutation(LEAVE_COMMUNITY)
   const [remove] = useMutation(REMOVE_COMMUNITY)
   const [tab, setTab] = useState<Tab>('wall')
+  const videoUpload = useVideoUpload()
   const [editing, setEditing] = useState(false)
   const [posting, setPosting] = useState(false)
   const [videoDialog, setVideoDialog] = useState(false)
@@ -104,7 +106,7 @@ export const CommunityPage = () => {
     { label: 'Запись', svg: '/icons/note.svg', onClick: () => setPosting(true) },
     { label: 'Статья', svg: '/icons/edit.svg', onClick: () => navigate(`/article/new?community=${id}`) },
     { label: 'Фото', svg: '/icons/add_photo.svg', onClick: () => setTab('photos') },
-    { label: 'Видео', svg: '/icons/video.svg', onClick: () => setVideoDialog(true) },
+    ...(videoUpload ? [{ label: 'Видео', svg: '/icons/video.svg', onClick: () => setVideoDialog(true) }] : []),
   ]
 
   const tabs: TabItem<Tab>[] = [
@@ -264,7 +266,12 @@ export const CommunityPage = () => {
           {tab === 'music' && <ProfileMusicList scope={`community:${id}`} canAdd={community.canPublish} />}
           {tab === 'photos' && <CommunityPhotos id={id} canAdd={community.canPublish} />}
           {tab === 'videos' && (
-            <CommunityVideos key={videosKey} id={id} canAdd={community.canPublish} onAdd={() => setVideoDialog(true)} />
+            <CommunityVideos
+              key={videosKey}
+              id={id}
+              canAdd={community.canPublish}
+              onAdd={videoUpload ? () => setVideoDialog(true) : undefined}
+            />
           )}
           {tab === 'suggested' && community.canModerate && <SuggestedPanel id={id} onChanged={() => void refetch()} />}
           {tab === 'requests' && community.canModerate && <RequestsPanel id={id} onChanged={() => void refetch()} />}
@@ -311,7 +318,7 @@ export const CommunityPage = () => {
           }}
         />
       )}
-      {videoDialog && (
+      {videoUpload && videoDialog && (
         <VideoUploadDialog
           communityId={id}
           onClose={() => setVideoDialog(false)}
