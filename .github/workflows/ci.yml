@@ -68,7 +68,6 @@ jobs:
       # Origin preview-сборки, с которой браузер ходит в API в E2E
       CLIENT_URL: http://127.0.0.1:4173
       API_URL: http://127.0.0.1:5000
-      STORAGE_DIR: ${{ runner.temp }}/storage
       # Значения только для CI: продакшен-секреты сюда не попадают
       JWT_ACCESS_SECRET: ci-access-secret-0123456789abcdef0123456789abcdef0123456789abcdef
       JWT_REFRESH_SECRET: ci-refresh-secret-0123456789abcdef0123456789abcdef0123456789abcdef
@@ -92,6 +91,8 @@ jobs:
       - name: Start server (applies migrations)
         working-directory: server-go
         run: |
+          # runner.temp нельзя в env задачи (контекст runner там недоступен — файл CI не запускался)
+          export STORAGE_DIR="$RUNNER_TEMP/storage"
           mkdir -p "$STORAGE_DIR"
           ./bin/anidale > "$RUNNER_TEMP/server.log" 2>&1 &
           for i in $(seq 1 40); do
