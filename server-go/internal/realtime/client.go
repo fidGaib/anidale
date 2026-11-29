@@ -139,10 +139,17 @@ func (h *Hub) readLoop(ctx context.Context, conn *websocket.Conn, c *client) {
 			if msg.Data.UserID != nil {
 				target = *msg.Data.UserID
 			}
+			// Скрытое «в сети» и чёрный список: за присутствием не следим, событий не будет
+			if target != 0 && h.policy != nil && !h.policy.CanWatch(ctx, c.userID, target) {
+				target = 0
+			}
 			h.watch(c, target)
 		case "typing":
 			// Пересылаем собеседнику только от вошедшего отправителя
 			if c.userID == 0 || msg.Data.To == nil || *msg.Data.To == c.userID {
+				continue
+			}
+			if h.policy != nil && !h.policy.CanType(ctx, c.userID, *msg.Data.To) {
 				continue
 			}
 			h.ToUsers(ctx, "typing", map[string]int{"from": c.userID}, *msg.Data.To)

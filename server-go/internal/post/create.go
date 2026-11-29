@@ -238,7 +238,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Post, error) {
 			closed = err != nil || !canView
 		}
 		if !closed {
-			s.hub.ToAll(ctx, "newPost", map[string]any{"post": posts[0]})
+			s.broadcast(ctx, sess.ID, communityID, "newPost", map[string]any{"post": posts[0]})
 		}
 	}
 	return &posts[0], nil

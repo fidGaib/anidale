@@ -22,6 +22,7 @@ import (
 	"anidale/internal/platform/db"
 	"anidale/internal/platform/ratelimit"
 	"anidale/internal/post/postdb"
+	"anidale/internal/privacy"
 	"anidale/internal/realtime"
 	searchindex "anidale/internal/search"
 	"anidale/internal/user"
@@ -52,7 +53,12 @@ type Service struct {
 	log         *slog.Logger
 	attach      Attachments
 	hub         *realtime.Hub
+	// privacy — чёрный список и закрытые страницы; nil — без ограничений
+	privacy *privacy.Service
 }
+
+// SetPrivacy подключает правила приватности: кто видит записи, лайкает и комментирует.
+func (s *Service) SetPrivacy(p *privacy.Service) { s.privacy = p }
 
 // SetRealtime подключает рассылку событий: новые записи, счётчики лайков и комментариев.
 func (s *Service) SetRealtime(hub *realtime.Hub) { s.hub = hub }
@@ -74,7 +80,41 @@ func runes(s string) int { return utf8.RuneCountInString(s) }
 // ---------- Сборка страницы ----------
 
 // hydrate — записи по id в том же порядке со всем содержимым и личными признаками просматривающего.
+// Личные записи закрытых для него страниц (и тех, кто его заблокировал) выпадают, репост такой
+// записи показывается без исходника.
 func (s *Service) hydrate(ctx context.Context, ids []int, viewer int) ([]Post, error) {
+	posts, err := s.hydrateAll(ctx, ids, viewer)
+	if err != nil || s.privacy == nil || len(posts) == 0 {
+		return posts, err
+	}
+	var owners []int
+	for _, p := range posts {
+		if p.communityID == nil {
+			owners = append(owners, p.owner)
+		}
+		if p.RepostOf != nil && p.RepostOf.User != nil {
+			owners = append(owners, p.RepostOf.User.ID)
+		}
+	}
+	hidden, err := s.privacy.Hidden(ctx, viewer, owners)
+	if err != nil {
+		return nil, err
+	}
+	visible := posts[:0]
+	for _, p := range posts {
+		if p.communityID == nil && hidden[p.owner] {
+			continue
+		}
+		if p.RepostOf != nil && p.RepostOf.User != nil && hidden[p.RepostOf.User.ID] {
+			p.RepostOf = nil
+		}
+		visible = append(visible, p)
+	}
+	return visible, nil
+}
+
+// hydrateAll — как hydrate, но без правил приватности (модерация видит всё).
+func (s *Service) hydrateAll(ctx context.Context, ids []int, viewer int) ([]Post, error) {
 	if len(ids) == 0 {
 		return []Post{}, nil
 	}
@@ -254,6 +294,35 @@ func (a access) visible(viewer int) bool {
 	return !a.CommunityClosed || a.ViewerRole != ""
 }
 
+// seen — видна ли запись зрителю с учётом приватности страницы автора.
+func (s *Service) seen(ctx context.Context, a access, viewer int) (bool, error) {
+	if !a.visible(viewer) {
+		return false, nil
+	}
+	if a.CommunityId != nil {
+		return true, nil
+	}
+	return s.privacy.CanView(ctx, viewer, a.Owner)
+}
+
+// broadcast — событие о записи тем, кому она видна: запись личной закрытой страницы — автору и друзьям.
+func (s *Service) broadcast(ctx context.Context, owner int, communityID *int, event string, data any) {
+	if communityID != nil {
+		s.hub.ToAll(ctx, event, data)
+		return
+	}
+	aud, err := s.privacy.Audience(ctx, owner)
+	if err != nil {
+		s.log.Error("приватность: не удалось выбрать адресатов события", "event", event, "err", err)
+		return
+	}
+	if aud.Everyone {
+		s.hub.ToAllExcept(ctx, event, data, aud.Except...)
+		return
+	}
+	s.hub.ToUsers(ctx, event, data, aud.Users...)
+}
+
 // canManage — править запись может автор, запись сообщества — ещё и его администраторы, редакторы и модераторы.
 func (a access) canManage(userID int) bool {
 	if a.Owner == userID {
@@ -417,12 +486,8 @@ func (s *Service) Bookmark(ctx context.Context, id int, bookmarked bool) (bool, 
 		err = s.q.RemoveBookmark(ctx, postdb.RemoveBookmarkParams{UserId: sess.ID, PostId: id})
 		return err == nil, err
 	}
-	a, err := s.access(ctx, id, sess.ID)
-	if err != nil {
+	if _, err := s.visiblePost(ctx, id, sess.ID); err != nil {
 		return false, err
-	}
-	if !a.visible(sess.ID) {
-		return false, errNotFound
 	}
 	err = s.q.AddBookmark(ctx, postdb.AddBookmarkParams{UserId: sess.ID, PostId: id})
 	return err == nil, err
@@ -460,8 +525,11 @@ func (s *Service) Repost(ctx context.Context, id int, comment *string) (*Post, e
 	if err != nil {
 		return nil, err
 	}
-	if !src.visible(sess.ID) {
-		return nil, errNotFound
+	if ok, err := s.seen(ctx, src, sess.ID); err != nil || !ok {
+		if err == nil {
+			err = errNotFound
+		}
+		return nil, err
 	}
 	if src.RepostOfId == nil && src.RepostDeleted {
 		return nil, apperr.New("Исходный пост удалён")
@@ -473,8 +541,11 @@ func (s *Service) Repost(ctx context.Context, id int, comment *string) (*Post, e
 			return nil, err
 		}
 	}
-	if !root.visible(sess.ID) {
-		return nil, apperr.New("Исходный пост недоступен")
+	if ok, err := s.seen(ctx, root, sess.ID); err != nil || !ok {
+		if err == nil {
+			err = apperr.New("Исходный пост недоступен")
+		}
+		return nil, err
 	}
 	text := ""
 	if comment != nil {
@@ -492,7 +563,7 @@ func (s *Service) Repost(ctx context.Context, id int, comment *string) (*Post, e
 		return nil, err
 	}
 	if post != nil {
-		s.hub.ToAll(ctx, "newPost", map[string]any{"post": post})
+		s.broadcast(ctx, sess.ID, nil, "newPost", map[string]any{"post": post})
 	}
 	s.notify.Notify(ctx, root.Owner, sess.ID, "repost", notify.Data{PostID: &rootID, Text: text})
 	return post, nil
@@ -662,7 +733,10 @@ func (s *Service) removeStorageFile(rel, ext string) {
 // CanSee — видна ли запись этому человеку (0 — гость). Нужна фото, видео, музыке и доступу к файлам.
 func (s *Service) CanSee(ctx context.Context, id, viewer int) (bool, error) {
 	a, err := s.access(ctx, id, viewer)
-	return a.visible(viewer), err
+	if err != nil {
+		return false, err
+	}
+	return s.seen(ctx, a, viewer)
 }
 
 // visiblePost — запись есть и видна этому человеку; иначе «Пост не найден».
@@ -671,8 +745,11 @@ func (s *Service) visiblePost(ctx context.Context, id, viewer int) (access, erro
 	if err != nil {
 		return a, err
 	}
-	if !a.visible(viewer) {
-		return a, errNotFound
+	if ok, err := s.seen(ctx, a, viewer); err != nil || !ok {
+		if err == nil {
+			err = errNotFound
+		}
+		return a, err
 	}
 	return a, nil
 }
@@ -715,7 +792,11 @@ const replyPreview = 3
 // Comments — корневые комментарии записи, новые сверху; у каждого первые ответы ветки.
 func (s *Service) Comments(ctx context.Context, postID, limit, page int) ([]Comment, error) {
 	viewer := s.users.OptionalID(ctx)
-	if a, err := s.access(ctx, postID, viewer); err != nil || !a.visible(viewer) {
+	a, err := s.access(ctx, postID, viewer)
+	if err != nil {
+		return []Comment{}, err
+	}
+	if ok, err := s.seen(ctx, a, viewer); err != nil || !ok {
 		return []Comment{}, err
 	}
 	take, skip := pageOf(limit, page)
@@ -831,6 +912,11 @@ func (s *Service) AddComment(ctx context.Context, postID int, text string, reply
 	if err != nil {
 		return nil, err
 	}
+	if a.CommunityId == nil {
+		if err := s.privacy.CheckComment(ctx, sess.ID, a.Owner); err != nil {
+			return nil, err
+		}
+	}
 	params := postdb.InsertCommentParams{PostID: postID, UserID: sess.ID, Text: clean}
 	var parent postdb.CommentOwnersRow
 	if replyTo != nil {
@@ -864,7 +950,7 @@ func (s *Service) AddComment(ctx context.Context, postID int, text string, reply
 	if replyTo == nil || a.Owner != parent.UserId {
 		s.notify.Notify(ctx, a.Owner, sess.ID, "comment", notify.Data{PostID: &postID, Text: clean})
 	}
-	s.hub.ToAll(ctx, "newComment", map[string]any{"comment": comment})
+	s.broadcast(ctx, a.Owner, a.CommunityId, "newComment", map[string]any{"comment": comment})
 	s.broadcastComments(ctx, postID)
 	return &comment, nil
 }
@@ -892,7 +978,8 @@ func (s *Service) EditComment(ctx context.Context, id int, text string) (*Commen
 	if owners.UserId != sess.ID {
 		return nil, apperr.New("Нет доступа")
 	}
-	if _, err := s.visiblePost(ctx, owners.PostId, sess.ID); err != nil {
+	a, err := s.visiblePost(ctx, owners.PostId, sess.ID)
+	if err != nil {
 		return nil, err
 	}
 	if err := s.q.UpdateCommentText(ctx, postdb.UpdateCommentTextParams{ID: id, Text: clean}); err != nil {
@@ -903,7 +990,7 @@ func (s *Service) EditComment(ctx context.Context, id int, text string) (*Commen
 		return nil, err
 	}
 	comment := commentOf(row)
-	s.hub.ToAll(ctx, "editedComment", map[string]any{"comment": comment})
+	s.broadcast(ctx, a.Owner, a.CommunityId, "editedComment", map[string]any{"comment": comment})
 	return &comment, nil
 }
 

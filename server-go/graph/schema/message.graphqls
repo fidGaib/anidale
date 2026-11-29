@@ -38,6 +38,8 @@ extend type Mutation {
 type Presence {
   online: Boolean!
   lastSeenAt: Date
+  "Человек скрыл, когда бывает в сети: показывать «был недавно»"
+  hidden: Boolean!
 }
 type MessageReaction {
   userId: Int!

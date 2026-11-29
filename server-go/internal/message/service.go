@@ -24,6 +24,7 @@ import (
 	"anidale/internal/platform/ratelimit"
 	"anidale/internal/platform/seal"
 	"anidale/internal/platform/storage"
+	"anidale/internal/privacy"
 	"anidale/internal/realtime"
 	"anidale/internal/user"
 )
@@ -38,7 +39,12 @@ type Service struct {
 	images  *media.Client
 	keys    *seal.Keys
 	log     *slog.Logger
+	// privacy — кто может писать и видеть «в сети»; nil — без ограничений
+	privacy *privacy.Service
 }
+
+// SetPrivacy подключает чёрный список и настройки приватности.
+func (s *Service) SetPrivacy(p *privacy.Service) { s.privacy = p }
 
 // NewService — keys шифруют текст сообщений и имена вложений (файлы шифрует storage).
 func NewService(pool *pgxpool.Pool, users *user.Service, hub *realtime.Hub, limiter *ratelimit.Limiter, files *storage.Root,
@@ -351,6 +357,9 @@ func (s *Service) Send(ctx context.Context, to int, text *string, files []File, 
 	if err := s.users.AssertExists(ctx, to); err != nil {
 		return nil, err
 	}
+	if err := s.privacy.CheckMessage(ctx, sess.ID, to); err != nil {
+		return nil, err
+	}
 	// Отвечать можно на видимое сообщение именно этого диалога, а не на чужое по подставленному id
 	if replyTo != nil {
 		a, b := pair(sess.ID, to)
@@ -533,6 +542,14 @@ func (s *Service) Presence(ctx context.Context, userID int) (*Presence, error) {
 	lastSeen, err := s.users.LastSeen(ctx, userID)
 	if err != nil {
 		return nil, err
+	}
+	// Скрытое «в сети» (или чёрный список): не в сети и без времени — клиент пишет «был недавно»
+	hidden, err := s.privacy.OnlineHidden(ctx, s.users.OptionalID(ctx), []int{userID})
+	if err != nil {
+		return nil, err
+	}
+	if hidden[userID] {
+		return &Presence{Hidden: true}, nil
 	}
 	return &Presence{Online: s.hub.IsOnline(ctx, userID), LastSeenAt: lastSeen}, nil
 }
@@ -832,6 +849,11 @@ func (s *Service) forward(ctx context.Context, me, id int, to []int) ([]Message,
 		}
 		return nil, apperr.New("Пользователь не найден")
 	}
+	for _, r := range recipients {
+		if err := s.privacy.CheckMessage(ctx, me, r); err != nil {
+			return nil, err
+		}
+	}
 	original, err := s.one(ctx, id, row.UserAId, row.UserBId, viewer{})
 	if err != nil || original == nil {
 		return nil, errNotFound
@@ -894,6 +916,13 @@ func (s *Service) React(ctx context.Context, id int, emoji *string) (*Message, e
 	}
 	row, err := s.visible(ctx, sess.ID, id)
 	if err != nil {
+		return nil, err
+	}
+	other := row.UserAId
+	if other == sess.ID {
+		other = row.UserBId
+	}
+	if err := s.privacy.CheckContact(ctx, sess.ID, other); err != nil {
 		return nil, err
 	}
 	choice := ""

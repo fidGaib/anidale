@@ -60,7 +60,12 @@ func (r *queryResolver) search(ctx context.Context, query string, typeArg *strin
 	wants := func(section string) bool { return kind == "all" || kind == section }
 	if wants("users") {
 		offset := pageNum * take
-		if res.Users, err = profileUsers(r.Users.List(ctx, &take, &offset, &needle)); err != nil {
+		list, err := r.Users.List(ctx, &take, &offset, &needle)
+		if err != nil {
+			return nil, err
+		}
+		// Поиск людей: заблокировавшие зрителя не находятся, у закрытых страниц — только имя и аватар
+		if res.Users, err = profileUsers(r.Privacy.Redact(ctx, list, true)); err != nil {
 			return nil, err
 		}
 	}

@@ -34,6 +34,55 @@ type Service struct {
 	q     *frienddb.Queries
 	users *user.Service
 	rdb   *redis.Client
+	guard Guard
+}
+
+// Guard — правила чёрного списка и приватности (модуль privacy; он сам зависит от друзей,
+// поэтому подключается после создания: SetGuard). Без него ограничений нет.
+type Guard interface {
+	// CanBefriend — ошибка для человека, если from нельзя подписаться на to.
+	CanBefriend(ctx context.Context, from, to int) error
+	// CanSeeFriends — видит ли зритель списки друзей и подписок владельца.
+	CanSeeFriends(ctx context.Context, viewer, owner int) (bool, error)
+	// OnlineHidden — у кого из списка «в сети» скрыто от зрителя.
+	OnlineHidden(ctx context.Context, viewer int, ids []int) (map[int]bool, error)
+}
+
+// SetGuard подключает правила приватности.
+func (s *Service) SetGuard(g Guard) { s.guard = g }
+
+// listAllowed — можно ли зрителю смотреть списки связей человека id.
+func (s *Service) listAllowed(ctx context.Context, id int) (bool, error) {
+	if s.guard == nil {
+		return true, nil
+	}
+	return s.guard.CanSeeFriends(ctx, s.users.OptionalID(ctx), id)
+}
+
+// AreFriends — кто из ids в друзьях у человека userID.
+func (s *Service) AreFriends(ctx context.Context, userID int, ids []int) (map[int]bool, error) {
+	result := make(map[int]bool, len(ids))
+	if userID == 0 || len(ids) == 0 {
+		return result, nil
+	}
+	friends, err := s.q.FriendsAmong(ctx, frienddb.FriendsAmongParams{UserID: userID, Ids: ids})
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range friends {
+		result[id] = true
+	}
+	return result, nil
+}
+
+// AllFriendIDs — id всех друзей человека.
+func (s *Service) AllFriendIDs(ctx context.Context, userID int) ([]int, error) {
+	return s.q.AllFriends(ctx, userID)
+}
+
+// Unlink разрывает подписки между двумя людьми в обе стороны (блокировка).
+func (s *Service) Unlink(ctx context.Context, a, b int) error {
+	return s.q.Unlink(ctx, frienddb.UnlinkParams{A: a, B: b})
 }
 
 func NewService(pool *pgxpool.Pool, rdb *redis.Client, users *user.Service) *Service {
@@ -85,6 +134,9 @@ func (s *Service) Friends(ctx context.Context, id int, limit, offset *int) ([]us
 	if err := s.users.AssertExists(ctx, id); err != nil {
 		return nil, err
 	}
+	if ok, err := s.listAllowed(ctx, id); err != nil || !ok {
+		return []user.Profile{}, err
+	}
 	take, skip := page(limit, offset)
 	ids, err := s.q.Friends(ctx, frienddb.FriendsParams{FollowerId: id, Skip: skip, Take: take})
 	if err != nil {
@@ -98,6 +150,9 @@ func (s *Service) Subscriptions(ctx context.Context, id int, limit, offset *int)
 	if err := s.users.AssertExists(ctx, id); err != nil {
 		return nil, err
 	}
+	if ok, err := s.listAllowed(ctx, id); err != nil || !ok {
+		return []user.Profile{}, err
+	}
 	take, skip := page(limit, offset)
 	ids, err := s.q.Subscriptions(ctx, frienddb.SubscriptionsParams{FollowerId: id, Skip: skip, Take: take})
 	if err != nil {
@@ -109,6 +164,9 @@ func (s *Service) Subscriptions(ctx context.Context, id int, limit, offset *int)
 func (s *Service) Subscribers(ctx context.Context, id int, limit, offset *int) ([]user.Profile, error) {
 	if err := s.users.AssertExists(ctx, id); err != nil {
 		return nil, err
+	}
+	if ok, err := s.listAllowed(ctx, id); err != nil || !ok {
+		return []user.Profile{}, err
 	}
 	take, skip := page(limit, offset)
 	ids, err := s.q.Subscribers(ctx, frienddb.SubscribersParams{FollowingId: id, Skip: skip, Take: take})
@@ -123,17 +181,29 @@ func (s *Service) FriendsOnline(ctx context.Context, id int, limit *int) ([]user
 	if err := s.users.AssertExists(ctx, id); err != nil {
 		return nil, err
 	}
+	if ok, err := s.listAllowed(ctx, id); err != nil || !ok {
+		return []user.Profile{}, err
+	}
 	ids, err := s.q.Friends(ctx, frienddb.FriendsParams{FollowerId: id, Skip: 0, Take: 200})
 	if err != nil {
 		return nil, err
 	}
 	take, _ := page(limit, nil)
 	online := make([]int, 0, take)
-	for _, friendID := range s.online(ctx, ids) {
+	found := s.online(ctx, ids)
+	hidden := map[int]bool{}
+	if s.guard != nil && len(found) > 0 {
+		if hidden, err = s.guard.OnlineHidden(ctx, s.users.OptionalID(ctx), found); err != nil {
+			return nil, err
+		}
+	}
+	for _, friendID := range found {
 		if len(online) == take {
 			break
 		}
-		online = append(online, friendID)
+		if !hidden[friendID] {
+			online = append(online, friendID)
+		}
 	}
 	return s.users.ProfilesByIDs(ctx, online)
 }
@@ -174,6 +244,11 @@ func (s *Service) Subscribe(ctx context.Context, target int) (State, error) {
 	}
 	if err := s.users.AssertExists(ctx, target); err != nil {
 		return State{}, err
+	}
+	if s.guard != nil {
+		if err := s.guard.CanBefriend(ctx, sess.ID, target); err != nil {
+			return State{}, err
+		}
 	}
 	if err := s.q.Subscribe(ctx, frienddb.SubscribeParams{FollowerId: sess.ID, FollowingId: target}); err != nil {
 		return State{}, err

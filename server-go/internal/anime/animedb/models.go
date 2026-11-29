@@ -472,6 +472,22 @@ type User struct {
 	DeletedAt             *time.Time
 }
 
+type UserBlock struct {
+	UserId    int
+	BlockedId int
+	CreatedAt time.Time
+}
+
+type UserPrivacy struct {
+	UserId     int
+	Profile    string
+	Friends    string
+	Messages   string
+	Comments   string
+	ShowOnline bool
+	UpdatedAt  time.Time
+}
+
 type Video struct {
 	ID          int
 	Title       string

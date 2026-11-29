@@ -69,6 +69,8 @@ type ConversationItem struct {
 type Presence struct {
 	Online     bool
 	LastSeenAt *time.Time
+	// Hidden — человек скрыл, когда бывает в сети (показывается «был недавно»)
+	Hidden bool
 }
 
 const (

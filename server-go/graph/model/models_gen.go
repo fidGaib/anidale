@@ -143,6 +143,14 @@ type Login struct {
 type Mutation struct {
 }
 
+type PrivacyInput struct {
+	Profile    *string `json:"profile,omitempty"`
+	Friends    *string `json:"friends,omitempty"`
+	Messages   *string `json:"messages,omitempty"`
+	Comments   *string `json:"comments,omitempty"`
+	ShowOnline *bool   `json:"showOnline,omitempty"`
+}
+
 type Query struct {
 }
 

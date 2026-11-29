@@ -102,6 +102,10 @@ func (r *queryResolver) GetUser(ctx context.Context, id int) (*model.User, error
 	if err != nil {
 		return nil, err
 	}
+	// Закрытая страница и чёрный список: остаются имя и аватар (клиент показывает заглушку)
+	if p, err = r.Privacy.RedactOne(ctx, p); err != nil {
+		return nil, err
+	}
 	return profileUser(p), nil
 }
 
@@ -109,6 +113,9 @@ func (r *queryResolver) GetUser(ctx context.Context, id int) (*model.User, error
 func (r *queryResolver) GetUsers(ctx context.Context, limit *int, offset *int, search *string) ([]model.User, error) {
 	list, err := r.Users.List(ctx, limit, offset, search)
 	if err != nil {
+		return nil, err
+	}
+	if list, err = r.Privacy.Redact(ctx, list, true); err != nil {
 		return nil, err
 	}
 	users := make([]model.User, 0, len(list))

@@ -145,3 +145,7 @@ models:
     model: anidale/internal/story.Group
   StoryViewer:
     model: anidale/internal/story.Viewer
+  PrivacySettings:
+    model: anidale/internal/privacy.Settings
+  ProfileAccess:
+    model: anidale/internal/privacy.Access

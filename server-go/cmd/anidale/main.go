@@ -39,6 +39,7 @@ import (
 	"anidale/internal/platform/seal"
 	"anidale/internal/platform/storage"
 	"anidale/internal/post"
+	"anidale/internal/privacy"
 	"anidale/internal/realtime"
 	"anidale/internal/search"
 	"anidale/internal/server"
@@ -211,10 +212,17 @@ func run() error {
 	communityService.SetSearch(finder)
 	animeService.SetSearch(finder)
 	communityService.SetCleanup(community.Cleanup{Posts: posts, Tracks: tracks, Videos: videos})
+	// Чёрный список и приватность: правила применяют друзья, записи, сообщения и реалтайм
+	friends := friend.NewService(pool, rdb, users)
+	privacyService := privacy.NewService(pool, users, friends)
+	friends.SetGuard(privacyService)
+	posts.SetPrivacy(privacyService)
+	messages.SetPrivacy(privacyService)
+	hub.SetPolicy(privacyService)
 	resolver := &graph.Resolver{
 		Users:         users,
 		Anime:         animeService,
-		Friends:       friend.NewService(pool, rdb, users),
+		Friends:       friends,
 		Posts:         posts,
 		Photos:        photos,
 		Videos:        videos,
@@ -224,6 +232,7 @@ func run() error {
 		Communities:   communityService,
 		Articles:      article.NewService(pool, users, communities, posts, limiter, files, images, log),
 		Stories:       story.NewService(pool, users, communities, hub, files, images, limiter, log),
+		Privacy:       privacyService,
 	}
 
 	// Пост, релиз, серия и статья по ссылке: содержимое отрисовывает сервис render (Rust, Dioxus), сервер

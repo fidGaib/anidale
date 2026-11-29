@@ -14,6 +14,7 @@ import (
 	"anidale/internal/notify"
 	"anidale/internal/photo"
 	"anidale/internal/post"
+	"anidale/internal/privacy"
 	"anidale/internal/story"
 	"bytes"
 	"context"
@@ -374,6 +375,7 @@ type ComplexityRoot struct {
 		AddMusic                  func(childComplexity int, id int) int
 		ArchivePost               func(childComplexity int, id int, archived bool) int
 		BanCommunityMember        func(childComplexity int, id int, userID int, reason *string) int
+		BlockUser                 func(childComplexity int, userID int) int
 		BookmarkPost              func(childComplexity int, id int, bookmarked bool) int
 		ChangePassword            func(childComplexity int, oldPass string, pass string, pass2 string) int
 		CreateArticle             func(childComplexity int, article model.CreateArticle) int
@@ -453,8 +455,10 @@ type ComplexityRoot struct {
 		Subscribe                 func(childComplexity int, userID int) int
 		SyncWatchParty            func(childComplexity int, code string, episodeID int, position float64, paused bool) int
 		UnbanCommunityMember      func(childComplexity int, id int, userID int) int
+		UnblockUser               func(childComplexity int, userID int) int
 		Unsubscribe               func(childComplexity int, userID int) int
 		UpdateCommunity           func(childComplexity int, id int, name *string, description *string, status *string, website *string, isClosed *bool, avatar *graphql.Upload, cover *graphql.Upload, removeCover *bool) int
+		UpdatePrivacy             func(childComplexity int, input model.PrivacyInput) int
 		UpdateUser                func(childComplexity int, user *model.UpdateUser) int
 		VerifyEmail               func(childComplexity int, token string) int
 		ViewPosts                 func(childComplexity int, ids []int) int
@@ -550,8 +554,29 @@ type ComplexityRoot struct {
 	}
 
 	Presence struct {
+		Hidden     func(childComplexity int) int
 		LastSeenAt func(childComplexity int) int
 		Online     func(childComplexity int) int
+	}
+
+	PrivacySettings struct {
+		Comments   func(childComplexity int) int
+		Friends    func(childComplexity int) int
+		Messages   func(childComplexity int) int
+		Profile    func(childComplexity int) int
+		ShowOnline func(childComplexity int) int
+	}
+
+	ProfileAccess struct {
+		Blocked       func(childComplexity int) int
+		BlockedByMe   func(childComplexity int) int
+		CanBefriend   func(childComplexity int) int
+		CanComment    func(childComplexity int) int
+		CanMessage    func(childComplexity int) int
+		CanSeeFriends func(childComplexity int) int
+		CanView       func(childComplexity int) int
+		ShowOnline    func(childComplexity int) int
+		UserID        func(childComplexity int) int
 	}
 
 	Query struct {
@@ -574,6 +599,7 @@ type ComplexityRoot struct {
 		GetAllMusic              func(childComplexity int, limit int, page int) int
 		GetAllVideos             func(childComplexity int, limit *int, offset *int) int
 		GetArticle               func(childComplexity int, id int) int
+		GetBlacklist             func(childComplexity int, limit *int, offset *int) int
 		GetBookmarks             func(childComplexity int, limit int, page int) int
 		GetCommentReplies        func(childComplexity int, commentID int, limit int, page int) int
 		GetComments              func(childComplexity int, postID int, limit int, page int) int
@@ -604,6 +630,8 @@ type ComplexityRoot struct {
 		GetPosts                 func(childComplexity int, limit int, page int) int
 		GetPostsByUser           func(childComplexity int, id int, limit int, page int, search *string, kind *string) int
 		GetPresence              func(childComplexity int, userID int) int
+		GetPrivacy               func(childComplexity int) int
+		GetProfileAccess         func(childComplexity int, id int) int
 		GetSavedPhotos           func(childComplexity int, limit *int, offset *int) int
 		GetSavedVideos           func(childComplexity int, limit *int, offset *int) int
 		GetStories               func(childComplexity int) int
@@ -860,6 +888,9 @@ type MutationResolver interface {
 	RepostPost(ctx context.Context, id int, comment *string) (*post.Post, error)
 	ViewPosts(ctx context.Context, ids []int) ([]post.Views, error)
 	ResolvePostReports(ctx context.Context, postID int, remove bool) (bool, error)
+	UpdatePrivacy(ctx context.Context, input model.PrivacyInput) (*privacy.Settings, error)
+	BlockUser(ctx context.Context, userID int) (*privacy.Access, error)
+	UnblockUser(ctx context.Context, userID int) (*privacy.Access, error)
 	SetLike(ctx context.Context, id int, liked bool) (*post.LikeState, error)
 	AddComment(ctx context.Context, postID int, text string, replyTo *int) (*post.Comment, error)
 	EditComment(ctx context.Context, id int, text string) (*post.Comment, error)
@@ -941,6 +972,9 @@ type QueryResolver interface {
 	GetBookmarks(ctx context.Context, limit int, page int) ([]post.Post, error)
 	ReportedPosts(ctx context.Context, limit *int, offset *int) ([]post.ReportedPost, error)
 	OpenReportsCount(ctx context.Context) (int, error)
+	GetPrivacy(ctx context.Context) (*privacy.Settings, error)
+	GetProfileAccess(ctx context.Context, id int) (*privacy.Access, error)
+	GetBlacklist(ctx context.Context, limit *int, offset *int) ([]model.User, error)
 	GetComments(ctx context.Context, postID int, limit int, page int) ([]post.Comment, error)
 	GetCommentReplies(ctx context.Context, commentID int, limit int, page int) ([]post.Comment, error)
 	Search(ctx context.Context, query string, typeArg *string, limit int, page int) (*model.SearchResult, error)
@@ -2389,6 +2423,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.BanCommunityMember(childComplexity, args["id"].(int), args["userId"].(int), args["reason"].(*string)), true
+	case "Mutation.blockUser":
+		if e.ComplexityRoot.Mutation.BlockUser == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_blockUser_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.BlockUser(childComplexity, args["userId"].(int)), true
 	case "Mutation.bookmarkPost":
 		if e.ComplexityRoot.Mutation.BookmarkPost == nil {
 			break
@@ -3243,6 +3288,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.UnbanCommunityMember(childComplexity, args["id"].(int), args["userId"].(int)), true
+	case "Mutation.unblockUser":
+		if e.ComplexityRoot.Mutation.UnblockUser == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_unblockUser_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.UnblockUser(childComplexity, args["userId"].(int)), true
 	case "Mutation.unsubscribe":
 		if e.ComplexityRoot.Mutation.Unsubscribe == nil {
 			break
@@ -3265,6 +3321,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.UpdateCommunity(childComplexity, args["id"].(int), args["name"].(*string), args["description"].(*string), args["status"].(*string), args["website"].(*string), args["isClosed"].(*bool), args["avatar"].(*graphql.Upload), args["cover"].(*graphql.Upload), args["removeCover"].(*bool)), true
+	case "Mutation.updatePrivacy":
+		if e.ComplexityRoot.Mutation.UpdatePrivacy == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_updatePrivacy_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.UpdatePrivacy(childComplexity, args["input"].(model.PrivacyInput)), true
 	case "Mutation.updateUser":
 		if e.ComplexityRoot.Mutation.UpdateUser == nil {
 			break
@@ -3702,6 +3769,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.PostViews.Views(childComplexity), true
 
+	case "Presence.hidden":
+		if e.ComplexityRoot.Presence.Hidden == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Presence.Hidden(childComplexity), true
 	case "Presence.lastSeenAt":
 		if e.ComplexityRoot.Presence.LastSeenAt == nil {
 			break
@@ -3714,6 +3787,92 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Presence.Online(childComplexity), true
+
+	case "PrivacySettings.comments":
+		if e.ComplexityRoot.PrivacySettings.Comments == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PrivacySettings.Comments(childComplexity), true
+	case "PrivacySettings.friends":
+		if e.ComplexityRoot.PrivacySettings.Friends == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PrivacySettings.Friends(childComplexity), true
+	case "PrivacySettings.messages":
+		if e.ComplexityRoot.PrivacySettings.Messages == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PrivacySettings.Messages(childComplexity), true
+	case "PrivacySettings.profile":
+		if e.ComplexityRoot.PrivacySettings.Profile == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PrivacySettings.Profile(childComplexity), true
+	case "PrivacySettings.showOnline":
+		if e.ComplexityRoot.PrivacySettings.ShowOnline == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PrivacySettings.ShowOnline(childComplexity), true
+
+	case "ProfileAccess.blocked":
+		if e.ComplexityRoot.ProfileAccess.Blocked == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ProfileAccess.Blocked(childComplexity), true
+	case "ProfileAccess.blockedByMe":
+		if e.ComplexityRoot.ProfileAccess.BlockedByMe == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ProfileAccess.BlockedByMe(childComplexity), true
+	case "ProfileAccess.canBefriend":
+		if e.ComplexityRoot.ProfileAccess.CanBefriend == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ProfileAccess.CanBefriend(childComplexity), true
+	case "ProfileAccess.canComment":
+		if e.ComplexityRoot.ProfileAccess.CanComment == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ProfileAccess.CanComment(childComplexity), true
+	case "ProfileAccess.canMessage":
+		if e.ComplexityRoot.ProfileAccess.CanMessage == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ProfileAccess.CanMessage(childComplexity), true
+	case "ProfileAccess.canSeeFriends":
+		if e.ComplexityRoot.ProfileAccess.CanSeeFriends == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ProfileAccess.CanSeeFriends(childComplexity), true
+	case "ProfileAccess.canView":
+		if e.ComplexityRoot.ProfileAccess.CanView == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ProfileAccess.CanView(childComplexity), true
+	case "ProfileAccess.showOnline":
+		if e.ComplexityRoot.ProfileAccess.ShowOnline == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ProfileAccess.ShowOnline(childComplexity), true
+	case "ProfileAccess.userId":
+		if e.ComplexityRoot.ProfileAccess.UserID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ProfileAccess.UserID(childComplexity), true
 
 	case "Query.adminAnimeEpisodes":
 		if e.ComplexityRoot.Query.AdminAnimeEpisodes == nil {
@@ -3909,6 +4068,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.GetArticle(childComplexity, args["id"].(int)), true
+	case "Query.getBlacklist":
+		if e.ComplexityRoot.Query.GetBlacklist == nil {
+			break
+		}
+
+		args, err := ec.field_Query_getBlacklist_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.GetBlacklist(childComplexity, args["limit"].(*int), args["offset"].(*int)), true
 	case "Query.getBookmarks":
 		if e.ComplexityRoot.Query.GetBookmarks == nil {
 			break
@@ -4234,6 +4404,23 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.GetPresence(childComplexity, args["userId"].(int)), true
+	case "Query.getPrivacy":
+		if e.ComplexityRoot.Query.GetPrivacy == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.GetPrivacy(childComplexity), true
+	case "Query.getProfileAccess":
+		if e.ComplexityRoot.Query.GetProfileAccess == nil {
+			break
+		}
+
+		args, err := ec.field_Query_getProfileAccess_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.GetProfileAccess(childComplexity, args["id"].(int)), true
 	case "Query.getSavedPhotos":
 		if e.ComplexityRoot.Query.GetSavedPhotos == nil {
 			break
@@ -5121,6 +5308,7 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 			graphql.NewInputUnmarshaler("CreatePost", ec.unmarshalInputCreatePost),
 			graphql.NewInputUnmarshaler("EditArticle", ec.unmarshalInputEditArticle),
 			graphql.NewInputUnmarshaler("Login", ec.unmarshalInputLogin),
+			graphql.NewInputUnmarshaler("PrivacyInput", ec.unmarshalInputPrivacyInput),
 			graphql.NewInputUnmarshaler("Registration", ec.unmarshalInputRegistration),
 			graphql.NewInputUnmarshaler("UpdateUser", ec.unmarshalInputUpdateUser),
 		)
@@ -5849,6 +6037,8 @@ extend type Mutation {
 type Presence {
   online: Boolean!
   lastSeenAt: Date
+  "Человек скрыл, когда бывает в сети: показывать «был недавно»"
+  hidden: Boolean!
 }
 type MessageReaction {
   userId: Int!
@@ -6145,6 +6335,59 @@ extend type Query {
 extend type Mutation {
   "Решение по жалобам: remove — удалить пост, иначе жалобы отклоняются"
   resolvePostReports(postId: Int!, remove: Boolean!): Boolean!
+}
+`, BuiltIn: false},
+	{Name: "../schema/privacy.graphqls", Input: `# Чёрный список и приватность. Значения правил: all — все, friends — друзья, nobody — никто.
+type PrivacySettings {
+  "Кто видит страницу и записи: all | friends"
+  profile: String!
+  "Кто видит списки друзей и подписок: all | friends | nobody"
+  friends: String!
+  "Кто может писать в личку: all | friends | nobody"
+  messages: String!
+  "Кто может комментировать записи: all | friends | nobody"
+  comments: String!
+  "Показывать «в сети» и время визита; если нет — другие видят «был недавно»"
+  showOnline: Boolean!
+}
+
+input PrivacyInput {
+  profile: String
+  friends: String
+  messages: String
+  comments: String
+  showOnline: Boolean
+}
+
+"Что текущий зритель может на странице человека"
+type ProfileAccess {
+  userId: Int!
+  "Владелец добавил зрителя в чёрный список: вместо страницы — «Пользователь ограничил доступ»"
+  blocked: Boolean!
+  "Зритель добавил владельца в чёрный список"
+  blockedByMe: Boolean!
+  "Видны страница и записи (иначе — закрытый профиль)"
+  canView: Boolean!
+  canSeeFriends: Boolean!
+  canMessage: Boolean!
+  canComment: Boolean!
+  canBefriend: Boolean!
+  showOnline: Boolean!
+}
+
+extend type Query {
+  "Свои настройки приватности"
+  getPrivacy: PrivacySettings!
+  getProfileAccess(id: Int!): ProfileAccess!
+  "Свой чёрный список, недавно добавленные первыми"
+  getBlacklist(limit: Int, offset: Int): [User!]!
+}
+
+extend type Mutation {
+  updatePrivacy(input: PrivacyInput!): PrivacySettings!
+  "Заблокировать: разрывает дружбу и подписки в обе стороны"
+  blockUser(userId: Int!): ProfileAccess!
+  unblockUser(userId: Int!): ProfileAccess!
 }
 `, BuiltIn: false},
 	{Name: "../schema/reaction.graphqls", Input: `extend type Query {
@@ -7234,8 +7477,50 @@ func (ec *executionContext) childFields_Presence(ctx context.Context, field grap
 		return ec.fieldContext_Presence_online(ctx, field)
 	case "lastSeenAt":
 		return ec.fieldContext_Presence_lastSeenAt(ctx, field)
+	case "hidden":
+		return ec.fieldContext_Presence_hidden(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type Presence", field.Name)
+}
+
+func (ec *executionContext) childFields_PrivacySettings(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "profile":
+		return ec.fieldContext_PrivacySettings_profile(ctx, field)
+	case "friends":
+		return ec.fieldContext_PrivacySettings_friends(ctx, field)
+	case "messages":
+		return ec.fieldContext_PrivacySettings_messages(ctx, field)
+	case "comments":
+		return ec.fieldContext_PrivacySettings_comments(ctx, field)
+	case "showOnline":
+		return ec.fieldContext_PrivacySettings_showOnline(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type PrivacySettings", field.Name)
+}
+
+func (ec *executionContext) childFields_ProfileAccess(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "userId":
+		return ec.fieldContext_ProfileAccess_userId(ctx, field)
+	case "blocked":
+		return ec.fieldContext_ProfileAccess_blocked(ctx, field)
+	case "blockedByMe":
+		return ec.fieldContext_ProfileAccess_blockedByMe(ctx, field)
+	case "canView":
+		return ec.fieldContext_ProfileAccess_canView(ctx, field)
+	case "canSeeFriends":
+		return ec.fieldContext_ProfileAccess_canSeeFriends(ctx, field)
+	case "canMessage":
+		return ec.fieldContext_ProfileAccess_canMessage(ctx, field)
+	case "canComment":
+		return ec.fieldContext_ProfileAccess_canComment(ctx, field)
+	case "canBefriend":
+		return ec.fieldContext_ProfileAccess_canBefriend(ctx, field)
+	case "showOnline":
+		return ec.fieldContext_ProfileAccess_showOnline(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type ProfileAccess", field.Name)
 }
 
 func (ec *executionContext) childFields_RefreshUser(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -7795,6 +8080,20 @@ func (ec *executionContext) field_Mutation_banCommunityMember_args(ctx context.C
 		return nil, err
 	}
 	args["reason"] = arg2
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_blockUser_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "userId",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["userId"] = arg0
 	return args, nil
 }
 
@@ -9334,6 +9633,20 @@ func (ec *executionContext) field_Mutation_unbanCommunityMember_args(ctx context
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_unblockUser_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "userId",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["userId"] = arg0
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_unsubscribe_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -9423,6 +9736,20 @@ func (ec *executionContext) field_Mutation_updateCommunity_args(ctx context.Cont
 		return nil, err
 	}
 	args["removeCover"] = arg8
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_updatePrivacy_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
+		func(ctx context.Context, v any) (model.PrivacyInput, error) {
+			return ec.unmarshalNPrivacyInput2anidaleᚋgraphᚋmodelᚐPrivacyInput(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["input"] = arg0
 	return args, nil
 }
 
@@ -9829,6 +10156,28 @@ func (ec *executionContext) field_Query_getArticle_args(ctx context.Context, raw
 		return nil, err
 	}
 	args["id"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_getBlacklist_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "limit",
+		func(ctx context.Context, v any) (*int, error) {
+			return ec.unmarshalOInt2ᚖint(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["limit"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "offset",
+		func(ctx context.Context, v any) (*int, error) {
+			return ec.unmarshalOInt2ᚖint(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["offset"] = arg1
 	return args, nil
 }
 
@@ -10563,6 +10912,20 @@ func (ec *executionContext) field_Query_getPresence_args(ctx context.Context, ra
 		return nil, err
 	}
 	args["userId"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_getProfileAccess_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
 	return args, nil
 }
 
@@ -19460,6 +19823,138 @@ func (ec *executionContext) fieldContext_Mutation_resolvePostReports(ctx context
 	return fc, nil
 }
 
+func (ec *executionContext) _Mutation_updatePrivacy(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_updatePrivacy(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().UpdatePrivacy(ctx, fc.Args["input"].(model.PrivacyInput))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *privacy.Settings) graphql.Marshaler {
+			return ec.marshalNPrivacySettings2ᚖanidaleᚋinternalᚋprivacyᚐSettings(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_updatePrivacy(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_PrivacySettings(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_updatePrivacy_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_blockUser(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_blockUser(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().BlockUser(ctx, fc.Args["userId"].(int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *privacy.Access) graphql.Marshaler {
+			return ec.marshalNProfileAccess2ᚖanidaleᚋinternalᚋprivacyᚐAccess(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_blockUser(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ProfileAccess(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_blockUser_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_unblockUser(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_unblockUser(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().UnblockUser(ctx, fc.Args["userId"].(int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *privacy.Access) graphql.Marshaler {
+			return ec.marshalNProfileAccess2ᚖanidaleᚋinternalᚋprivacyᚐAccess(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_unblockUser(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ProfileAccess(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_unblockUser_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Mutation_setLike(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -21932,6 +22427,351 @@ func (ec *executionContext) fieldContext_Presence_lastSeenAt(_ context.Context, 
 	return graphql.NewScalarFieldContext("Presence", field, false, false, "Date")
 }
 
+func (ec *executionContext) _Presence_hidden(ctx context.Context, field graphql.CollectedField, obj *message.Presence) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Presence_hidden(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Hidden, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Presence_hidden(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Presence", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _PrivacySettings_profile(ctx context.Context, field graphql.CollectedField, obj *privacy.Settings) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PrivacySettings_profile(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Profile, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PrivacySettings_profile(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PrivacySettings", field, false, false, "String")
+}
+
+func (ec *executionContext) _PrivacySettings_friends(ctx context.Context, field graphql.CollectedField, obj *privacy.Settings) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PrivacySettings_friends(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Friends, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PrivacySettings_friends(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PrivacySettings", field, false, false, "String")
+}
+
+func (ec *executionContext) _PrivacySettings_messages(ctx context.Context, field graphql.CollectedField, obj *privacy.Settings) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PrivacySettings_messages(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Messages, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PrivacySettings_messages(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PrivacySettings", field, false, false, "String")
+}
+
+func (ec *executionContext) _PrivacySettings_comments(ctx context.Context, field graphql.CollectedField, obj *privacy.Settings) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PrivacySettings_comments(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Comments, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PrivacySettings_comments(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PrivacySettings", field, false, false, "String")
+}
+
+func (ec *executionContext) _PrivacySettings_showOnline(ctx context.Context, field graphql.CollectedField, obj *privacy.Settings) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PrivacySettings_showOnline(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ShowOnline, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PrivacySettings_showOnline(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PrivacySettings", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _ProfileAccess_userId(ctx context.Context, field graphql.CollectedField, obj *privacy.Access) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ProfileAccess_userId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.UserID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ProfileAccess_userId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ProfileAccess", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ProfileAccess_blocked(ctx context.Context, field graphql.CollectedField, obj *privacy.Access) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ProfileAccess_blocked(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Blocked, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ProfileAccess_blocked(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ProfileAccess", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _ProfileAccess_blockedByMe(ctx context.Context, field graphql.CollectedField, obj *privacy.Access) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ProfileAccess_blockedByMe(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.BlockedByMe, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ProfileAccess_blockedByMe(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ProfileAccess", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _ProfileAccess_canView(ctx context.Context, field graphql.CollectedField, obj *privacy.Access) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ProfileAccess_canView(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CanView, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ProfileAccess_canView(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ProfileAccess", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _ProfileAccess_canSeeFriends(ctx context.Context, field graphql.CollectedField, obj *privacy.Access) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ProfileAccess_canSeeFriends(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CanSeeFriends, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ProfileAccess_canSeeFriends(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ProfileAccess", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _ProfileAccess_canMessage(ctx context.Context, field graphql.CollectedField, obj *privacy.Access) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ProfileAccess_canMessage(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CanMessage, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ProfileAccess_canMessage(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ProfileAccess", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _ProfileAccess_canComment(ctx context.Context, field graphql.CollectedField, obj *privacy.Access) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ProfileAccess_canComment(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CanComment, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ProfileAccess_canComment(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ProfileAccess", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _ProfileAccess_canBefriend(ctx context.Context, field graphql.CollectedField, obj *privacy.Access) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ProfileAccess_canBefriend(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CanBefriend, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ProfileAccess_canBefriend(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ProfileAccess", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _ProfileAccess_showOnline(ctx context.Context, field graphql.CollectedField, obj *privacy.Access) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ProfileAccess_showOnline(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ShowOnline, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ProfileAccess_showOnline(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ProfileAccess", field, false, false, "Boolean")
+}
+
 func (ec *executionContext) _Query_getArticle(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -24350,6 +25190,126 @@ func (ec *executionContext) _Query_openReportsCount(ctx context.Context, field g
 }
 func (ec *executionContext) fieldContext_Query_openReportsCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("Query", field, true, true, "Int")
+}
+
+func (ec *executionContext) _Query_getPrivacy(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_getPrivacy(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().GetPrivacy(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *privacy.Settings) graphql.Marshaler {
+			return ec.marshalNPrivacySettings2ᚖanidaleᚋinternalᚋprivacyᚐSettings(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_getPrivacy(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_PrivacySettings(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_getProfileAccess(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_getProfileAccess(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().GetProfileAccess(ctx, fc.Args["id"].(int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *privacy.Access) graphql.Marshaler {
+			return ec.marshalNProfileAccess2ᚖanidaleᚋinternalᚋprivacyᚐAccess(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_getProfileAccess(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ProfileAccess(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_getProfileAccess_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_getBlacklist(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_getBlacklist(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().GetBlacklist(ctx, fc.Args["limit"].(*int), fc.Args["offset"].(*int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []model.User) graphql.Marshaler {
+			return ec.marshalNUser2ᚕanidaleᚋgraphᚋmodelᚐUserᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_getBlacklist(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_User(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_getBlacklist_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
 }
 
 func (ec *executionContext) _Query_getComments(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
@@ -29657,6 +30617,76 @@ func UnmarshalLogin(ctx context.Context, raw any) (model.Login, error) {
 	return out, err
 }
 
+func (ec *executionContext) unmarshalInputPrivacyInput(ctx context.Context, obj any) (model.PrivacyInput, error) {
+	var it model.PrivacyInput
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"profile", "friends", "messages", "comments", "showOnline"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "profile":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("profile"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Profile = data
+		case "friends":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("friends"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Friends = data
+		case "messages":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("messages"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Messages = data
+		case "comments":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("comments"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Comments = data
+		case "showOnline":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("showOnline"))
+			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ShowOnline = data
+		}
+	}
+	return it, nil
+}
+
+// UnmarshalPrivacyInput unmarshals raw into the PrivacyInput input type, using the
+// unmarshaler bound to ctx's request. Call it from a resolver to decode an input
+// object that was not passed as a field argument.
+//
+// ctx must come from a gqlgen request; outside one there is no unmarshaler to use
+// and the returned error says so.
+func UnmarshalPrivacyInput(ctx context.Context, raw any) (model.PrivacyInput, error) {
+	var out model.PrivacyInput
+	err := graphql.UnmarshalNamedInputFromContext(ctx, "PrivacyInput", raw, &out)
+	return out, err
+}
+
 func (ec *executionContext) unmarshalInputRegistration(ctx context.Context, obj any) (model.Registration, error) {
 	var it model.Registration
 	if obj == nil {
@@ -32367,6 +33397,27 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "updatePrivacy":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_updatePrivacy(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "blockUser":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_blockUser(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "unblockUser":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_unblockUser(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "setLike":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_setLike(ctx, field)
@@ -33096,6 +34147,137 @@ func (ec *executionContext) _Presence(ctx context.Context, sel ast.SelectionSet,
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
+		case "hidden":
+			out.Values[i] = ec._Presence_hidden(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var privacySettingsImplementors = []string{"PrivacySettings"}
+
+func (ec *executionContext) _PrivacySettings(ctx context.Context, sel ast.SelectionSet, obj *privacy.Settings) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, privacySettingsImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("PrivacySettings")
+		case "profile":
+			out.Values[i] = ec._PrivacySettings_profile(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "friends":
+			out.Values[i] = ec._PrivacySettings_friends(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "messages":
+			out.Values[i] = ec._PrivacySettings_messages(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "comments":
+			out.Values[i] = ec._PrivacySettings_comments(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "showOnline":
+			out.Values[i] = ec._PrivacySettings_showOnline(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var profileAccessImplementors = []string{"ProfileAccess"}
+
+func (ec *executionContext) _ProfileAccess(ctx context.Context, sel ast.SelectionSet, obj *privacy.Access) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, profileAccessImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ProfileAccess")
+		case "userId":
+			out.Values[i] = ec._ProfileAccess_userId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "blocked":
+			out.Values[i] = ec._ProfileAccess_blocked(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "blockedByMe":
+			out.Values[i] = ec._ProfileAccess_blockedByMe(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "canView":
+			out.Values[i] = ec._ProfileAccess_canView(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "canSeeFriends":
+			out.Values[i] = ec._ProfileAccess_canSeeFriends(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "canMessage":
+			out.Values[i] = ec._ProfileAccess_canMessage(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "canComment":
+			out.Values[i] = ec._ProfileAccess_canComment(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "canBefriend":
+			out.Values[i] = ec._ProfileAccess_canBefriend(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "showOnline":
+			out.Values[i] = ec._ProfileAccess_showOnline(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -33479,6 +34661,24 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				true, true,
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_openReportsCount(ctx, field)
+				})
+		case "getPrivacy":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_getPrivacy(ctx, field)
+				})
+		case "getProfileAccess":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_getProfileAccess(ctx, field)
+				})
+		case "getBlacklist":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_getBlacklist(ctx, field)
 				})
 		case "getComments":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
@@ -35838,6 +37038,27 @@ func (ec *executionContext) marshalNPresence2ᚖanidaleᚋinternalᚋmessageᚐP
 		return graphql.Null
 	}
 	return ec._Presence(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNPrivacyInput2anidaleᚋgraphᚋmodelᚐPrivacyInput(ctx context.Context, v any) (model.PrivacyInput, error) {
+	res, err := ec.unmarshalInputPrivacyInput(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNPrivacySettings2ᚖanidaleᚋinternalᚋprivacyᚐSettings(ctx context.Context, sel ast.SelectionSet, v *privacy.Settings) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "PrivacySettings!")
+		return graphql.Null
+	}
+	return ec._PrivacySettings(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNProfileAccess2ᚖanidaleᚋinternalᚋprivacyᚐAccess(ctx context.Context, sel ast.SelectionSet, v *privacy.Access) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "ProfileAccess!")
+		return graphql.Null
+	}
+	return ec._ProfileAccess(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalNRegistration2anidaleᚋgraphᚋmodelᚐRegistration(ctx context.Context, v any) (model.Registration, error) {

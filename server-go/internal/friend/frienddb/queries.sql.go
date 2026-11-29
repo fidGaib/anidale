@@ -9,6 +9,33 @@ import (
 	"context"
 )
 
+const allFriends = `-- name: AllFriends :many
+SELECT s."followingId" FROM "Subscription" s
+WHERE s."followerId" = $1
+  AND EXISTS (SELECT 1 FROM "Subscription" b WHERE b."followerId" = s."followingId" AND b."followingId" = $1)
+`
+
+// Все друзья (для адресатов событий о новых записях закрытой страницы).
+func (q *Queries) AllFriends(ctx context.Context, followerid int) ([]int, error) {
+	rows, err := q.db.Query(ctx, allFriends, followerid)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int{}
+	for rows.Next() {
+		var followingId int
+		if err := rows.Scan(&followingId); err != nil {
+			return nil, err
+		}
+		items = append(items, followingId)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const counts = `-- name: Counts :one
 
 SELECT
@@ -51,6 +78,38 @@ type FriendsParams struct {
 
 func (q *Queries) Friends(ctx context.Context, arg FriendsParams) ([]int, error) {
 	rows, err := q.db.Query(ctx, friends, arg.FollowerId, arg.Skip, arg.Take)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int{}
+	for rows.Next() {
+		var followingId int
+		if err := rows.Scan(&followingId); err != nil {
+			return nil, err
+		}
+		items = append(items, followingId)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const friendsAmong = `-- name: FriendsAmong :many
+SELECT s."followingId" FROM "Subscription" s
+WHERE s."followerId" = $1::int AND s."followingId" = ANY($2::int[])
+  AND EXISTS (SELECT 1 FROM "Subscription" b WHERE b."followerId" = s."followingId" AND b."followingId" = $1::int)
+`
+
+type FriendsAmongParams struct {
+	UserID int
+	Ids    []int
+}
+
+// Кто из списка — друг человека (встречная подписка).
+func (q *Queries) FriendsAmong(ctx context.Context, arg FriendsAmongParams) ([]int, error) {
+	rows, err := q.db.Query(ctx, friendsAmong, arg.UserID, arg.Ids)
 	if err != nil {
 		return nil, err
 	}
@@ -172,6 +231,23 @@ func (q *Queries) Subscriptions(ctx context.Context, arg SubscriptionsParams) ([
 		return nil, err
 	}
 	return items, nil
+}
+
+const unlink = `-- name: Unlink :exec
+DELETE FROM "Subscription"
+WHERE ("followerId" = $1::int AND "followingId" = $2::int)
+   OR ("followerId" = $2::int AND "followingId" = $1::int)
+`
+
+type UnlinkParams struct {
+	A int
+	B int
+}
+
+// Разрыв связей в обе стороны (блокировка).
+func (q *Queries) Unlink(ctx context.Context, arg UnlinkParams) error {
+	_, err := q.db.Exec(ctx, unlink, arg.A, arg.B)
+	return err
 }
 
 const unsubscribe = `-- name: Unsubscribe :exec

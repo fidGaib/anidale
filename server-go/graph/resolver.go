@@ -12,6 +12,7 @@ import (
 	"anidale/internal/notify"
 	"anidale/internal/photo"
 	"anidale/internal/post"
+	"anidale/internal/privacy"
 	"anidale/internal/story"
 	"anidale/internal/user"
 	"anidale/internal/video"
@@ -32,4 +33,5 @@ type Resolver struct {
 	Communities   *community.Service
 	Articles      *article.Service
 	Stories       *story.Service
+	Privacy       *privacy.Service
 }

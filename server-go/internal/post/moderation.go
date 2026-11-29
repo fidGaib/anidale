@@ -67,7 +67,7 @@ func (s *Service) ReportedPosts(ctx context.Context, limit, offset int) ([]Repor
 	for i, h := range heads {
 		ids[i] = h.id
 	}
-	posts, err := s.hydrate(ctx, ids, adminID)
+	posts, err := s.hydrateAll(ctx, ids, adminID)
 	if err != nil {
 		return nil, err
 	}

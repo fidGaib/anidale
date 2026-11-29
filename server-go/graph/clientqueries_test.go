@@ -32,6 +32,7 @@ import (
 	"anidale/internal/platform/httpx"
 	"anidale/internal/platform/seal"
 	"anidale/internal/post"
+	"anidale/internal/privacy"
 	"anidale/internal/story"
 	"anidale/internal/testenv"
 	"anidale/internal/testenv/testsvc"
@@ -107,10 +108,16 @@ func newApp(t *testing.T) *app {
 	communities := community.NewService(pool, d.Access, d.Users, d.Notify, d.Limiter, d.Files, log)
 	communities.SetImages(images)
 	communities.SetCleanup(community.Cleanup{Posts: posts, Tracks: tracks, Videos: videos})
+	friends := friend.NewService(pool, d.Redis, d.Users)
+	priv := privacy.NewService(pool, d.Users, friends)
+	friends.SetGuard(priv)
+	posts.SetPrivacy(priv)
+	messages := message.NewService(pool, d.Users, d.Hub, d.Limiter, d.Files, images, keys, log)
+	messages.SetPrivacy(priv)
 	r := &Resolver{
-		Users: d.Users, Anime: animeService, Friends: friend.NewService(pool, d.Redis, d.Users), Posts: posts,
-		Photos: photos, Videos: videos, Music: tracks,
-		Messages:      message.NewService(pool, d.Users, d.Hub, d.Limiter, d.Files, images, keys, log),
+		Users: d.Users, Anime: animeService, Friends: friends, Posts: posts,
+		Photos: photos, Videos: videos, Music: tracks, Privacy: priv,
+		Messages:      messages,
 		Notifications: d.Notify, Communities: communities,
 		Articles: article.NewService(pool, d.Users, d.Access, posts, d.Limiter, d.Files, images, log),
 		Stories:  story.NewService(pool, d.Users, d.Access, d.Hub, d.Files, images, d.Limiter, log),
