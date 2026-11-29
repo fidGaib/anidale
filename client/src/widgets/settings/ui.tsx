@@ -6,6 +6,7 @@ import { useRefreshStore } from '@/entities/session'
 import { PROFILE } from '@/shared/graphql/schema'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
 
+import { NotificationsSection } from './notifications'
 import { PhotosSection } from './photos'
 import { ProfileSection } from './profile'
 import { AccountSection, SecuritySection } from './security'
@@ -51,6 +52,17 @@ const SECTIONS: { id: SectionId; title: string; caption: string; icon: ReactNode
       <>
         <rect x='3' y='5' width='18' height='14' rx='3' />
         <path d='M4 7l8 6 8-6' />
+      </>,
+    ),
+  },
+  {
+    id: 'notifications',
+    title: 'Уведомления',
+    caption: 'О чём сообщать',
+    icon: icon(
+      <>
+        <path d='M6 16V11a6 6 0 0 1 12 0v5l2 2H4z' />
+        <path d='M10 20a2 2 0 0 0 4 0' />
       </>,
     ),
   },
@@ -131,6 +143,7 @@ export const SettingsLayout = () => {
         {active === 'photos' && <PhotosSection user={user} />}
         {active === 'account' && <AccountSection />}
         {active === 'security' && <SecuritySection />}
+        {active === 'notifications' && <NotificationsSection />}
       </main>
     </div>
   )

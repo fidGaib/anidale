@@ -348,6 +348,9 @@ func (a *app) value(s seeds, op, path, name string, typ *ast.Type, files map[str
 			if strings.Contains(path, "input.") {
 				return "ТВ"
 			}
+			if strings.Contains(op, "NOTIFICATION") {
+				return "like" // вид уведомлений
+			}
 			return nil
 		case "ageRating":
 			return "16+"

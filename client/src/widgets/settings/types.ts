@@ -11,4 +11,4 @@ export type ProfileData = {
   backgroundImage?: string | null
 }
 
-export type SectionId = 'profile' | 'photos' | 'account' | 'security'
+export type SectionId = 'profile' | 'photos' | 'account' | 'security' | 'notifications'
