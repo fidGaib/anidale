@@ -93,31 +93,33 @@ func TestReleaseAdmin(t *testing.T) {
 		t.Errorf("без постера: %v", err)
 	}
 
-	r := f.release(t, "Магическая битва", "Экшен", "Фэнтези")
+	title := testenv.Unique("Магическая битва")
+	r := f.release(t, title, "Экшен", "Фэнтези")
 	if r.Poster == "" || len(r.Genres) != 2 {
 		t.Fatalf("релиз: %+v", r)
 	}
 	got, err := f.s.Release(testenv.Guest(t), r.ID)
-	if err != nil || got == nil || got.Title != "Магическая битва" {
+	if err != nil || got == nil || got.Title != title {
 		t.Fatalf("страница релиза: %+v, %v", got, err)
 	}
 
 	// Скрытый релиз не виден на сайте, но остаётся в админке
-	if _, err := f.s.SaveRelease(f.actx, anime.ReleaseInput{ID: &r.ID, Title: "Магическая битва", Year: 2024, Season: "Осень",
+	if _, err := f.s.SaveRelease(f.actx, anime.ReleaseInput{ID: &r.ID, Title: title, Year: 2024, Season: "Осень",
 		Type: "ТВ", AgeRating: "16+", Status: "completed", IsPublished: ptr(false)}); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := f.s.Release(testenv.Guest(t), r.ID); got != nil {
 		t.Error("скрытый релиз виден")
 	}
-	if list, _ := f.s.AdminReleases(f.actx, ptr("Магическая"), nil, nil); len(list) != 1 {
+	if list, _ := f.s.AdminReleases(f.actx, ptr(title), nil, nil); len(list) != 1 {
 		t.Errorf("админка: %d", len(list))
 	}
 
 	// Каталог, фильтры, жанры
-	f.release(t, "Повседневность в школе", "Повседневность")
-	page, err := f.s.Catalog(testenv.Guest(t), anime.CatalogFilter{Search: ptr("школе")}, nil, nil, nil)
-	if err != nil || page.Total != 1 || page.Items[0].Title != "Повседневность в школе" {
+	school := testenv.Unique("Повседневность в школе")
+	f.release(t, school, "Повседневность")
+	page, err := f.s.Catalog(testenv.Guest(t), anime.CatalogFilter{Search: ptr(school)}, nil, nil, nil)
+	if err != nil || page.Total != 1 || page.Items[0].Title != school {
 		t.Errorf("каталог: %+v, %v", page, err)
 	}
 	filters, err := f.s.Filters(testenv.Guest(t))
@@ -135,7 +137,7 @@ func TestReleaseAdmin(t *testing.T) {
 	if ok, err := f.s.DeleteRelease(f.actx, r.ID); !ok || err != nil {
 		t.Fatal(err)
 	}
-	if list, _ := f.s.AdminReleases(f.actx, ptr("Магическая"), nil, nil); len(list) != 0 {
+	if list, _ := f.s.AdminReleases(f.actx, ptr(title), nil, nil); len(list) != 0 {
 		t.Errorf("после удаления: %d", len(list))
 	}
 }

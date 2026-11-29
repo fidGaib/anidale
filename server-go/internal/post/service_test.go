@@ -428,11 +428,12 @@ func TestSharedPostImage(t *testing.T) {
 	a, b := testenv.NewUser(t), testenv.NewUser(t)
 	actx, bctx := testenv.Ctx(t, a), testenv.Ctx(t, b)
 
-	first, err := s.Create(actx, CreateInput{Images: []Upload{{File: testsvc.Image("мем"), Name: "mem.png"}}})
+	meme := testenv.Unique("мем")
+	first, err := s.Create(actx, CreateInput{Images: []Upload{{File: testsvc.Image(meme), Name: "mem.png"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := s.Create(bctx, CreateInput{Description: "тоже", Images: []Upload{{File: testsvc.Image("мем"), Name: "mem.png"}}})
+	second, err := s.Create(bctx, CreateInput{Description: "тоже", Images: []Upload{{File: testsvc.Image(meme), Name: "mem.png"}}})
 	if err != nil {
 		t.Fatal(err)
 	}

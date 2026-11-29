@@ -78,7 +78,7 @@ func TestCreateValidation(t *testing.T) {
 	if _, err := f.s.Create(testenv.Ctx(t, testenv.NewUser(t, testenv.Unverified())), "x", nil, mp3("a"), nil); err == nil {
 		t.Error("загрузка без подтверждённой почты")
 	}
-	m, err := f.s.Create(ctx, "  Песня  ", nil, mp3("песня"), nil)
+	m, err := f.s.Create(ctx, "  Песня  ", nil, mp3(testenv.Unique("песня")), nil)
 	if err != nil || m.Title != "Песня" || m.Artist == "" {
 		t.Fatalf("трек: %+v, %v", m, err)
 	}
@@ -90,15 +90,16 @@ func TestSameUploadSharesFile(t *testing.T) {
 	a, b := testenv.NewUser(t), testenv.NewUser(t)
 	actx, bctx := testenv.Ctx(t, a), testenv.Ctx(t, b)
 
-	first, err := f.s.Create(actx, "Один", ptr("Исполнитель"), mp3("одинаковый трек"), nil)
+	same := testenv.Unique("одинаковый трек")
+	first, err := f.s.Create(actx, "Один", ptr("Исполнитель"), mp3(same), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := f.s.Create(bctx, "Тот же", nil, mp3("одинаковый трек"), nil)
+	second, err := f.s.Create(bctx, "Тот же", nil, mp3(same), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	other, err := f.s.Create(bctx, "Другой", nil, mp3("совсем другой трек"), nil)
+	other, err := f.s.Create(bctx, "Другой", nil, mp3(testenv.Unique("другой")), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +124,7 @@ func TestSameUploadSharesFile(t *testing.T) {
 	if f.exists(t, first.File) {
 		t.Error("файл пережил последний трек")
 	}
-	again, err := f.s.Create(actx, "Снова", nil, mp3("одинаковый трек"), nil)
+	again, err := f.s.Create(actx, "Снова", nil, mp3(same), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +137,8 @@ func TestListsAddRemove(t *testing.T) {
 	f := newFixture(t)
 	owner, fan, stranger := testenv.NewUser(t), testenv.NewUser(t), testenv.NewUser(t)
 	octx, fctx := testenv.Ctx(t, owner), testenv.Ctx(t, fan)
-	song, err := f.s.Create(octx, "Хит сезона", ptr("Группа"), mp3("хит"), nil)
+	hit := testenv.Unique("Хит сезона")
+	song, err := f.s.Create(octx, hit, ptr("Группа"), mp3(hit), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,10 +146,10 @@ func TestListsAddRemove(t *testing.T) {
 	if list, _ := f.s.User(testenv.Guest(t), owner.ID, 10, 0); len(list) != 1 || list[0].ID != song.ID {
 		t.Errorf("треки владельца: %v", titles(list))
 	}
-	if list, _ := f.s.Search(testenv.Guest(t), 10, 0, "сезона"); len(list) != 1 {
+	if list, _ := f.s.Search(testenv.Guest(t), 10, 0, hit); len(list) != 1 {
 		t.Errorf("поиск: %v", titles(list))
 	}
-	if n, _ := f.s.Count(testenv.Guest(t), "хит"); n != 1 {
+	if n, _ := f.s.Count(testenv.Guest(t), hit); n != 1 {
 		t.Errorf("счёт: %d", n)
 	}
 
@@ -206,7 +208,7 @@ func TestCommunityTracks(t *testing.T) {
 	if _, err := f.s.Create(mctx, "От участника", nil, mp3("участник"), &c.ID); !strings.Contains(msg(err), "только администраторы") {
 		t.Errorf("участник загрузил в сообщество: %v", err)
 	}
-	track, err := f.s.Create(octx, "Гимн", nil, mp3("гимн"), &c.ID)
+	track, err := f.s.Create(octx, "Гимн", nil, mp3(testenv.Unique("гимн")), &c.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

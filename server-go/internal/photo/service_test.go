@@ -64,7 +64,7 @@ func TestUploadListRemove(t *testing.T) {
 		t.Error("загрузка без подтверждённой почты")
 	}
 
-	p, err := f.s.Create(ctx, testsvc.Image("кот"), "image/png", nil)
+	p, err := f.s.Create(ctx, testsvc.Image(testenv.Unique("кот")), "image/png", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,11 +114,12 @@ func TestSameImageIsCachedAndShared(t *testing.T) {
 	a, b := testenv.NewUser(t), testenv.NewUser(t)
 	actx, bctx := testenv.Ctx(t, a), testenv.Ctx(t, b)
 
-	first, err := f.s.Create(actx, testsvc.Image("одна и та же"), "", nil)
+	same := testenv.Unique("одна и та же")
+	first, err := f.s.Create(actx, testsvc.Image(same), "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := f.s.Create(bctx, testsvc.Image("одна и та же"), "", nil)
+	second, err := f.s.Create(bctx, testsvc.Image(same), "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +142,7 @@ func TestSameImageIsCachedAndShared(t *testing.T) {
 		t.Error("файл пережил последнее фото")
 	}
 	// Кэш не отдаёт удалённый файл: картинка сжимается заново
-	third, err := f.s.Create(actx, testsvc.Image("одна и та же"), "", nil)
+	third, err := f.s.Create(actx, testsvc.Image(same), "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +168,7 @@ func TestCommunityAlbum(t *testing.T) {
 	if _, err := f.s.Create(mctx, testsvc.Image("от участника"), "", &c.ID); msg(err) != "Добавлять фото в сообщество могут только администраторы" {
 		t.Errorf("участник: %v", err)
 	}
-	p, err := f.s.Create(octx, testsvc.Image("обложка"), "", &c.ID)
+	p, err := f.s.Create(octx, testsvc.Image(testenv.Unique("обложка")), "", &c.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

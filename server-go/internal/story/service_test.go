@@ -66,7 +66,7 @@ func TestCreateFeedViews(t *testing.T) {
 	if _, err := f.s.Create(actx, testsvc.Image("a"), "video/mp4", nil, nil); msg(err) != "В историю можно добавить только изображение" {
 		t.Errorf("не картинка: %v", err)
 	}
-	st, err := f.s.Create(actx, testsvc.Image("закат"), "image/png", ptr("  "+strings.Repeat("я", 250)+"  "), nil)
+	st, err := f.s.Create(actx, testsvc.Image(testenv.Unique("закат")), "image/png", ptr("  "+strings.Repeat("я", 250)+"  "), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func TestExpiredStoriesAreCleanedUp(t *testing.T) {
 	f := newFixture(t)
 	u := testenv.NewUser(t)
 	ctx := testenv.Ctx(t, u)
-	st, err := f.s.Create(ctx, testsvc.Image("вчерашнее"), "", nil, nil)
+	st, err := f.s.Create(ctx, testsvc.Image(testenv.Unique("вчерашнее")), "", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

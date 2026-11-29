@@ -61,7 +61,8 @@ func TestVideoIsTranscodedAndHashMoves(t *testing.T) {
 	f := newFixture(t)
 	u := testenv.NewUser(t)
 	ctx := testenv.Ctx(t, u)
-	v, err := f.videos.Create(ctx, mp4("отпуск"), "trip.mp4", nil, nil)
+	trip := testenv.Unique("отпуск")
+	v, err := f.videos.Create(ctx, mp4(trip), "trip.mp4", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +77,7 @@ func TestVideoIsTranscodedAndHashMoves(t *testing.T) {
 		t.Errorf("файлы: исходник остался=%v, сжатый есть=%v", f.exists(t, source), f.exists(t, got.file))
 	}
 
-	again, err := f.videos.Create(testenv.Ctx(t, testenv.NewUser(t)), mp4("отпуск"), "trip.mp4", nil, nil)
+	again, err := f.videos.Create(testenv.Ctx(t, testenv.NewUser(t)), mp4(trip), "trip.mp4", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +111,7 @@ func TestBrokenVideoFails(t *testing.T) {
 func TestPassthrough(t *testing.T) {
 	f := newFixture(t)
 	f.w.SetPassthrough(true)
-	v, err := f.videos.Create(testenv.Ctx(t, testenv.NewUser(t)), mp4("как есть"), "raw.mp4", nil, nil)
+	v, err := f.videos.Create(testenv.Ctx(t, testenv.NewUser(t)), mp4(testenv.Unique("как есть")), "raw.mp4", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

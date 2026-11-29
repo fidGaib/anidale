@@ -84,7 +84,7 @@ func TestPostImageFollowsPost(t *testing.T) {
 	f := newFixture(t)
 	author, other := testenv.NewUser(t), testenv.NewUser(t)
 	actx := testenv.Ctx(t, author)
-	p, err := f.posts.Create(actx, post.CreateInput{Images: []post.Upload{{File: testsvc.Image("мем")}}})
+	p, err := f.posts.Create(actx, post.CreateInput{Images: []post.Upload{{File: testsvc.Image(testenv.Unique("мем"))}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,7 @@ func TestClosedCommunityPhoto(t *testing.T) {
 	if _, err := communities.ResolveRequest(testenv.Ctx(t, owner), c.ID, member.ID, true); err != nil {
 		t.Fatal(err)
 	}
-	ph, err := f.photos.Create(testenv.Ctx(t, owner), testsvc.Image("для своих"), "", &c.ID)
+	ph, err := f.photos.Create(testenv.Ctx(t, owner), testsvc.Image(testenv.Unique("для своих")), "", &c.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +146,7 @@ func TestClosedCommunityPhoto(t *testing.T) {
 		}
 	}
 	// Фото профиля открыто всем
-	own, err := f.photos.Create(testenv.Ctx(t, outsider), testsvc.Image("моё"), "", nil)
+	own, err := f.photos.Create(testenv.Ctx(t, outsider), testsvc.Image(testenv.Unique("моё")), "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,5 +220,57 @@ func TestDecisionCache(t *testing.T) {
 	f.access.Allowed(ctx, "messages/files/нет", 5)
 	if _, ok := f.access.decisions["5:messages/files/нет"]; ok {
 		t.Error("отказ по сообщению закэширован")
+	}
+}
+
+// Одинаковая картинка — один файл на несколько записей: он открыт, если открыта хоть одна из них.
+// Раньше решала первая попавшаяся запись, и картинка открытой записи могла закрыться из-за архивной.
+func TestSharedFileVisibleThroughAnyOwner(t *testing.T) {
+	f := newFixture(t)
+	author, other := testenv.NewUser(t), testenv.NewUser(t)
+	actx := testenv.Ctx(t, author)
+	same := testenv.Unique("общая картинка")
+
+	hidden, err := f.posts.Create(actx, post.CreateInput{Images: []post.Upload{{File: testsvc.Image(same)}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.posts.Archive(actx, hidden.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	rel := hidden.Images[0].Medium + ".webp"
+	if f.allowed(t, rel, other.ID) {
+		t.Fatal("картинка только архивной записи видна посторонним")
+	}
+	shown, err := f.posts.Create(actx, post.CreateInput{Images: []post.Upload{{File: testsvc.Image(same)}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if shown.Images[0].Medium != hidden.Images[0].Medium {
+		t.Fatal("одинаковые картинки в разных файлах")
+	}
+	if !f.allowed(t, rel, other.ID) || !f.allowed(t, rel, 0) {
+		t.Error("картинка открытой записи закрыта из-за такой же в архиве")
+	}
+
+	// Фото: закрытое сообщество и открытый профиль с той же картинкой
+	closed := true
+	c, err := f.d.Communities(t).Create(actx, testenv.Unique("Закрытое"), nil, nil, &closed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	photo := testenv.Unique("общее фото")
+	inClosed, err := f.photos.Create(actx, testsvc.Image(photo), "", &c.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.allowed(t, inClosed.Medium+".webp", other.ID) {
+		t.Fatal("фото закрытого сообщества видно постороннему")
+	}
+	if _, err := f.photos.Create(testenv.Ctx(t, other), testsvc.Image(photo), "", nil); err != nil {
+		t.Fatal(err)
+	}
+	if !f.allowed(t, inClosed.Medium+".webp", 0) {
+		t.Error("фото открытого профиля закрыто из-за такого же в закрытом сообществе")
 	}
 }

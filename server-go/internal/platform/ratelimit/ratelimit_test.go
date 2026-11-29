@@ -24,7 +24,7 @@ func TestThrottle(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			ctx := context.Background()
-			subject := name + t.Name()
+			subject := testenv.Unique(name)
 			for i := range small.Max {
 				if err := l.Throttle(ctx, "test", small, subject); err != nil {
 					t.Fatalf("попытка %d: %v", i+1, err)
@@ -56,17 +56,18 @@ func TestThrottle(t *testing.T) {
 	// Окно истекло — счёт заново
 	l := New(pool, rdb, testenv.Log())
 	ctx := context.Background()
+	w := testenv.Unique("w")
 	for range small.Max + 1 {
-		_ = l.Throttle(ctx, "window", small, "w")
+		_ = l.Throttle(ctx, "window", small, w)
 	}
 	mr.FastForward(small.Window + time.Second)
-	if err := l.Throttle(ctx, "window", small, "w"); err != nil {
+	if err := l.Throttle(ctx, "window", small, w); err != nil {
 		t.Errorf("после окна: %v", err)
 	}
 
 	// Redis упал — считаем в базе, действие не блокируется сбоем
 	mr.Close()
-	if err := l.Throttle(ctx, "fallback", small, "f"); err != nil {
+	if err := l.Throttle(ctx, "fallback", small, testenv.Unique("f")); err != nil {
 		t.Errorf("без Redis: %v", err)
 	}
 }
@@ -75,8 +76,9 @@ func TestWaitMessage(t *testing.T) {
 	l := New(testenv.DB(t), nil, testenv.Log())
 	ctx := context.Background()
 	long := Policy{Max: 1, Window: 10 * time.Minute, Message: "Подождите"}
-	_ = l.Throttle(ctx, "wait", long, t.Name())
-	err := l.Throttle(ctx, "wait", long, t.Name())
+	who := testenv.Unique("wait")
+	_ = l.Throttle(ctx, "wait", long, who)
+	err := l.Throttle(ctx, "wait", long, who)
 	if err == nil || !strings.HasSuffix(err.Error(), "10 мин.") {
 		t.Errorf("сообщение: %v", err)
 	}

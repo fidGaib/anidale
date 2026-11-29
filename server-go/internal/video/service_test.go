@@ -68,7 +68,7 @@ func TestCreateListRemove(t *testing.T) {
 	if _, err := f.s.Create(ctx, strings.NewReader("<html>не видео</html>"), "page.html", nil, nil); !strings.Contains(msg(err), "только видео") {
 		t.Errorf("не видео: %v", err)
 	}
-	v, err := f.s.Create(ctx, mp4("ролик"), "Мой отпуск.mp4", nil, nil)
+	v, err := f.s.Create(ctx, mp4(testenv.Unique("ролик")), "Мой отпуск.mp4", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,8 @@ func ptr[T any](v T) *T { return &v }
 func TestSameUploadReusesTranscoded(t *testing.T) {
 	f := newFixture(t)
 	a, b := testenv.NewUser(t), testenv.NewUser(t)
-	first, err := f.s.Create(testenv.Ctx(t, a), mp4("одинаковый"), "a.mp4", nil, nil)
+	same := testenv.Unique("одинаковый")
+	first, err := f.s.Create(testenv.Ctx(t, a), mp4(same), "a.mp4", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +131,7 @@ func TestSameUploadReusesTranscoded(t *testing.T) {
 		t.Fatal(err)
 	}
 	nudges := f.nudge.n.Load()
-	second, err := f.s.Create(testenv.Ctx(t, b), mp4("одинаковый"), "b.mp4", nil, nil)
+	second, err := f.s.Create(testenv.Ctx(t, b), mp4(same), "b.mp4", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +170,7 @@ func TestCommunityAndUploadsOff(t *testing.T) {
 	if _, err := f.s.Create(mctx, mp4("x"), "x.mp4", nil, &c.ID); msg(err) != "Добавлять видео в сообщество могут только администраторы" {
 		t.Errorf("участник: %v", err)
 	}
-	v, err := f.s.Create(octx, mp4("трейлер"), "trailer.mp4", nil, &c.ID)
+	v, err := f.s.Create(octx, mp4(testenv.Unique("трейлер")), "trailer.mp4", nil, &c.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

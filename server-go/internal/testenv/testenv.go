@@ -159,6 +159,11 @@ func packageName() string {
 	return clean
 }
 
+// Unique — строка, которой ещё не было в базе: тесты не зависят от данных прошлых прогонов (-count=2).
+func Unique(prefix string) string {
+	return fmt.Sprintf("%s %d-%d", prefix, seq.Add(1), rand.IntN(1_000_000_000))
+}
+
 // DB — пул временной базы пакета. Без базы тест пропускается.
 func DB(t testing.TB) *pgxpool.Pool {
 	t.Helper()

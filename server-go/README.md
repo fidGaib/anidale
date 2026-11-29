@@ -72,6 +72,19 @@ cd search; $env:SEARCH_DIR = "$PWD\index"; cargo run --release
 | `sqlc generate` | перегенерировать код запросов после правки `internal/*/queries.sql` |
 | `go run github.com/bufbuild/buf/cmd/buf generate` | перегенерировать gRPC-клиенты после правки `../proto/**/*.proto` |
 
+## Тесты
+
+```
+TEST_DB_LINK=postgresql://postgres:пароль@localhost:5432/postgres go test ./...
+```
+
+Тесты сервисов идут на настоящем PostgreSQL: каждый пакет создаёт себе временную базу `anidale_test_*`
+с миграциями и удаляет её после тестов, поэтому рабочую базу они не трогают (нужно право CREATE DATABASE).
+Адрес — `TEST_DB_LINK`, иначе `DB_LINK` (в CI — сервис postgres). Без адреса тесты с базой пропускаются.
+Redis — в памяти (miniredis), сервис media — поддельный gRPC-сервер (`internal/testenv/testsvc`), сеть
+и бакет не нужны. `graph/clientqueries_test.go` прогоняет все запросы клиента из `loadtest/queries.json`
+через настоящий обработчик GraphQL: ни один не должен кончаться внутренней ошибкой.
+
 sqlc собирается с компилятором C (на Windows — WinLibs GCC: `winget install BrechtSanders.WinLibs.POSIX.UCRT`):
 `CGO_ENABLED=1 go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest`. Для обычной сборки сервера компилятор не нужен.
 
