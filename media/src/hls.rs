@@ -10,7 +10,12 @@
 //! Сегменты fMP4 по 4 секунды; у ступеней AV1 ключевые кадры на границах сегментов, поэтому плеер
 //! переключается между ними без рывков. Озвучки и субтитры общие для всех.
 //!
-//! Раскладка: <hls_dir>/<uuid>/{hevc.m3u8, av1.m3u8, master.m3u8, src/…, a480/…, a0/…, s0/…}.
+//! Каждая ступень — один файл media.m4s (заголовок и все сегменты подряд), плейлист указывает в нём
+//! диапазоны байтов (EXT-X-BYTERANGE). Так на серию выходит десяток файлов, а не тысячи кусочков:
+//! бакет, копирование и удаление работают с файлами, а плеер всё равно берёт видео по 4 секунды.
+//!
+//! Раскладка: <hls_dir>/<uuid>/{hevc.m3u8, av1.m3u8, master.m3u8, src/…, a480/…, a0/…, s0/…},
+//! в каталоге ступени — index.m3u8 и media.m4s.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -22,6 +27,8 @@ use crate::video::{failed, Tools, VideoError, ENCODE_TIMEOUT};
 
 /// Длина сегмента, секунд. Короче — быстрее старт и переключение, длиннее — меньше запросов.
 const SEGMENT: u32 = 4;
+/// Файл ступени: заголовок fMP4 и все её сегменты подряд.
+const MEDIA_FILE: &str = "media.m4s";
 
 const AV1_LADDER: [u32; 3] = [1080, 720, 480];
 /// Ступень AV1 рядом с копией HEVC — только для браузеров без HEVC.
@@ -240,15 +247,15 @@ fn hls_tail(out: &Path) -> Vec<String> {
         "vod",
         "-hls_segment_type",
         "fmp4",
-        "-hls_fmp4_init_filename",
-        "init.mp4",
+        // Один файл на ступень: заголовок и сегменты подряд, в плейлисте — диапазоны байтов
+        "-hls_flags",
+        "single_file",
         "-hls_segment_filename",
     ]
     .map(String::from)
     .to_vec();
-    // ffmpeg кладёт init.mp4 рядом с плейлистом, но каталог ищет только по прямому слешу:
-    // с обратными слешами Windows init.mp4 оказался бы в рабочем каталоге процесса
-    args.push(slashes(&out.join("seg_%05d.m4s")));
+    // Путь с прямыми слешами: с обратными слешами Windows ffmpeg путается в каталогах
+    args.push(slashes(&out.join(MEDIA_FILE)));
     args.push(slashes(&out.join("index.m3u8")));
     args
 }
@@ -510,12 +517,19 @@ pub struct Rate {
 pub fn playlist_rate(playlist: &str, size_of: impl Fn(&str) -> Option<u64>) -> Option<Rate> {
     let (mut total_bytes, mut total_secs, mut peak) = (0u64, 0f64, 0f64);
     let mut duration: Option<f64> = None;
+    // Сегмент внутри общего файла: #EXT-X-BYTERANGE:<длина>[@<смещение>] перед именем файла
+    let mut range: Option<u64> = None;
     for line in playlist.lines().map(str::trim) {
         if let Some(rest) = line.strip_prefix("#EXTINF:") {
             duration = rest.split(',').next().and_then(|d| d.parse().ok());
+        } else if let Some(rest) = line.strip_prefix("#EXT-X-BYTERANGE:") {
+            range = rest.split('@').next().and_then(|n| n.trim().parse().ok());
         } else if !line.is_empty() && !line.starts_with('#') {
             let secs = duration.take()?;
-            let bytes = size_of(line)?;
+            let bytes = match range.take() {
+                Some(len) => len,
+                None => size_of(line)?,
+            };
             total_bytes += bytes;
             total_secs += secs;
             // Короткий последний сегмент не должен завышать пик
@@ -788,11 +802,14 @@ impl Tools {
     }
 
     async fn variant(&self, dir: &Path, name: String) -> Result<Variant, VideoError> {
-        let init_path = dir.join("init.mp4");
-        let init = std::fs::read(&init_path).map_err(io)?;
+        let media_path = dir.join(MEDIA_FILE);
+        // Только заголовок (EXT-X-MAP): в сжатых данных дальше байты «avcC» могут встретиться случайно
+        let playlist = std::fs::read_to_string(dir.join("index.m3u8")).map_err(io)?;
+        let head = init_len(&playlist).unwrap_or(INIT_HEAD).min(INIT_HEAD);
+        let init = read_head(&media_path, head).map_err(io)?;
         let codecs =
             codec_string(&init).ok_or_else(|| failed("не удалось определить кодек HLS"))?;
-        let json = self.probe_json(&init_path).await?;
+        let json = self.probe_json(&media_path).await?;
         let size: SizeProbe = serde_json::from_str(&json).map_err(|e| failed(e.to_string()))?;
         let (width, height) = size
             .streams
@@ -807,6 +824,24 @@ impl Tools {
             rate: rate_of(dir)?,
         })
     }
+}
+
+/// Сколько байт начала файла ступени читать ради кодека, если плейлист не назвал длину заголовка.
+const INIT_HEAD: u64 = 256 * 1024;
+
+/// Длина заголовка fMP4 из плейлиста: #EXT-X-MAP:URI="…",BYTERANGE="<длина>@0".
+fn init_len(playlist: &str) -> Option<u64> {
+    let map = playlist.lines().find_map(|l| l.trim().strip_prefix("#EXT-X-MAP:"))?;
+    let range = map.split("BYTERANGE=\"").nth(1)?;
+    range.split(['@', '"']).next()?.parse().ok()
+}
+
+/// Начало файла: заголовок fMP4 со строкой кодека, без чтения всей ступени (сотни мегабайт).
+fn read_head(path: &Path, limit: u64) -> std::io::Result<Vec<u8>> {
+    use std::io::Read as _;
+    let mut head = Vec::new();
+    std::fs::File::open(path)?.take(limit).read_to_end(&mut head)?;
+    Ok(head)
 }
 
 fn rate_of(dir: &Path) -> Result<Rate, VideoError> {
@@ -833,6 +868,31 @@ mod tests {
         assert_eq!(amf_size(1920, 1080), (1920, 1072));
         assert_eq!(amf_size(1280, 720), (1280, 720));
         assert_eq!(amf_size(1080, 1920), (1024, 1808));
+    }
+
+    #[test]
+    fn single_file_playlist() {
+        // Одна ступень одним файлом: размеры сегментов берутся из диапазонов, файл не опрашивается
+        let pl = "#EXTM3U
+#EXT-X-MAP:URI=\"media.m4s\",BYTERANGE=\"1375@0\"
+#EXTINF:4.0,
+#EXT-X-BYTERANGE:1000@1375
+media.m4s
+#EXTINF:4.0,
+#EXT-X-BYTERANGE:4000@2375
+media.m4s
+#EXTINF:0.5,
+#EXT-X-BYTERANGE:1000@6375
+media.m4s
+#EXT-X-ENDLIST
+";
+        let rate = playlist_rate(pl, |_| None).unwrap();
+        assert_eq!(rate.peak, 8000);
+        assert_eq!(rate.average, 6000 * 8 * 10 / 85);
+        assert_eq!(init_len(pl), Some(1375));
+        assert_eq!(init_len("#EXTM3U
+#EXT-X-MAP:URI=\"init.mp4\"
+"), None);
     }
 
     #[test]
