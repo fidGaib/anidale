@@ -1,260 +1,490 @@
-.wrapper {
-  width: 80%;
-  padding: 10px 0;
-  display: flex;
-  flex-wrap: wrap;
-  padding-bottom: 0;
-  h2 {
-    font-family: var(--font-text-main);
-    color: var(--color-text-main);
-    width: 100%;
-    margin: 0;
-  }
-  .editLogin {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    input {
-      width: auto;
-    }
-    button {
-      color: #b8c0c2;
-      background: #a52a2a;
-      border-radius: 5px;
-      height: 30px;
-      margin-left: auto;
-    }
-  }
-}
-
-.backround {
-  width: 100%;
-  display: flex;
-  justify-content: center;
-  img {
-    width: 100%;
-    height: 300px;
-    cursor: pointer;
-  }
-}
-.error {
-  width: 100%;
-  color: var(--accent);
-  font-family: var(--font-text-main);
-}
-.test {
-  width: 200px;
-  height: 200px;
-}
-.upload {
-  display: flex;
-  align-items: center;
-  .changeAvatar {
-    width: 30px;
-    height: 30px;
-    margin-right: 10px;
-  }
-  #ss {
-    display: flex;
-    align-items: center;
-  }
-}
-.container {
-  width: 100%;
-  border-radius: 8px;
-}
-
-.dropzone {
-  border: 2px dashed;
-  border-color: var(--color-text-main);
-  border-radius: 4px;
-  padding: 50px;
-  text-align: center;
-  cursor: pointer;
-  margin-top: 10px;
-  margin-bottom: 5px;
-  transition: all 0.5s;
-  height: 300px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  img {
-    width: 50px;
-    height: 50px;
-  }
-  &:hover {
-    border-color: #a52a2a;
-    opacity: 0.5;
-  }
-}
-
-.editorWrapper {
-  margin-top: 10px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-.controls {
-  margin-top: 15px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.controls label {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.actions {
-  display: flex;
-  align-items: center;
-  margin-top: 10px;
-  button {
-    color: #b8c0c2;
-    background: #a52a2a;
-    border-radius: 5px;
-    height: 30px;
-    margin-left: auto;
-  }
-}
-.actions > button:nth-child(1) {
-  margin-left: auto;
-}
-.actions > button:nth-child(2) {
-  margin-left: 15px;
-}
-
-.customRange {
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  appearance: none;
-  width: 100px;
-  height: 8px;
-  border-radius: 4px;
-  outline: none;
-  transition: background 0.3s;
-}
-
-/* Трек для WebKit */
-.customRange::-webkit-slider-runnable-track {
-  width: 100%;
-  height: 8px;
-  border-radius: 4px;
-  background: gray;
-}
-
-/* Ползунок для WebKit */
-.customRange::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: white;
-  cursor: pointer;
-  margin-top: -6px;
-  transition: all 0.2s;
-}
-
-/* Эффекты наведения */
-.customRange:hover::-webkit-slider-thumb,
-.customRange:hover::-moz-range-thumb {
-  transform: scale(1.15);
-}
-.dropzoneWallpapper {
-  width: 100%;
-}
-
-/* ---------- Поля профиля ---------- */
-
-.section {
-  width: 100%;
-  padding: 10px 0;
-}
-
-.section h2 {
+/* ---------- Раскладка: меню слева, раздел справа ---------- */
+.layout {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
   font-family: var(--font-text-main);
   color: var(--color-text-main);
-  width: 100%;
-  margin: 0;
 }
 
-.form {
+.menu {
+  position: sticky;
+  top: 12px;
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 8px;
+}
+
+.menu ul {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.me {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px 12px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+  min-width: 0;
+}
+
+.me img,
+.mePlaceholder {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--hover);
+}
+
+.me div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.me strong {
+  color: var(--text);
+  font-size: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.me small {
+  font-size: 12px;
+  opacity: 0.6;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menuItem {
+  position: relative;
   width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.menuItem:hover {
+  background: var(--hover);
+}
+
+.menuItemActive {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* Красная метка у выбранного раздела */
+.menuItemActive::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.menuIcon {
+  display: flex;
+  opacity: 0.75;
+}
+
+.menuItemActive .menuIcon {
+  color: var(--accent);
+  opacity: 1;
+}
+
+.menuText {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+/* Подпись к пункту и стрелка — только на телефоне, где меню — отдельный экран */
+.menuText small,
+.chevron {
+  display: none;
+}
+
+/* ---------- Карточка раздела ---------- */
+.panel {
+  min-width: 0;
+}
+
+.back {
+  display: none;
+}
+
+.card {
+  background: var(--surface);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.cardHead {
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.cardHead h2 {
+  margin: 0;
+  font-size: 18px;
+  color: var(--text);
+}
+
+.cardHead p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  opacity: 0.6;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Строка «название — значение — Изменить» */
+.row {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 14px 20px;
+  min-height: 56px;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.row:last-child {
+  border-bottom: 0;
+}
+
+.rowOpen {
+  align-items: start;
+  background: rgba(128, 128, 128, 0.05);
+}
+
+.rowLabel {
+  opacity: 0.6;
+}
+
+.rowOpen .rowLabel {
+  padding-top: 9px;
+  opacity: 0.85;
+}
+
+.rowValue {
+  min-width: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.rowHint {
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--color-text-main);
+  opacity: 0.6;
+  white-space: normal;
+}
+
+.muted {
+  opacity: 0.45;
+}
+
+.editBtn {
+  color: var(--accent);
+  padding: 6px 10px;
+  font-weight: bold;
+}
+
+.rowEditor {
+  grid-column: 2 / 4;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.editorActions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.stack {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin-top: 10px;
 }
 
-.form label {
+.labeled {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  font-family: var(--font-text-main);
-  font-size: var(--size-text-main);
+  gap: 6px;
+  font-size: 13px;
 }
 
-.form label input {
+.control {
   width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--input);
+  color: var(--text);
+  font-family: var(--font-text-main);
+  font-size: 14px;
+  outline: none;
+  resize: vertical;
+  color-scheme: inherit;
 }
 
-.form > button {
-  align-self: flex-start;
-  color: #b8c0c2;
-  background: #a52a2a;
-  border-radius: 5px;
-  height: 34px;
-  margin-top: 5px;
+.control:focus {
+  border-color: var(--accent);
+}
+
+.controlHint {
+  margin: 0;
+  font-size: 12px;
+  opacity: 0.6;
 }
 
 .success {
-  width: 100%;
-  color: #2e7d32;
-  font-family: var(--font-text-main);
+  color: #5fbf6b;
+  opacity: 1;
 }
 
-.passwordMeter {
-  width: 100%;
+.inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
-/* ---------- Обложка ---------- */
+.badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  background: rgba(95, 191, 107, 0.15);
+  color: #5fbf6b;
+}
+
+.badgeWarn {
+  background: rgba(165, 42, 42, 0.18);
+  color: #e06666;
+}
+
+.dangerLink {
+  padding: 6px 10px;
+  border-radius: 8px;
+  color: #ff6b6b;
+  font-weight: bold;
+  text-decoration: none;
+}
+
+.dangerLink:hover {
+  background: var(--hover);
+}
+
+/* ---------- Фото и обложка ---------- */
+.thumbAvatar {
+  display: block;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+}
+
+.thumbCover {
+  display: block;
+  width: 100%;
+  max-width: 260px;
+  aspect-ratio: 3 / 1;
+  border-radius: 8px;
+  background: var(--hover) center / cover no-repeat;
+}
+
+.drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 28px 16px;
+  border: 2px dashed var(--border);
+  border-radius: 10px;
+  text-align: center;
+  font-size: 14px;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.drop:hover,
+.dropActive {
+  border-color: var(--accent);
+  background: var(--hover);
+}
+
+.drop img {
+  width: 36px;
+  height: 36px;
+  opacity: 0.8;
+}
+
+.drop small {
+  font-size: 12px;
+  opacity: 0.55;
+}
 
 .coverPreview {
   width: 100%;
-  height: 200px;
-  margin-top: 10px;
-  border-radius: 8px;
-  background-color: rgba(128, 128, 128, 0.15);
-  background-size: cover;
-  background-position: center;
+  aspect-ratio: 3 / 1;
+  border-radius: 10px;
+  background: var(--hover) center / cover no-repeat;
+}
+
+.avatarEditor {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  font-family: var(--font-text-main);
-  font-size: var(--size-text-main);
+  gap: 16px;
 }
 
-.coverDrop {
+.avatarEditor canvas {
+  max-width: 100%;
+  height: auto !important;
+  border-radius: 10px;
+}
+
+.sliders {
+  flex: 1;
+  min-width: 180px;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 10px;
-  padding: 12px;
-  border: 2px dashed rgba(128, 128, 128, 0.4);
-  border-radius: 8px;
-  cursor: pointer;
-  font-family: var(--font-text-main);
-  font-size: var(--size-text-main);
-  transition: border-color 0.2s, opacity 0.2s;
+  flex-direction: column;
+  gap: 14px;
 }
 
-.coverDrop:hover {
-  border-color: var(--accent);
-  opacity: 0.7;
+.sliders label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
 }
 
-.coverDrop img {
-  width: 24px;
-  height: 24px;
+/* ---------- Телефон: сначала список разделов, потом экран раздела ---------- */
+@media (max-width: 760px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .layout[data-mobile-view='menu'] .panel,
+  .layout[data-mobile-view='section'] .menu {
+    display: none;
+  }
+
+  .menu {
+    position: static;
+  }
+
+  .menuItem {
+    padding: 12px 10px;
+  }
+
+  .menuItemActive {
+    background: transparent;
+    color: inherit;
+  }
+
+  .menuItemActive::before {
+    display: none;
+  }
+
+  .menuItemActive .menuIcon {
+    color: inherit;
+    opacity: 0.75;
+  }
+
+  .menuText small {
+    display: block;
+    font-size: 12px;
+    opacity: 0.55;
+  }
+
+  .chevron {
+    display: block;
+    font-size: 22px;
+    line-height: 1;
+    opacity: 0.45;
+  }
+
+  .back {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    margin-bottom: 8px;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--accent);
+    font: inherit;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+
+  .back > span:first-child {
+    font-size: 22px;
+    line-height: 1;
+  }
+
+  .backTitle {
+    margin-left: auto;
+    color: var(--text);
+    font-weight: normal;
+    opacity: 0.8;
+  }
+
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 12px 14px;
+  }
+
+  .rowLabel {
+    grid-column: 1 / -1;
+    font-size: 12px;
+  }
+
+  .rowOpen .rowLabel {
+    padding-top: 0;
+  }
+
+  .rowEditor {
+    grid-column: 1 / -1;
+  }
+
+  .cardHead {
+    padding: 14px;
+  }
 }
