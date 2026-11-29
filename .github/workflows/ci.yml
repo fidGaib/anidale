@@ -72,6 +72,8 @@ jobs:
       JWT_ACCESS_SECRET: ci-access-secret-0123456789abcdef0123456789abcdef0123456789abcdef
       JWT_REFRESH_SECRET: ci-refresh-secret-0123456789abcdef0123456789abcdef0123456789abcdef
       PASS_PEPPER: ci-pepper-0123456789abcdef0123456789abcdef
+      # Ключ шифрования сообщений (32 байта в base64): без него сервер не стартует. Только для CI
+      MESSAGE_KEY: Y2ktb25seS1tZXNzYWdlLWtleS0wMTIzNDU2Nzg5YWI=
 
     steps:
       - uses: actions/checkout@v4
