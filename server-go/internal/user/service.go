@@ -56,6 +56,8 @@ type Profile struct {
 	BackgroundImage string
 	IsActivated     bool
 	CreatedAt       time.Time
+	// Deleted — страница удалена (или ждёт удаления): вместо данных — «Удалённый пользователь»
+	Deleted bool
 }
 
 // Auth — пользователь и токены после входа или регистрации.
@@ -170,6 +172,7 @@ func (s *Service) sessionByToken(ctx context.Context, token string) (Session, er
 	if err != nil {
 		return Session{}, err
 	}
+	s.touch(ctx, row)
 	return Session{ID: row.ID, Login: row.Login, Avatar: row.Avatar, Email: row.Email, IsActivated: row.IsActivated, Role: row.Role}, nil
 }
 
@@ -179,7 +182,9 @@ func (s *Service) startSession(ctx context.Context, q *userdb.Queries, id int, l
 	if err != nil {
 		return tokenPair{}, err
 	}
-	if err := q.InsertToken(ctx, userdb.InsertTokenParams{UserId: id, RefreshToken: pair.Refresh}); err != nil {
+	req := httpx.FromContext(ctx)
+	if err := q.InsertToken(ctx, userdb.InsertTokenParams{UserId: id, RefreshToken: pair.Refresh,
+		UserAgent: truncate(req.UserAgent(), 512), Ip: req.IP()}); err != nil {
 		return tokenPair{}, err
 	}
 	// Изредка чистим сессии старше срока жизни refresh-токена
@@ -188,7 +193,6 @@ func (s *Service) startSession(ctx context.Context, q *userdb.Queries, id int, l
 			_ = s.q.DeleteExpiredTokens(context.Background(), time.Now().UTC().Add(-config.RefreshTTL))
 		}()
 	}
-	req := httpx.FromContext(ctx)
 	req.SetCookie(cookieRefresh, pair.Refresh, config.RefreshTTL)
 	req.SetCookie(cookieAccess, pair.Access, config.AccessTTL)
 	req.Forget(memoSession)
@@ -285,6 +289,18 @@ func (s *Service) Login(ctx context.Context, email, pass string) (Auth, error) {
 	if !s.pw.Verify(pass, row.Pass) {
 		return Auth{}, apperr.New("Не верный пароль.")
 	}
+	// Вход в течение срока восстановления отменяет удаление аккаунта
+	if row.DeletionRequestedAt != nil {
+		n, err := s.q.CancelDeletion(ctx, row.ID)
+		if err != nil {
+			return Auth{}, err
+		}
+		if n == 0 {
+			// Аккаунт успели стереть, пока шёл вход
+			return Auth{}, apperr.New("Пользователь не найден")
+		}
+		s.log.Info("удаление аккаунта отменено входом", "user", row.ID)
+	}
 	auth := Auth{Profile: Profile{ID: row.ID, Avatar: row.Avatar, Email: row.Email, Login: row.Login,
 		IsActivated: row.IsActivated, CreatedAt: row.CreatedAt}}
 	// Старые bcrypt-хеши незаметно заменяем на Argon2id
@@ -320,6 +336,9 @@ func (s *Service) Logout(ctx context.Context) (bool, error) {
 // ---------- Профиль ----------
 
 func toProfile(r userdb.ProfileRow) Profile {
+	if r.Deleted {
+		return Profile{ID: r.ID, Login: DeletedLogin, CreatedAt: r.CreatedAt, Deleted: true}
+	}
 	return Profile{
 		ID: r.ID, Email: r.Email, Login: r.Login, Avatar: r.Avatar, Status: r.Status, City: r.City, Work: r.Work,
 		Education: r.Education, About: r.About, Website: r.Website, BirthDate: r.BirthDate,
@@ -479,25 +498,6 @@ func (s *Service) Update(ctx context.Context, u Update) (Profile, error) {
 	p := toProfile(userdb.ProfileRow(row))
 	httpx.FromContext(ctx).Forget(memoSession)
 	return p, nil
-}
-
-// Remove удаляет аккаунт текущего пользователя.
-func (s *Service) Remove(ctx context.Context) (bool, error) {
-	sess, err := s.Current(ctx)
-	if err != nil {
-		return false, err
-	}
-	err = db.InTx(ctx, s.db, func(tx pgx.Tx) error {
-		q := s.q.WithTx(tx)
-		if err := q.DeleteUserTokens(ctx, sess.ID); err != nil {
-			return err
-		}
-		return q.DeleteUser(ctx, sess.ID)
-	})
-	if err != nil {
-		return false, err
-	}
-	return s.Logout(ctx)
 }
 
 // ---------- Почта и пароли ----------

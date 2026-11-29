@@ -19,6 +19,28 @@ func (q *Queries) ActivateUser(ctx context.Context, id int) error {
 	return err
 }
 
+const anonymizeUser = `-- name: AnonymizeUser :exec
+UPDATE "User" SET
+  email = 'deleted-' || id || '@deleted.invalid', pass = '', login = $1::text, avatar = '',
+  role = 'user', status = '', city = '', work = '', education = '', about = '', website = '',
+  "birthDate" = NULL, "backgroundImage" = '', "isActivated" = false, "lastSeenAt" = NULL,
+  "deletedAt" = $2::timestamp
+WHERE id = $3::int
+`
+
+type AnonymizeUserParams struct {
+	Login string
+	Now   time.Time
+	ID    int
+}
+
+// Обезличивание: строка остаётся, чтобы чужие диалоги и комментарии не ломались.
+// Почта освобождается (можно зарегистрироваться снова), пароль пустой — войти нельзя.
+func (q *Queries) AnonymizeUser(ctx context.Context, arg AnonymizeUserParams) error {
+	_, err := q.db.Exec(ctx, anonymizeUser, arg.Login, arg.Now, arg.ID)
+	return err
+}
+
 const avatarUsedByOthers = `-- name: AvatarUsedByOthers :one
 SELECT EXISTS (SELECT 1 FROM "User" WHERE avatar = $1::text AND id <> $2::int)
 `
@@ -33,6 +55,19 @@ func (q *Queries) AvatarUsedByOthers(ctx context.Context, arg AvatarUsedByOthers
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const cancelDeletion = `-- name: CancelDeletion :execrows
+UPDATE "User" SET "deletionRequestedAt" = NULL WHERE id = $1 AND "deletedAt" IS NULL AND "deletionRequestedAt" IS NOT NULL
+`
+
+// Вход в течение срока восстановления отменяет удаление.
+func (q *Queries) CancelDeletion(ctx context.Context, id int) (int64, error) {
+	result, err := q.db.Exec(ctx, cancelDeletion, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const consumeEmailToken = `-- name: ConsumeEmailToken :execrows
@@ -69,7 +104,7 @@ func (q *Queries) ConsumeUserEmailTokens(ctx context.Context, arg ConsumeUserEma
 
 const countByLogin = `-- name: CountByLogin :one
 SELECT count(*)::int FROM "User"
-WHERE CASE WHEN $1::boolean THEN id = ANY($2::int[]) ELSE login ILIKE '%' || $3::text || '%' END
+WHERE "deletionRequestedAt" IS NULL AND "deletedAt" IS NULL AND CASE WHEN $1::boolean THEN id = ANY($2::int[]) ELSE login ILIKE '%' || $3::text || '%' END
 `
 
 type CountByLoginParams struct {
@@ -102,17 +137,19 @@ func (q *Queries) CoverUsedByOthers(ctx context.Context, arg CoverUsedByOthersPa
 }
 
 const credentialsByEmail = `-- name: CredentialsByEmail :one
-SELECT id, pass, avatar, email, login, "isActivated", "createdAt" FROM "User" WHERE email = $1
+SELECT id, pass, avatar, email, login, "isActivated", "createdAt", "deletionRequestedAt"
+FROM "User" WHERE email = $1 AND "deletedAt" IS NULL
 `
 
 type CredentialsByEmailRow struct {
-	ID          int
-	Pass        string
-	Avatar      string
-	Email       string
-	Login       string
-	IsActivated bool
-	CreatedAt   time.Time
+	ID                  int
+	Pass                string
+	Avatar              string
+	Email               string
+	Login               string
+	IsActivated         bool
+	CreatedAt           time.Time
+	DeletionRequestedAt *time.Time
 }
 
 func (q *Queries) CredentialsByEmail(ctx context.Context, email string) (CredentialsByEmailRow, error) {
@@ -126,6 +163,7 @@ func (q *Queries) CredentialsByEmail(ctx context.Context, email string) (Credent
 		&i.Login,
 		&i.IsActivated,
 		&i.CreatedAt,
+		&i.DeletionRequestedAt,
 	)
 	return i, err
 }
@@ -146,6 +184,42 @@ DELETE FROM "Token" WHERE "createdAt" < $1
 func (q *Queries) DeleteExpiredTokens(ctx context.Context, createdat time.Time) error {
 	_, err := q.db.Exec(ctx, deleteExpiredTokens, createdat)
 	return err
+}
+
+const deleteOtherSessions = `-- name: DeleteOtherSessions :execrows
+DELETE FROM "Token" WHERE "userId" = $1::int AND "refreshToken" <> $2::text
+`
+
+type DeleteOtherSessionsParams struct {
+	UserID  int
+	Current string
+}
+
+func (q *Queries) DeleteOtherSessions(ctx context.Context, arg DeleteOtherSessionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOtherSessions, arg.UserID, arg.Current)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteSession = `-- name: DeleteSession :execrows
+DELETE FROM "Token" WHERE id = $1::int AND "userId" = $2::int AND "refreshToken" <> $3::text
+`
+
+type DeleteSessionParams struct {
+	ID      int
+	UserID  int
+	Current string
+}
+
+// Текущий сеанс так не завершить: для него есть «Выйти».
+func (q *Queries) DeleteSession(ctx context.Context, arg DeleteSessionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteSession, arg.ID, arg.UserID, arg.Current)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const deleteToken = `-- name: DeleteToken :exec
@@ -171,21 +245,45 @@ func (q *Queries) DeleteUnusedEmailTokens(ctx context.Context, arg DeleteUnusedE
 	return err
 }
 
-const deleteUser = `-- name: DeleteUser :exec
-DELETE FROM "User" WHERE id = $1
-`
-
-func (q *Queries) DeleteUser(ctx context.Context, id int) error {
-	_, err := q.db.Exec(ctx, deleteUser, id)
-	return err
-}
-
 const deleteUserTokens = `-- name: DeleteUserTokens :exec
 DELETE FROM "Token" WHERE "userId" = $1
 `
 
 func (q *Queries) DeleteUserTokens(ctx context.Context, userid int) error {
 	_, err := q.db.Exec(ctx, deleteUserTokens, userid)
+	return err
+}
+
+const dueDeletions = `-- name: DueDeletions :many
+SELECT id FROM "User" WHERE "deletionRequestedAt" < $1 AND "deletedAt" IS NULL ORDER BY id LIMIT 50
+`
+
+func (q *Queries) DueDeletions(ctx context.Context, deletionrequestedat *time.Time) ([]int, error) {
+	rows, err := q.db.Query(ctx, dueDeletions, deletionrequestedat)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int{}
+	for rows.Next() {
+		var id int
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const forgetFileHash = `-- name: ForgetFileHash :exec
+DELETE FROM "FileHash" WHERE file = $1
+`
+
+func (q *Queries) ForgetFileHash(ctx context.Context, file string) error {
+	_, err := q.db.Exec(ctx, forgetFileHash, file)
 	return err
 }
 
@@ -203,6 +301,25 @@ func (q *Queries) IDAndLoginByEmail(ctx context.Context, email string) (IDAndLog
 	var i IDAndLoginByEmailRow
 	err := row.Scan(&i.ID, &i.Login)
 	return i, err
+}
+
+const imageUsed = `-- name: ImageUsed :one
+SELECT (EXISTS (SELECT 1 FROM "User" u WHERE u.avatar = $1 OR u."backgroundImage" = $1)
+    OR EXISTS (SELECT 1 FROM "Photo" p WHERE p.high = $1 OR p.medium = $1 OR p.small = $1)
+    OR EXISTS (SELECT 1 FROM "Story" s WHERE s.high = $1 OR s.medium = $1 OR s.small = $1)
+    OR EXISTS (SELECT 1 FROM "PostImage" i WHERE i.high = $1 OR i.medium = $1 OR i.small = $1)
+    OR EXISTS (SELECT 1 FROM "Attachment" a WHERE a.file = $1 OR a.thumb = $1 OR a.high = $1)
+    OR EXISTS (SELECT 1 FROM "Article" r WHERE r.cover = $1 OR r."coverSmall" = $1 OR r.content LIKE '%' || $1 || '%')
+    OR EXISTS (SELECT 1 FROM "Community" c WHERE c.avatar = $1 OR c.cover = $1)
+    OR EXISTS (SELECT 1 FROM "Music" m WHERE m.image = $1))::boolean AS used
+`
+
+// Нужна ли картинка кому-то ещё: одинаковые загрузки — один файл.
+func (q *Queries) ImageUsed(ctx context.Context, avatar string) (bool, error) {
+	row := q.db.QueryRow(ctx, imageUsed, avatar)
+	var used bool
+	err := row.Scan(&used)
+	return used, err
 }
 
 const insertEmailToken = `-- name: InsertEmailToken :exec
@@ -227,16 +344,23 @@ func (q *Queries) InsertEmailToken(ctx context.Context, arg InsertEmailTokenPara
 }
 
 const insertToken = `-- name: InsertToken :exec
-INSERT INTO "Token" ("userId", "refreshToken") VALUES ($1, $2)
+INSERT INTO "Token" ("userId", "refreshToken", "userAgent", ip) VALUES ($1, $2, $3, $4)
 `
 
 type InsertTokenParams struct {
 	UserId       int
 	RefreshToken string
+	UserAgent    string
+	Ip           string
 }
 
 func (q *Queries) InsertToken(ctx context.Context, arg InsertTokenParams) error {
-	_, err := q.db.Exec(ctx, insertToken, arg.UserId, arg.RefreshToken)
+	_, err := q.db.Exec(ctx, insertToken,
+		arg.UserId,
+		arg.RefreshToken,
+		arg.UserAgent,
+		arg.Ip,
+	)
 	return err
 }
 
@@ -285,10 +409,12 @@ func (q *Queries) LastSeen(ctx context.Context, id int) (*time.Time, error) {
 
 const listProfiles = `-- name: ListProfiles :many
 SELECT id, email, login, avatar, status, city, work, education, about, website,
-       "birthDate", "backgroundImage", "isActivated", "createdAt"
+       "birthDate", "backgroundImage", "isActivated", "createdAt",
+       ("deletionRequestedAt" IS NOT NULL OR "deletedAt" IS NOT NULL)::boolean AS deleted
 FROM "User"
-WHERE $1::text = '' OR CASE WHEN $2::boolean THEN id = ANY($3::int[])
-  ELSE login ILIKE '%' || $1::text || '%' END
+WHERE "deletionRequestedAt" IS NULL AND "deletedAt" IS NULL
+  AND ($1::text = '' OR CASE WHEN $2::boolean THEN id = ANY($3::int[])
+  ELSE login ILIKE '%' || $1::text || '%' END)
 ORDER BY array_position($3::int[], id), id
 LIMIT $5::int OFFSET $4::int
 `
@@ -316,6 +442,7 @@ type ListProfilesRow struct {
 	BackgroundImage string
 	IsActivated     bool
 	CreatedAt       time.Time
+	Deleted         bool
 }
 
 // Поиск: если работает сервис search, indexed = true и hits — найденные id по релевантности;
@@ -350,6 +477,7 @@ func (q *Queries) ListProfiles(ctx context.Context, arg ListProfilesParams) ([]L
 			&i.BackgroundImage,
 			&i.IsActivated,
 			&i.CreatedAt,
+			&i.Deleted,
 		); err != nil {
 			return nil, err
 		}
@@ -359,6 +487,86 @@ func (q *Queries) ListProfiles(ctx context.Context, arg ListProfilesParams) ([]L
 		return nil, err
 	}
 	return items, nil
+}
+
+const listSessions = `-- name: ListSessions :many
+SELECT id, "userAgent", ip, "createdAt", "lastUsedAt", ("refreshToken" = $1::text)::boolean AS current
+FROM "Token"
+WHERE "userId" = $2::int AND "createdAt" > $3::timestamp
+ORDER BY current DESC, "lastUsedAt" DESC, id DESC
+`
+
+type ListSessionsParams struct {
+	Current string
+	UserID  int
+	Since   time.Time
+}
+
+type ListSessionsRow struct {
+	ID         int
+	UserAgent  string
+	Ip         string
+	CreatedAt  time.Time
+	LastUsedAt time.Time
+	Current    bool
+}
+
+// Активные сеансы человека: текущий первым, дальше — по последней активности.
+func (q *Queries) ListSessions(ctx context.Context, arg ListSessionsParams) ([]ListSessionsRow, error) {
+	rows, err := q.db.Query(ctx, listSessions, arg.Current, arg.UserID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSessionsRow{}
+	for rows.Next() {
+		var i ListSessionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserAgent,
+			&i.Ip,
+			&i.CreatedAt,
+			&i.LastUsedAt,
+			&i.Current,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockDueDeletion = `-- name: LockDueDeletion :one
+SELECT id FROM "User" WHERE id = $1 AND "deletionRequestedAt" < $2 AND "deletedAt" IS NULL FOR UPDATE
+`
+
+type LockDueDeletionParams struct {
+	ID                  int
+	DeletionRequestedAt *time.Time
+}
+
+// Строка блокируется до конца транзакции: вход, отменяющий удаление, ждёт или видит уже обезличенный аккаунт.
+func (q *Queries) LockDueDeletion(ctx context.Context, arg LockDueDeletionParams) (int, error) {
+	row := q.db.QueryRow(ctx, lockDueDeletion, arg.ID, arg.DeletionRequestedAt)
+	var id int
+	err := row.Scan(&id)
+	return id, err
+}
+
+const mediaFileUsed = `-- name: MediaFileUsed :one
+SELECT (EXISTS (SELECT 1 FROM "Video" v WHERE v.file = $1 OR v."fileAv1" = $1 OR v.hls = $1)
+    OR EXISTS (SELECT 1 FROM "Music" m WHERE m.file = $1)
+    OR EXISTS (SELECT 1 FROM "Attachment" a WHERE a.file = $1))::boolean AS used
+`
+
+func (q *Queries) MediaFileUsed(ctx context.Context, file string) (bool, error) {
+	row := q.db.QueryRow(ctx, mediaFileUsed, file)
+	var used bool
+	err := row.Scan(&used)
+	return used, err
 }
 
 const passwordHash = `-- name: PasswordHash :one
@@ -374,7 +582,8 @@ func (q *Queries) PasswordHash(ctx context.Context, id int) (string, error) {
 
 const profile = `-- name: Profile :one
 SELECT id, email, login, avatar, status, city, work, education, about, website,
-       "birthDate", "backgroundImage", "isActivated", "createdAt"
+       "birthDate", "backgroundImage", "isActivated", "createdAt",
+       ("deletionRequestedAt" IS NOT NULL OR "deletedAt" IS NOT NULL)::boolean AS deleted
 FROM "User" WHERE id = $1
 `
 
@@ -393,6 +602,7 @@ type ProfileRow struct {
 	BackgroundImage string
 	IsActivated     bool
 	CreatedAt       time.Time
+	Deleted         bool
 }
 
 func (q *Queries) Profile(ctx context.Context, id int) (ProfileRow, error) {
@@ -413,6 +623,7 @@ func (q *Queries) Profile(ctx context.Context, id int) (ProfileRow, error) {
 		&i.BackgroundImage,
 		&i.IsActivated,
 		&i.CreatedAt,
+		&i.Deleted,
 	)
 	return i, err
 }
@@ -435,7 +646,8 @@ func (q *Queries) ProfileImages(ctx context.Context, id int) (ProfileImagesRow, 
 
 const profilesByIDs = `-- name: ProfilesByIDs :many
 SELECT id, email, login, avatar, status, city, work, education, about, website,
-       "birthDate", "backgroundImage", "isActivated", "createdAt"
+       "birthDate", "backgroundImage", "isActivated", "createdAt",
+       ("deletionRequestedAt" IS NOT NULL OR "deletedAt" IS NOT NULL)::boolean AS deleted
 FROM "User" WHERE id = ANY($1::int[])
 `
 
@@ -454,6 +666,7 @@ type ProfilesByIDsRow struct {
 	BackgroundImage string
 	IsActivated     bool
 	CreatedAt       time.Time
+	Deleted         bool
 }
 
 func (q *Queries) ProfilesByIDs(ctx context.Context, ids []int) ([]ProfilesByIDsRow, error) {
@@ -480,6 +693,7 @@ func (q *Queries) ProfilesByIDs(ctx context.Context, ids []int) ([]ProfilesByIDs
 			&i.BackgroundImage,
 			&i.IsActivated,
 			&i.CreatedAt,
+			&i.Deleted,
 		); err != nil {
 			return nil, err
 		}
@@ -491,11 +705,75 @@ func (q *Queries) ProfilesByIDs(ctx context.Context, ids []int) ([]ProfilesByIDs
 	return items, nil
 }
 
+const purgeFiles = `-- name: PurgeFiles :many
+SELECT f.kind::text AS kind, f.path::text AS path FROM (
+  SELECT 'image' AS kind, u.avatar AS path FROM "User" u WHERE u.id = $1::int
+  UNION ALL SELECT 'image', u."backgroundImage" FROM "User" u WHERE u.id = $1::int
+  UNION ALL SELECT 'image', unnest(ARRAY[p.high, p.medium, p.small]) FROM "Photo" p
+    WHERE p."userId" = $1::int AND p."communityId" IS NULL
+  UNION ALL SELECT 'image', unnest(ARRAY[s.high, s.medium, s.small]) FROM "Story" s
+    WHERE s."userId" = $1::int AND s."communityId" IS NULL
+  UNION ALL SELECT 'image', unnest(ARRAY[i.high, i.medium, i.small]) FROM "PostImage" i JOIN "Post" w ON w.id = i."postId"
+    WHERE w.owner = $1::int AND w."communityId" IS NULL
+  UNION ALL SELECT 'image', unnest(ARRAY[a.cover, a."coverSmall"]) FROM "Article" a JOIN "Post" w ON w.id = a."postId"
+    WHERE w.owner = $1::int AND w."communityId" IS NULL
+  UNION ALL SELECT 'file', unnest(ARRAY[v.file, v."fileAv1"]) FROM "Video" v
+    WHERE v."ownerId" = $1::int AND v."communityId" IS NULL
+  UNION ALL SELECT 'hls', v.hls FROM "Video" v WHERE v."ownerId" = $1::int AND v."communityId" IS NULL
+  UNION ALL SELECT 'file', m.file FROM "Music" m WHERE m.owner = $1::int AND m."communityId" IS NULL
+  UNION ALL SELECT 'image', m.image FROM "Music" m WHERE m.owner = $1::int AND m."communityId" IS NULL
+) f WHERE f.path <> '' AND f.path NOT LIKE 'http%'
+`
+
+type PurgeFilesRow struct {
+	Kind string
+	Path string
+}
+
+// Файлы, которые станут не нужны после удаления: аватар, обложка, альбомы, истории, картинки записей
+// на своей стене (записи и фото в сообществах остаются). kind: image — картинка (.webp и варианты),
+// file — файл как есть (видео, музыка), hls — каталог нарезки.
+func (q *Queries) PurgeFiles(ctx context.Context, id int) ([]PurgeFilesRow, error) {
+	rows, err := q.db.Query(ctx, purgeFiles, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PurgeFilesRow{}
+	for rows.Next() {
+		var i PurgeFilesRow
+		if err := rows.Scan(&i.Kind, &i.Path); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const requestDeletion = `-- name: RequestDeletion :exec
+
+UPDATE "User" SET "deletionRequestedAt" = $2 WHERE id = $1 AND "deletedAt" IS NULL
+`
+
+type RequestDeletionParams struct {
+	ID                  int
+	DeletionRequestedAt *time.Time
+}
+
+// ---------- Удаление аккаунта ----------
+func (q *Queries) RequestDeletion(ctx context.Context, arg RequestDeletionParams) error {
+	_, err := q.db.Exec(ctx, requestDeletion, arg.ID, arg.DeletionRequestedAt)
+	return err
+}
+
 const sessionByToken = `-- name: SessionByToken :one
 
-SELECT u.id, u.login, u.avatar, u.email, u."isActivated", u.role
+SELECT u.id, u.login, u.avatar, u.email, u."isActivated", u.role, t.id AS token_id, t."lastUsedAt", t.ip
 FROM "Token" t JOIN "User" u ON u.id = t."userId"
-WHERE t."refreshToken" = $1
+WHERE t."refreshToken" = $1 AND u."deletionRequestedAt" IS NULL
 LIMIT 1
 `
 
@@ -506,6 +784,9 @@ type SessionByTokenRow struct {
 	Email       string
 	IsActivated bool
 	Role        string
+	TokenID     int
+	LastUsedAt  time.Time
+	Ip          string
 }
 
 // Запросы модуля пользователей. После правки: sqlc generate (код — в userdb).
@@ -519,6 +800,9 @@ func (q *Queries) SessionByToken(ctx context.Context, refreshtoken string) (Sess
 		&i.Email,
 		&i.IsActivated,
 		&i.Role,
+		&i.TokenID,
+		&i.LastUsedAt,
+		&i.Ip,
 	)
 	return i, err
 }
@@ -565,6 +849,22 @@ func (q *Queries) SetPasswordAndActivate(ctx context.Context, arg SetPasswordAnd
 	return err
 }
 
+const touchToken = `-- name: TouchToken :exec
+UPDATE "Token" SET "lastUsedAt" = $2, ip = $3 WHERE id = $1
+`
+
+type TouchTokenParams struct {
+	ID         int
+	LastUsedAt time.Time
+	Ip         string
+}
+
+// Последняя активность сеанса: пишется не чаще раза в несколько минут (см. touchEvery).
+func (q *Queries) TouchToken(ctx context.Context, arg TouchTokenParams) error {
+	_, err := q.db.Exec(ctx, touchToken, arg.ID, arg.LastUsedAt, arg.Ip)
+	return err
+}
+
 const updateProfile = `-- name: UpdateProfile :one
 UPDATE "User" SET
   login     = COALESCE($1, login),
@@ -580,7 +880,8 @@ UPDATE "User" SET
                      ELSE COALESCE($11, "birthDate") END
 WHERE id = $12
 RETURNING id, email, login, avatar, status, city, work, education, about, website,
-          "birthDate", "backgroundImage", "isActivated", "createdAt"
+          "birthDate", "backgroundImage", "isActivated", "createdAt",
+          ("deletionRequestedAt" IS NOT NULL OR "deletedAt" IS NOT NULL)::boolean AS deleted
 `
 
 type UpdateProfileParams struct {
@@ -613,6 +914,7 @@ type UpdateProfileRow struct {
 	BackgroundImage string
 	IsActivated     bool
 	CreatedAt       time.Time
+	Deleted         bool
 }
 
 // Поля, которые не передали (NULL), остаются как были. Дату рождения стирает clear_birth_date.
@@ -647,14 +949,16 @@ func (q *Queries) UpdateProfile(ctx context.Context, arg UpdateProfileParams) (U
 		&i.BackgroundImage,
 		&i.IsActivated,
 		&i.CreatedAt,
+		&i.Deleted,
 	)
 	return i, err
 }
 
 const userExists = `-- name: UserExists :one
-SELECT EXISTS (SELECT 1 FROM "User" WHERE id = $1)
+SELECT EXISTS (SELECT 1 FROM "User" WHERE id = $1 AND "deletionRequestedAt" IS NULL AND "deletedAt" IS NULL)
 `
 
+// Удалённый (и ждущий удаления) — как будто его нет: ему не написать, на него не подписаться.
 func (q *Queries) UserExists(ctx context.Context, id int) (bool, error) {
 	row := q.db.QueryRow(ctx, userExists, id)
 	var exists bool

@@ -32,6 +32,7 @@ func profileUser(p usersvc.Profile) *model.User {
 		IsActivated:     p.IsActivated,
 		CreatedAt:       &created,
 		BackgroundImage: &p.BackgroundImage,
+		IsDeleted:       p.Deleted,
 	}
 }
 

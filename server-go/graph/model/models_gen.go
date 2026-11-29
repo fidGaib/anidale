@@ -208,6 +208,23 @@ type User struct {
 	RefreshToken    *string    `json:"refreshToken,omitempty"`
 	Feed            *Feed      `json:"feed,omitempty"`
 	BackgroundImage *string    `json:"backgroundImage,omitempty"`
+	// Страница удалена: вместо имени — «Удалённый пользователь», данных нет
+	IsDeleted bool `json:"isDeleted"`
+}
+
+// Вход в аккаунт с одного устройства
+type UserSession struct {
+	ID int `json:"id"`
+	// Браузер с версией, например «Chrome 120»
+	Browser string `json:"browser"`
+	// Система или устройство, например «Windows» или «iPhone, iOS 17»
+	Os     string `json:"os"`
+	Mobile bool   `json:"mobile"`
+	// Адрес с замаскированным концом: 93.184.*.*
+	IP           string    `json:"ip"`
+	CreatedAt    time.Time `json:"createdAt"`
+	LastActiveAt time.Time `json:"lastActiveAt"`
+	Current      bool      `json:"current"`
 }
 
 type TypeUpdateUser struct {

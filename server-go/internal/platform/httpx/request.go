@@ -111,6 +111,14 @@ func (q *Request) SetCookie(name, value string, maxAge time.Duration) {
 	})
 }
 
+// UserAgent — заголовок User-Agent (пустая строка вне HTTP).
+func (q *Request) UserAgent() string {
+	if q == nil {
+		return ""
+	}
+	return q.r.UserAgent()
+}
+
 // IP — адрес клиента. Заголовки прокси учитываем, только если сервер за своим nginx (TRUST_PROXY=1).
 // Первый адрес X-Forwarded-For присылает сам клиент — ему верить нельзя: подставляя каждый раз новый,
 // он обходил бы лимиты по адресу (вход, регистрация, сброс пароля). Поэтому — X-Real-IP, который nginx

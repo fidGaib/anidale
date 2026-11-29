@@ -443,6 +443,9 @@ type Token struct {
 	UserId       int
 	RefreshToken string
 	CreatedAt    time.Time
+	UserAgent    string
+	Ip           string
+	LastUsedAt   time.Time
 }
 
 type User struct {
@@ -465,6 +468,8 @@ type User struct {
 	LastSeenAt            *time.Time
 	PrivacyConsentAt      pgtype.Timestamptz
 	PrivacyConsentVersion string
+	DeletionRequestedAt   *time.Time
+	DeletedAt             *time.Time
 }
 
 type Video struct {

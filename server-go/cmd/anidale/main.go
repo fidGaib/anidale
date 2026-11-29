@@ -133,6 +133,8 @@ func run() error {
 	mailer := mail.New(cfg.SMTP, cfg.ClientURL, log)
 	users := user.NewService(cfg, pool, limiter, mailer, log)
 	users.SetImages(images, files)
+	// Аккаунты, у которых прошёл срок восстановления, стираются в фоне
+	go users.RunPurger(ctx)
 	animeService := anime.NewService(pool, rdb, users, cfg.StorageDir, images, log)
 	animeService.SetFiles(files)
 	animeService.SetImages(images)
