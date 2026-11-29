@@ -9,53 +9,54 @@ import { FormError } from '@/shared/ui/notice'
 import { PasswordMeter } from '@/shared/ui/password-meter'
 
 import { EditorActions, SectionCard, SettingRow } from './row'
+import { DeleteAccountCard, SessionsCard } from './sessions'
+import sessions from './sessions.module.css'
 import cl from './ui.module.css'
 
-/** Раздел «Безопасность»: пароль и выход. */
+/** Раздел «Безопасность»: пароль, активные сеансы, удаление аккаунта. */
 export const SecuritySection = () => {
   const [editing, setEditing] = useState(false)
   const [done, setDone] = useState(false)
   return (
-    <SectionCard title='Безопасность' note='Пароль и вход в аккаунт.'>
-      <SettingRow
-        label='Пароль'
-        value='••••••••'
-        hint={
-          done ? (
-            <span className={cl.success}>Пароль изменён. Остальные сессии завершены.</span>
-          ) : (
-            'При смене пароля все остальные сессии завершатся, текущая останется.'
-          )
-        }
-        open={editing}
-        onEdit={() => {
-          setDone(false)
-          setEditing(true)
-        }}
-      >
-        <PasswordForm
-          onCancel={() => setEditing(false)}
-          onDone={() => {
-            setEditing(false)
-            setDone(true)
+    <div className={sessions.cards}>
+      <SectionCard title='Безопасность' note='Пароль и вход в аккаунт.'>
+        <SettingRow
+          label='Пароль'
+          value='••••••••'
+          hint={
+            done ? (
+              <span className={cl.success}>Пароль изменён. Остальные сессии завершены.</span>
+            ) : (
+              'При смене пароля все остальные сессии завершатся, текущая останется.'
+            )
+          }
+          open={editing}
+          onEdit={() => {
+            setDone(false)
+            setEditing(true)
           }}
-        />
-      </SettingRow>
-      <SettingRow
-        label='Другие устройства'
-        value='Завершаются при смене пароля'
-        hint='Если вы вошли где-то ещё и не уверены в этом устройстве — смените пароль.'
-      />
-      <div className={cl.row}>
-        <div className={cl.rowLabel}>Текущая сессия</div>
-        <div className={cl.rowValue}>
-          <div>Это устройство</div>
+        >
+          <PasswordForm
+            onCancel={() => setEditing(false)}
+            onDone={() => {
+              setEditing(false)
+              setDone(true)
+            }}
+          />
+        </SettingRow>
+        <div className={cl.row}>
+          <div className={cl.rowLabel}>Текущая сессия</div>
+          <div className={cl.rowValue}>
+            <div>Это устройство</div>
+          </div>
+          <Link to='/signout' className={cl.dangerLink}>
+            Выйти
+          </Link>
         </div>
-        <Link to='/signout' className={cl.dangerLink}>
-          Выйти
-        </Link>
-      </div>
-    </SectionCard>
+      </SectionCard>
+      <SessionsCard />
+      <DeleteAccountCard />
+    </div>
   )
 }
 
@@ -111,7 +112,13 @@ const PasswordForm = ({ onCancel, onDone }: { onCancel: () => void; onDone: () =
         />
       </label>
       <FormError>{pass2 && pass2 !== pass ? 'Пароли не совпадают' : error?.message}</FormError>
-      <EditorActions onSave={save} onCancel={onCancel} saveLabel='Сменить пароль' disabled={!canSubmit} loading={loading} />
+      <EditorActions
+        onSave={save}
+        onCancel={onCancel}
+        saveLabel='Сменить пароль'
+        disabled={!canSubmit}
+        loading={loading}
+      />
     </div>
   )
 }
