@@ -81,6 +81,7 @@ impl Media for Service {
             .await
             .map_err(|_| Status::unavailable("сервис останавливается"))?;
         let root = self.root.clone();
+        let started = std::time::Instant::now();
         let saved = tokio::task::spawn_blocking(move || {
             // Большая картинка лежит в хранилище: Go-сервер принял её потоком и передал путь
             if req.source.is_empty() {
@@ -97,14 +98,27 @@ impl Media for Service {
         .await
         .map_err(|e| Status::internal(format!("сбой обработки картинки: {e}")))?;
         match saved {
-            Ok(s) => Ok(Response::new(pb::SaveImageResponse {
+            Ok(s) => {
+                log(
+                    "INFO",
+                    format!(
+                        "картинка {}x{} {} обработана за {} мс → {}",
+                        s.width,
+                        s.height,
+                        s.kind,
+                        started.elapsed().as_millis(),
+                        s.medium
+                    ),
+                );
+                Ok(Response::new(pb::SaveImageResponse {
                 medium: s.medium,
                 small: s.small,
                 vertical: s.vertical,
                 r#type: s.kind,
                 width: s.width as i32,
                 height: s.height as i32,
-            })),
+                }))
+            }
             // InvalidArgument — текст для человека, Go-сервер показывает его как есть
             Err(images::ImageError::Rejected(m)) => Err(Status::invalid_argument(m)),
             Err(images::ImageError::Internal(m)) => {

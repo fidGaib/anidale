@@ -10,11 +10,19 @@ tonic-prost = "0.14"
 prost = "0.14"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "process", "signal", "sync", "time"] }
 image = "0.25"
+# Уменьшение картинок на SIMD (AVX2/SSE4.1/NEON, выбирается по процессору при запуске): в 6–9 раз быстрее imageops
+fast_image_resize = { version = "6.2", features = ["image"] }
 webp = { version = "0.3", features = ["img"] }
 twox-hash = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 uuid = { version = "1", features = ["v4"] }
+
+[features]
+# Ассемблерные SIMD-ядра кодера AVIF (rav1e): кодирование картинок примерно в 3 раза быстрее.
+# Нужен nasm (`apt install nasm`). На Windows nasm не пишет в путь с кириллицей — тогда собирайте
+# с CARGO_TARGET_DIR в латинской папке или без этой опции.
+asm = ["image/nasm"]
 
 [build-dependencies]
 tonic-prost-build = "0.14"

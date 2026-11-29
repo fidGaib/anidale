@@ -14,8 +14,8 @@
 use std::hash::Hasher;
 use std::path::Path;
 
+use fast_image_resize as fr;
 use image::codecs::avif::AvifEncoder;
-use image::imageops::FilterType;
 use image::{DynamicImage, ImageEncoder, ImageFormat};
 use twox_hash::XxHash64;
 
@@ -115,12 +115,12 @@ pub fn save(root: &Path, dir: &str, data: &[u8], avatar: bool) -> Result<Saved, 
 fn encode(img: &DynamicImage, avatar: bool) -> Result<Encoded, ImageError> {
     let img = rgb(img);
     let vertical = img.height() > img.width();
-    let medium = fit_width(&img, MEDIUM_WIDTH);
+    let medium = fit_width(&img, MEDIUM_WIDTH)?;
     // Варианты и small кодируются параллельно: AVIF заметно медленнее webp
     std::thread::scope(|scope| {
         let small = (!avatar).then(|| {
             scope.spawn(|| {
-                let square = img.resize_to_fill(SMALL_SIDE, SMALL_SIDE, FilterType::CatmullRom);
+                let square = resize(&img, SMALL_SIDE, SMALL_SIDE, true)?;
                 Ok::<_, ImageError>(Set {
                     files: vec![
                         file("", "webp", webp(&square, SMALL_WEBP_QUALITY)?),
@@ -151,22 +151,32 @@ fn variants<'s>(
     scope: &'s std::thread::Scope<'s, '_>,
     medium: &'s DynamicImage,
 ) -> Result<Set, ImageError> {
-    let jobs: Vec<_> = std::iter::once((String::new(), medium.clone()))
-        .chain(
-            VARIANT_WIDTHS
-                .iter()
-                .map(|&w| (format!("-{w}"), fit_width(medium, w))),
-        )
-        .map(|(suffix, img)| {
-            scope.spawn(move || {
-                Ok::<_, ImageError>([
-                    file(&suffix, "webp", webp(&img, WEBP_QUALITY)?),
-                    file(&suffix, "avif", avif(&img, AVIF_QUALITY)?),
-                ])
-            })
-        })
+    // Вариант не уже medium — та же картинка: её не кодируем второй раз, а берём готовые байты medium
+    let (smaller, same): (Vec<u32>, Vec<u32>) =
+        VARIANT_WIDTHS.iter().partition(|&&w| medium.width() > w);
+    let encode = |suffix: String, img: &DynamicImage| {
+        Ok::<_, ImageError>([
+            file(&suffix, "webp", webp(img, WEBP_QUALITY)?),
+            file(&suffix, "avif", avif(img, AVIF_QUALITY)?),
+        ])
+    };
+    // Каждый вариант уменьшается в своём потоке, вместе с кодированием
+    let jobs: Vec<_> = smaller
+        .into_iter()
+        .map(|w| scope.spawn(move || encode(format!("-{w}"), &fit_width(medium, w)?)))
         .collect();
-    let mut files = Vec::with_capacity(jobs.len() * 2);
+    // medium — в этом потоке: он самый долгий, отдельный поток ему не нужен
+    let medium_files = encode(String::new(), medium)?;
+    let mut files = Vec::with_capacity((VARIANT_WIDTHS.len() + 1) * 2);
+    for w in same {
+        files.extend(medium_files.iter().map(|f| File {
+            suffix: format!("-{w}"),
+            ext: f.ext,
+            data: f.data.clone(),
+        }));
+    }
+    // Первым — medium webp: по нему считается имя набора
+    files.splice(0..0, medium_files);
     for job in jobs {
         let pair = job.join().map_err(|_| internal("сбой при кодировании"))??;
         files.extend(pair);
@@ -183,15 +193,31 @@ fn file(suffix: &str, ext: &'static str, data: Vec<u8>) -> File {
 }
 
 /// Не шире `width`; меньшую картинку не увеличиваем.
-fn fit_width(img: &DynamicImage, width: u32) -> DynamicImage {
+fn fit_width(img: &DynamicImage, width: u32) -> Result<DynamicImage, ImageError> {
     let (w, h) = (img.width(), img.height());
     if w <= width {
-        return img.clone();
+        return Ok(img.clone());
     }
     let height = (f64::from(h) * f64::from(width) / f64::from(w))
         .round()
         .max(1.0) as u32;
-    img.resize_exact(width, height, FilterType::CatmullRom)
+    resize(img, width, height, false)
+}
+
+/// Уменьшение на SIMD (fast_image_resize), фильтр CatmullRom — тот же, что был в imageops.
+/// `fill` — заполнить размер целиком, обрезав лишнее по краям поровну (квадрат small).
+/// Прозрачность учитывается: цвет полупрозрачных краёв не темнеет.
+fn resize(img: &DynamicImage, width: u32, height: u32, fill: bool) -> Result<DynamicImage, ImageError> {
+    let mut dst = DynamicImage::new(width, height, img.color());
+    let mut options = fr::ResizeOptions::new()
+        .resize_alg(fr::ResizeAlg::Convolution(fr::FilterType::CatmullRom));
+    if fill {
+        options = options.fit_into_destination(None);
+    }
+    fr::Resizer::new()
+        .resize(img, &mut dst, &options)
+        .map_err(|e| internal(format!("уменьшение: {e}")))?;
+    Ok(dst)
 }
 
 /// libwebp и AVIF принимают 8-битные RGB(A): 16-битный PNG и прочее приводим заранее.
@@ -344,6 +370,45 @@ mod tests {
         let small = open(format!("{}.webp", saved.small));
         assert_eq!((small.width(), small.height()), (320, 320));
         assert!(root.join(format!("{}.avif", saved.small)).exists());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn transparent_picture_keeps_alpha_and_color() {
+        let root = temp_root();
+        // Полупрозрачный красный: при неверном учёте альфы цвет после уменьшения темнеет
+        let img = DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(
+            2000,
+            1000,
+            image::Rgba([255, 0, 0, 128]),
+        ));
+        let mut buf = std::io::Cursor::new(Vec::new());
+        img.write_to(&mut buf, ImageFormat::Png).unwrap();
+        let saved = save(&root, "posts/", &buf.into_inner(), false).unwrap();
+        let open = |rel: String| image::open(root.join(rel)).unwrap().to_rgba8();
+        let medium = open(format!("{}-960.webp", saved.medium));
+        assert_eq!((medium.width(), medium.height()), (960, 480));
+        let p = medium.get_pixel(480, 240);
+        assert!(p[0] > 240 && p[1] < 15 && p[3] > 100 && p[3] < 160, "пиксель {p:?}");
+        let small = open(format!("{}.webp", saved.small));
+        assert_eq!((small.width(), small.height()), (320, 320));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn narrow_picture_reuses_medium_for_wider_variant() {
+        let root = temp_root();
+        let saved = save(&root, "posts/", &png(886, 1920), false).unwrap();
+        let read = |name: String| std::fs::read(root.join(name)).unwrap();
+        for ext in ["webp", "avif"] {
+            assert_eq!(
+                read(format!("{}.{ext}", saved.medium)),
+                read(format!("{}-960.{ext}", saved.medium)),
+                "-960.{ext} — копия medium"
+            );
+        }
+        let w480 = image::open(root.join(format!("{}-480.webp", saved.medium))).unwrap();
+        assert_eq!((w480.width(), w480.height()), (480, 1040));
         std::fs::remove_dir_all(root).unwrap();
     }
 

@@ -57,7 +57,7 @@ media режет картинки и видео, готовый результа
 
 ```
 cd server-go && go build -o bin/anidale ./cmd/anidale
-cd media && cargo build --release
+cd media && cargo build --release --features asm   # нужен nasm: apt install nasm
 cd search && cargo build --release
 cd render && cargo build --release
 cd client && npm ci && npm run build          # собирает client/dist
