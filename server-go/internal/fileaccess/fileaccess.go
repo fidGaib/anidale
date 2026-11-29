@@ -24,7 +24,6 @@ import (
 
 	"anidale/internal/community"
 	"anidale/internal/fileaccess/fileaccessdb"
-	"anidale/internal/platform/db"
 	"anidale/internal/platform/storage"
 	"anidale/internal/user"
 )
@@ -131,12 +130,6 @@ func (s *Service) decide(ctx context.Context, rel string, viewer int) (bool, err
 	if PublicDirs[dir] {
 		return true, nil
 	}
-	notFound := func(err error) (bool, error) {
-		if db.IsNoRows(err) {
-			return false, nil
-		}
-		return false, err
-	}
 	switch dir {
 	case "messages":
 		if viewer == 0 {
@@ -144,46 +137,48 @@ func (s *Service) decide(ctx context.Context, rel string, viewer int) (bool, err
 		}
 		return s.q.MessageFileVisible(ctx, fileaccessdb.MessageFileVisibleParams{Names: []string{rel, stem(rel)}, Viewer: viewer})
 	case "posts":
-		postID, err := s.q.PostImageByStem(ctx, stem(rel))
-		if err != nil {
-			return notFound(err)
-		}
-		return s.posts.CanSee(ctx, postID, viewer)
+		ids, err := s.q.PostImageByStem(ctx, stem(rel))
+		return anyAllowed(ids, err, func(id int) (bool, error) { return s.posts.CanSee(ctx, id, viewer) })
 	case "photos":
-		communityID, err := s.q.PhotoByStem(ctx, stem(rel))
-		if err != nil {
-			return notFound(err)
-		}
-		return s.communityFile(ctx, communityID, viewer)
+		communities, err := s.q.PhotoByStem(ctx, stem(rel))
+		return anyAllowed(communities, err, func(c *int) (bool, error) { return s.communityFile(ctx, c, viewer) })
 	case "stories":
-		communityID, err := s.q.StoryByStem(ctx, stem(rel))
-		if err != nil {
-			return notFound(err)
-		}
-		return s.communityFile(ctx, communityID, viewer)
+		communities, err := s.q.StoryByStem(ctx, stem(rel))
+		return anyAllowed(communities, err, func(c *int) (bool, error) { return s.communityFile(ctx, c, viewer) })
 	case "videos":
 		key := rel
-		// Сегменты и плейлисты HLS проверяются по каталогу видео: videos/hls/<uuid>
 		if len(parts) == 3 && parts[1] == "hls" {
 			key = "videos/hls/" + strings.SplitN(parts[2], "/", 2)[0]
 		}
-		row, err := s.q.VideoByFile(ctx, key)
-		if err != nil {
-			return notFound(err)
-		}
-		return s.postAndCommunity(ctx, row.PostId, row.CommunityId, viewer)
+		rows, err := s.q.VideoByFile(ctx, key)
+		return anyAllowed(rows, err, func(r fileaccessdb.VideoByFileRow) (bool, error) {
+			return s.postAndCommunity(ctx, r.PostId, r.CommunityId, viewer)
+		})
 	case "music":
-		row, err := s.q.MusicByFile(ctx, rel)
-		if err != nil {
-			return notFound(err)
-		}
-		return s.postAndCommunity(ctx, row.PostId, row.CommunityId, viewer)
+		rows, err := s.q.MusicByFile(ctx, rel)
+		return anyAllowed(rows, err, func(r fileaccessdb.MusicByFileRow) (bool, error) {
+			return s.postAndCommunity(ctx, r.PostId, r.CommunityId, viewer)
+		})
 	case "articles":
-		postID, err := s.q.ArticleByImage(ctx, stem(rel))
+		ids, err := s.q.ArticleByImage(ctx, stem(rel))
+		return anyAllowed(ids, err, func(id int) (bool, error) { return s.posts.CanSee(ctx, id, viewer) })
+	}
+	return false, nil
+}
+
+// anyAllowed — файл виден, если видна хоть одна запись, которой он принадлежит. Файл без записей закрыт.
+func anyAllowed[T any](owners []T, err error, allowed func(T) (bool, error)) (bool, error) {
+	if err != nil {
+		return false, err
+	}
+	for _, o := range owners {
+		ok, err := allowed(o)
 		if err != nil {
-			return notFound(err)
+			return false, err
 		}
-		return s.posts.CanSee(ctx, postID, viewer)
+		if ok {
+			return true, nil
+		}
 	}
 	return false, nil
 }

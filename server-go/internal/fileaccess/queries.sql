@@ -1,22 +1,24 @@
 -- К чему относится файл хранилища. Картинки в базе хранятся без расширения (stem), остальные файлы — с ним.
+-- Одинаковые загрузки — один файл (имя картинки — хеш содержимого, музыка и видео сводятся по sha256),
+-- поэтому файл может принадлежать нескольким записям: отдаются все (до 100), файл виден, если видна любая.
 
--- name: PostImageByStem :one
-SELECT "postId" FROM "PostImage" WHERE high = $1 OR medium = $1 OR small = $1 LIMIT 1;
+-- name: PostImageByStem :many
+SELECT DISTINCT "postId" FROM "PostImage" WHERE high = $1 OR medium = $1 OR small = $1 LIMIT 100;
 
--- name: PhotoByStem :one
-SELECT "communityId" FROM "Photo" WHERE high = $1 OR medium = $1 OR small = $1 LIMIT 1;
+-- name: PhotoByStem :many
+SELECT DISTINCT "communityId" FROM "Photo" WHERE high = $1 OR medium = $1 OR small = $1 LIMIT 100;
 
--- name: StoryByStem :one
-SELECT "communityId" FROM "Story" WHERE high = $1 OR medium = $1 OR small = $1 LIMIT 1;
+-- name: StoryByStem :many
+SELECT DISTINCT "communityId" FROM "Story" WHERE high = $1 OR medium = $1 OR small = $1 LIMIT 100;
 
--- name: VideoByFile :one
-SELECT "postId", "communityId" FROM "Video" WHERE file = $1 OR "fileAv1" = $1 OR hls = $1 LIMIT 1;
+-- name: VideoByFile :many
+SELECT DISTINCT "postId", "communityId" FROM "Video" WHERE file = $1 OR "fileAv1" = $1 OR hls = $1 LIMIT 100;
 
--- name: MusicByFile :one
-SELECT "postId", "communityId" FROM "Music" WHERE file = $1 LIMIT 1;
+-- name: MusicByFile :many
+SELECT DISTINCT "postId", "communityId" FROM "Music" WHERE file = $1 LIMIT 100;
 
--- name: ArticleByImage :one
-SELECT "postId" FROM "Article" WHERE cover = $1 OR "coverSmall" = $1 OR content LIKE '%' || $1 || '%' LIMIT 1;
+-- name: ArticleByImage :many
+SELECT DISTINCT "postId" FROM "Article" WHERE cover = $1 OR "coverSmall" = $1 OR content LIKE '%' || $1 || '%' LIMIT 100;
 
 -- Вложение сообщения видят только участники диалога. Пересланный файл общий для нескольких диалогов:
 -- достаточно быть участником любого из них.

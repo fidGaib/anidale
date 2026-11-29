@@ -9,15 +9,28 @@ import (
 	"context"
 )
 
-const articleByImage = `-- name: ArticleByImage :one
-SELECT "postId" FROM "Article" WHERE cover = $1 OR "coverSmall" = $1 OR content LIKE '%' || $1 || '%' LIMIT 1
+const articleByImage = `-- name: ArticleByImage :many
+SELECT DISTINCT "postId" FROM "Article" WHERE cover = $1 OR "coverSmall" = $1 OR content LIKE '%' || $1 || '%' LIMIT 100
 `
 
-func (q *Queries) ArticleByImage(ctx context.Context, cover string) (int, error) {
-	row := q.db.QueryRow(ctx, articleByImage, cover)
-	var postId int
-	err := row.Scan(&postId)
-	return postId, err
+func (q *Queries) ArticleByImage(ctx context.Context, cover string) ([]int, error) {
+	rows, err := q.db.Query(ctx, articleByImage, cover)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int{}
+	for rows.Next() {
+		var postId int
+		if err := rows.Scan(&postId); err != nil {
+			return nil, err
+		}
+		items = append(items, postId)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const messageFileVisible = `-- name: MessageFileVisible :one
@@ -42,8 +55,8 @@ func (q *Queries) MessageFileVisible(ctx context.Context, arg MessageFileVisible
 	return exists, err
 }
 
-const musicByFile = `-- name: MusicByFile :one
-SELECT "postId", "communityId" FROM "Music" WHERE file = $1 LIMIT 1
+const musicByFile = `-- name: MusicByFile :many
+SELECT DISTINCT "postId", "communityId" FROM "Music" WHERE file = $1 LIMIT 100
 `
 
 type MusicByFileRow struct {
@@ -51,50 +64,104 @@ type MusicByFileRow struct {
 	CommunityId *int
 }
 
-func (q *Queries) MusicByFile(ctx context.Context, file string) (MusicByFileRow, error) {
-	row := q.db.QueryRow(ctx, musicByFile, file)
-	var i MusicByFileRow
-	err := row.Scan(&i.PostId, &i.CommunityId)
-	return i, err
+func (q *Queries) MusicByFile(ctx context.Context, file string) ([]MusicByFileRow, error) {
+	rows, err := q.db.Query(ctx, musicByFile, file)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MusicByFileRow{}
+	for rows.Next() {
+		var i MusicByFileRow
+		if err := rows.Scan(&i.PostId, &i.CommunityId); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
-const photoByStem = `-- name: PhotoByStem :one
-SELECT "communityId" FROM "Photo" WHERE high = $1 OR medium = $1 OR small = $1 LIMIT 1
+const photoByStem = `-- name: PhotoByStem :many
+SELECT DISTINCT "communityId" FROM "Photo" WHERE high = $1 OR medium = $1 OR small = $1 LIMIT 100
 `
 
-func (q *Queries) PhotoByStem(ctx context.Context, high string) (*int, error) {
-	row := q.db.QueryRow(ctx, photoByStem, high)
-	var communityId *int
-	err := row.Scan(&communityId)
-	return communityId, err
+func (q *Queries) PhotoByStem(ctx context.Context, high string) ([]*int, error) {
+	rows, err := q.db.Query(ctx, photoByStem, high)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*int{}
+	for rows.Next() {
+		var communityId *int
+		if err := rows.Scan(&communityId); err != nil {
+			return nil, err
+		}
+		items = append(items, communityId)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
-const postImageByStem = `-- name: PostImageByStem :one
+const postImageByStem = `-- name: PostImageByStem :many
 
-SELECT "postId" FROM "PostImage" WHERE high = $1 OR medium = $1 OR small = $1 LIMIT 1
+SELECT DISTINCT "postId" FROM "PostImage" WHERE high = $1 OR medium = $1 OR small = $1 LIMIT 100
 `
 
 // К чему относится файл хранилища. Картинки в базе хранятся без расширения (stem), остальные файлы — с ним.
-func (q *Queries) PostImageByStem(ctx context.Context, high string) (int, error) {
-	row := q.db.QueryRow(ctx, postImageByStem, high)
-	var postId int
-	err := row.Scan(&postId)
-	return postId, err
+// Одинаковые загрузки — один файл (имя картинки — хеш содержимого, музыка и видео сводятся по sha256),
+// поэтому файл может принадлежать нескольким записям: отдаются все (до 100), файл виден, если видна любая.
+func (q *Queries) PostImageByStem(ctx context.Context, high string) ([]int, error) {
+	rows, err := q.db.Query(ctx, postImageByStem, high)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int{}
+	for rows.Next() {
+		var postId int
+		if err := rows.Scan(&postId); err != nil {
+			return nil, err
+		}
+		items = append(items, postId)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
-const storyByStem = `-- name: StoryByStem :one
-SELECT "communityId" FROM "Story" WHERE high = $1 OR medium = $1 OR small = $1 LIMIT 1
+const storyByStem = `-- name: StoryByStem :many
+SELECT DISTINCT "communityId" FROM "Story" WHERE high = $1 OR medium = $1 OR small = $1 LIMIT 100
 `
 
-func (q *Queries) StoryByStem(ctx context.Context, high string) (*int, error) {
-	row := q.db.QueryRow(ctx, storyByStem, high)
-	var communityId *int
-	err := row.Scan(&communityId)
-	return communityId, err
+func (q *Queries) StoryByStem(ctx context.Context, high string) ([]*int, error) {
+	rows, err := q.db.Query(ctx, storyByStem, high)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*int{}
+	for rows.Next() {
+		var communityId *int
+		if err := rows.Scan(&communityId); err != nil {
+			return nil, err
+		}
+		items = append(items, communityId)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
-const videoByFile = `-- name: VideoByFile :one
-SELECT "postId", "communityId" FROM "Video" WHERE file = $1 OR "fileAv1" = $1 OR hls = $1 LIMIT 1
+const videoByFile = `-- name: VideoByFile :many
+SELECT DISTINCT "postId", "communityId" FROM "Video" WHERE file = $1 OR "fileAv1" = $1 OR hls = $1 LIMIT 100
 `
 
 type VideoByFileRow struct {
@@ -102,9 +169,22 @@ type VideoByFileRow struct {
 	CommunityId *int
 }
 
-func (q *Queries) VideoByFile(ctx context.Context, file string) (VideoByFileRow, error) {
-	row := q.db.QueryRow(ctx, videoByFile, file)
-	var i VideoByFileRow
-	err := row.Scan(&i.PostId, &i.CommunityId)
-	return i, err
+func (q *Queries) VideoByFile(ctx context.Context, file string) ([]VideoByFileRow, error) {
+	rows, err := q.db.Query(ctx, videoByFile, file)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []VideoByFileRow{}
+	for rows.Next() {
+		var i VideoByFileRow
+		if err := rows.Scan(&i.PostId, &i.CommunityId); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
