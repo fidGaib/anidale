@@ -15,6 +15,15 @@ func (r *mutationResolver) MarkNotificationsRead(ctx context.Context) (bool, err
 	return r.Notifications.MarkAllRead(ctx)
 }
 
+// SetNotificationSetting is the resolver for the setNotificationSetting field.
+func (r *mutationResolver) SetNotificationSetting(ctx context.Context, typeArg string, enabled bool) (*notify.Setting, error) {
+	setting, err := r.Notifications.SetSetting(ctx, typeArg, enabled)
+	if err != nil {
+		return nil, err
+	}
+	return &setting, nil
+}
+
 // GetNotifications is the resolver for the getNotifications field.
 func (r *queryResolver) GetNotifications(ctx context.Context, limit int, beforeID *int) ([]notify.Notification, error) {
 	return r.Notifications.List(ctx, limit, beforeID)
@@ -23,4 +32,9 @@ func (r *queryResolver) GetNotifications(ctx context.Context, limit int, beforeI
 // UnreadNotificationsCount is the resolver for the unreadNotificationsCount field.
 func (r *queryResolver) UnreadNotificationsCount(ctx context.Context) (int, error) {
 	return r.Notifications.Unread(ctx)
+}
+
+// NotificationSettings is the resolver for the notificationSettings field.
+func (r *queryResolver) NotificationSettings(ctx context.Context) ([]notify.Setting, error) {
+	return r.Notifications.Settings(ctx)
 }

@@ -320,6 +320,11 @@ type Notification struct {
 	EpisodeId   *int
 }
 
+type NotificationMute struct {
+	UserId int
+	Type   string
+}
+
 type Photo struct {
 	ID          int
 	High        string

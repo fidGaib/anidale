@@ -439,6 +439,7 @@ type ComplexityRoot struct {
 		SetConversationSettings   func(childComplexity int, userID int, muted *bool, archived *bool, pinned *bool) int
 		SetDiscussionTopicFlags   func(childComplexity int, topicID int, pinned *bool, closed *bool) int
 		SetLike                   func(childComplexity int, id int, liked bool) int
+		SetNotificationSetting    func(childComplexity int, typeArg string, enabled bool) int
 		Subscribe                 func(childComplexity int, userID int) int
 		SyncWatchParty            func(childComplexity int, code string, episodeID int, position float64, paused bool) int
 		UnbanCommunityMember      func(childComplexity int, id int, userID int) int
@@ -461,6 +462,11 @@ type ComplexityRoot struct {
 		ReleaseID   func(childComplexity int) int
 		Text        func(childComplexity int) int
 		Type        func(childComplexity int) int
+	}
+
+	NotificationSetting struct {
+		Enabled func(childComplexity int) int
+		Type    func(childComplexity int) int
 	}
 
 	Owner struct {
@@ -599,6 +605,7 @@ type ComplexityRoot struct {
 		GetVideos                func(childComplexity int, id int, limit *int, offset *int) int
 		Logout                   func(childComplexity int) int
 		MyMusicFiles             func(childComplexity int) int
+		NotificationSettings     func(childComplexity int) int
 		OpenReportsCount         func(childComplexity int) int
 		PhotosCount              func(childComplexity int, id int) int
 		Refresh                  func(childComplexity int) int
@@ -815,6 +822,7 @@ type MutationResolver interface {
 	RemoveMusic(ctx context.Context, id int) (bool, error)
 	RemoveMyMusic(ctx context.Context, file string) (bool, error)
 	MarkNotificationsRead(ctx context.Context) (bool, error)
+	SetNotificationSetting(ctx context.Context, typeArg string, enabled bool) (*notify.Setting, error)
 	CreatePhoto(ctx context.Context, image graphql.Upload, communityID *int) (*photo.Photo, error)
 	RemovePhoto(ctx context.Context, id int) (bool, error)
 	SavePhoto(ctx context.Context, source string, id int, saved bool) (bool, error)
@@ -896,6 +904,7 @@ type QueryResolver interface {
 	MyMusicFiles(ctx context.Context) ([]string, error)
 	GetNotifications(ctx context.Context, limit int, beforeID *int) ([]notify.Notification, error)
 	UnreadNotificationsCount(ctx context.Context) (int, error)
+	NotificationSettings(ctx context.Context) ([]notify.Setting, error)
 	GetPhotos(ctx context.Context, id int, limit *int, offset *int) ([]photo.Photo, error)
 	PhotosCount(ctx context.Context, id int) (int, error)
 	GetSavedPhotos(ctx context.Context, limit *int, offset *int) ([]photo.Photo, error)
@@ -3086,6 +3095,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.SetLike(childComplexity, args["id"].(int), args["liked"].(bool)), true
+	case "Mutation.setNotificationSetting":
+		if e.ComplexityRoot.Mutation.SetNotificationSetting == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_setNotificationSetting_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.SetNotificationSetting(childComplexity, args["type"].(string), args["enabled"].(bool)), true
 	case "Mutation.subscribe":
 		if e.ComplexityRoot.Mutation.Subscribe == nil {
 			break
@@ -3246,6 +3266,19 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Notification.Type(childComplexity), true
+
+	case "NotificationSetting.enabled":
+		if e.ComplexityRoot.NotificationSetting.Enabled == nil {
+			break
+		}
+
+		return e.ComplexityRoot.NotificationSetting.Enabled(childComplexity), true
+	case "NotificationSetting.type":
+		if e.ComplexityRoot.NotificationSetting.Type == nil {
+			break
+		}
+
+		return e.ComplexityRoot.NotificationSetting.Type(childComplexity), true
 
 	case "Owner.avatar":
 		if e.ComplexityRoot.Owner.Avatar == nil {
@@ -4204,6 +4237,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.MyMusicFiles(childComplexity), true
+	case "Query.notificationSettings":
+		if e.ComplexityRoot.Query.NotificationSettings == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.NotificationSettings(childComplexity), true
 	case "Query.openReportsCount":
 		if e.ComplexityRoot.Query.OpenReportsCount == nil {
 			break
@@ -5732,12 +5771,16 @@ type Owner {
   "Уведомления текущего пользователя, новые сверху; beforeId — подгрузка более старых"
   getNotifications(limit: Int!, beforeId: Int): [Notification!]!
   unreadNotificationsCount: Int!
+  "Настройки уведомлений: включён ли каждый вид (по умолчанию все включены)"
+  notificationSettings: [NotificationSetting!]!
 }
 extend type Mutation {
   "Отметить все уведомления прочитанными"
   markNotificationsRead: Boolean!
+  "Включить или выключить вид уведомлений; выключенный не создаётся и не приходит по сокету"
+  setNotificationSetting(type: String!, enabled: Boolean!): NotificationSetting!
 }
-"type: like | comment | track | repost | episode. text: фрагмент комментария или название трека"
+"type: like | comment | track | repost | episode | community_request | community_suggest | community_accept | community_invite. text: фрагмент комментария или название трека"
 type Notification {
   id: Int!
   type: String!
@@ -5751,6 +5794,11 @@ type Notification {
   releaseId: Int
   episodeId: Int
   actor: Owner!
+}
+"Вид уведомлений (type как у Notification) и включён ли он"
+type NotificationSetting {
+  type: String!
+  enabled: Boolean!
 }
 `, BuiltIn: false},
 	{Name: "../schema/photo.graphqls", Input: `# Фотография профиля: из поста или из отдельного альбома. Пути без расширения, клиент добавляет .webp
@@ -6792,6 +6840,16 @@ func (ec *executionContext) childFields_Notification(ctx context.Context, field 
 		return ec.fieldContext_Notification_actor(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type Notification", field.Name)
+}
+
+func (ec *executionContext) childFields_NotificationSetting(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "type":
+		return ec.fieldContext_NotificationSetting_type(ctx, field)
+	case "enabled":
+		return ec.fieldContext_NotificationSetting_enabled(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type NotificationSetting", field.Name)
 }
 
 func (ec *executionContext) childFields_Owner(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -8859,6 +8917,28 @@ func (ec *executionContext) field_Mutation_setLike_args(ctx context.Context, raw
 		return nil, err
 	}
 	args["liked"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_setNotificationSetting_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "type",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["type"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "enabled",
+		func(ctx context.Context, v any) (bool, error) {
+			return ec.unmarshalNBoolean2bool(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["enabled"] = arg1
 	return args, nil
 }
 
@@ -18237,6 +18317,50 @@ func (ec *executionContext) fieldContext_Mutation_markNotificationsRead(_ contex
 	return graphql.NewScalarFieldContext("Mutation", field, true, true, "Boolean")
 }
 
+func (ec *executionContext) _Mutation_setNotificationSetting(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_setNotificationSetting(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().SetNotificationSetting(ctx, fc.Args["type"].(string), fc.Args["enabled"].(bool))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *notify.Setting) graphql.Marshaler {
+			return ec.marshalNNotificationSetting2ᚖanidaleᚋinternalᚋnotifyᚐSetting(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_setNotificationSetting(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_NotificationSetting(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_setNotificationSetting_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Mutation_createPhoto(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -19796,6 +19920,52 @@ func (ec *executionContext) fieldContext_Notification_actor(_ context.Context, f
 		},
 	}
 	return fc, nil
+}
+
+func (ec *executionContext) _NotificationSetting_type(ctx context.Context, field graphql.CollectedField, obj *notify.Setting) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_NotificationSetting_type(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Type, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_NotificationSetting_type(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("NotificationSetting", field, false, false, "String")
+}
+
+func (ec *executionContext) _NotificationSetting_enabled(ctx context.Context, field graphql.CollectedField, obj *notify.Setting) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_NotificationSetting_enabled(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Enabled, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_NotificationSetting_enabled(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("NotificationSetting", field, false, false, "Boolean")
 }
 
 func (ec *executionContext) _Owner_id(ctx context.Context, field graphql.CollectedField, obj *content.Owner) (ret graphql.Marshaler) {
@@ -23114,6 +23284,38 @@ func (ec *executionContext) _Query_unreadNotificationsCount(ctx context.Context,
 }
 func (ec *executionContext) fieldContext_Query_unreadNotificationsCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("Query", field, true, true, "Int")
+}
+
+func (ec *executionContext) _Query_notificationSettings(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_notificationSettings(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().NotificationSettings(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []notify.Setting) graphql.Marshaler {
+			return ec.marshalNNotificationSetting2ᚕanidaleᚋinternalᚋnotifyᚐSettingᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_notificationSettings(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_NotificationSetting(ctx, field)
+		},
+	}
+	return fc, nil
 }
 
 func (ec *executionContext) _Query_getPhotos(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
@@ -31090,6 +31292,13 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "setNotificationSetting":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_setNotificationSetting(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "createPhoto":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_createPhoto(ctx, field)
@@ -31382,6 +31591,44 @@ func (ec *executionContext) _Notification(ctx context.Context, sel ast.Selection
 			}
 		case "actor":
 			out.Values[i] = ec._Notification_actor(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var notificationSettingImplementors = []string{"NotificationSetting"}
+
+func (ec *executionContext) _NotificationSetting(ctx context.Context, sel ast.SelectionSet, obj *notify.Setting) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, notificationSettingImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("NotificationSetting")
+		case "type":
+			out.Values[i] = ec._NotificationSetting_type(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "enabled":
+			out.Values[i] = ec._NotificationSetting_enabled(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -32174,6 +32421,12 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				true, true,
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_unreadNotificationsCount(ctx, field)
+				})
+		case "notificationSettings":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_notificationSettings(ctx, field)
 				})
 		case "getPhotos":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
@@ -34332,6 +34585,34 @@ func (ec *executionContext) marshalNNotification2ᚕanidaleᚋinternalᚋnotify�
 	}
 
 	return ret
+}
+
+func (ec *executionContext) marshalNNotificationSetting2anidaleᚋinternalᚋnotifyᚐSetting(ctx context.Context, sel ast.SelectionSet, v notify.Setting) graphql.Marshaler {
+	return ec._NotificationSetting(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNNotificationSetting2ᚕanidaleᚋinternalᚋnotifyᚐSettingᚄ(ctx context.Context, sel ast.SelectionSet, v []notify.Setting) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNNotificationSetting2anidaleᚋinternalᚋnotifyᚐSetting(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNNotificationSetting2ᚖanidaleᚋinternalᚋnotifyᚐSetting(ctx context.Context, sel ast.SelectionSet, v *notify.Setting) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "NotificationSetting!")
+		return graphql.Null
+	}
+	return ec._NotificationSetting(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNOwner2anidaleᚋinternalᚋcontentᚐOwner(ctx context.Context, sel ast.SelectionSet, v content.Owner) graphql.Marshaler {

@@ -113,6 +113,8 @@ models:
     model: anidale/internal/message.Presence
   Notification:
     model: anidale/internal/notify.Notification
+  NotificationSetting:
+    model: anidale/internal/notify.Setting
   # Сообщества и обсуждения
   Community:
     model: anidale/internal/community.Community
