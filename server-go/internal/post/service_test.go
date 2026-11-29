@@ -418,3 +418,51 @@ func TestCommunityPosts(t *testing.T) {
 		t.Error("пустое описание")
 	}
 }
+
+// Одинаковая картинка в двух записях — один файл; удаление одной записи его не трогает.
+func TestSharedPostImage(t *testing.T) {
+	d := testsvc.New(t)
+	images, _ := testsvc.Media(t, d.Files)
+	s := NewService(testenv.DB(t), d.Users, d.Access, d.Notify, d.Limiter, d.Files, Attachments{Images: images}, testenv.Log())
+	s.SetRealtime(d.Hub)
+	a, b := testenv.NewUser(t), testenv.NewUser(t)
+	actx, bctx := testenv.Ctx(t, a), testenv.Ctx(t, b)
+
+	first, err := s.Create(actx, CreateInput{Images: []Upload{{File: testsvc.Image("мем"), Name: "mem.png"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := s.Create(bctx, CreateInput{Description: "тоже", Images: []Upload{{File: testsvc.Image("мем"), Name: "mem.png"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(first.Images) != 1 || len(second.Images) != 1 {
+		t.Fatalf("картинки: %d и %d", len(first.Images), len(second.Images))
+	}
+	file := first.Images[0].Medium
+	if second.Images[0].Medium != file {
+		t.Fatalf("одинаковые картинки в разных файлах: %s и %s", file, second.Images[0].Medium)
+	}
+	exists := func() bool {
+		ok, err := d.Files.Exists(context.Background(), file+".webp")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ok
+	}
+	if _, err := s.Remove(actx, first.ID); err != nil {
+		t.Fatal(err)
+	}
+	if !exists() {
+		t.Fatal("удалена картинка, которая нужна другой записи")
+	}
+	if _, err := s.Remove(bctx, second.ID); err != nil {
+		t.Fatal(err)
+	}
+	if exists() {
+		t.Error("картинка пережила последнюю запись")
+	}
+	if _, err := s.Create(actx, CreateInput{Images: []Upload{{File: strings.NewReader("не картинка")}}}); msg(err) != "Файл не похож на картинку" {
+		t.Errorf("не картинка: %v", err)
+	}
+}
