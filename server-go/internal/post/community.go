@@ -75,6 +75,7 @@ func (s *Service) ReviewSuggested(ctx context.Context, postID int, approve bool)
 	var name string
 	_ = s.db.QueryRow(ctx, `SELECT name FROM "Community" WHERE id = $1`, communityID).Scan(&name)
 	s.notify.Notify(ctx, row.Owner, sess.ID, "community_accept", notify.Data{CommunityID: &communityID, PostID: &postID, Text: name})
+	s.notifyMentions(ctx, postID)
 	return true, nil
 }
 

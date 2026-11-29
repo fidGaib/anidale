@@ -324,3 +324,88 @@ SELECT cover, "coverSmall", content FROM "Article" WHERE "postId" = $1;
 -- name: ArticleImageUsed :one
 SELECT EXISTS (SELECT 1 FROM "Article" WHERE cover = sqlc.arg(path)::text OR "coverSmall" = sqlc.arg(path)::text
     OR content LIKE '%"' || sqlc.arg(path)::text || '"%');
+
+-- ---------- Упоминания и хэштеги (marks.go) ----------
+
+-- Логины из текста → люди. Логины не уникальны: из одинаковых берётся друг автора, затем подписка,
+-- затем самый ранний.
+-- name: ResolveLogins :many
+SELECT DISTINCT ON (lower(u.login)) lower(u.login)::text AS login, u.id
+FROM "User" u
+WHERE lower(u.login) = ANY(sqlc.arg(logins)::text[])
+ORDER BY lower(u.login),
+  (EXISTS (SELECT 1 FROM "Subscription" a WHERE a."followerId" = sqlc.arg(author)::int AND a."followingId" = u.id)
+   AND EXISTS (SELECT 1 FROM "Subscription" b WHERE b."followerId" = u.id AND b."followingId" = sqlc.arg(author)::int)) DESC,
+  EXISTS (SELECT 1 FROM "Subscription" a WHERE a."followerId" = sqlc.arg(author)::int AND a."followingId" = u.id) DESC,
+  u.id;
+
+-- name: DeletePostTags :exec
+DELETE FROM "PostTag" WHERE "postId" = $1;
+
+-- name: InsertPostTags :exec
+INSERT INTO "PostTag" ("postId", tag)
+SELECT sqlc.arg(post_id)::int, t FROM unnest(sqlc.arg(tags)::text[]) AS t
+ON CONFLICT DO NOTHING;
+
+-- Перед сохранением упоминаний текста все прежние гаснут; notified остаётся.
+-- name: DeactivatePostMentions :exec
+UPDATE "PostMention" SET active = false WHERE "postId" = $1;
+
+-- name: UpsertPostMentions :exec
+INSERT INTO "PostMention" ("postId", "userId", login)
+SELECT sqlc.arg(post_id)::int, unnest(sqlc.arg(user_ids)::int[]), unnest(sqlc.arg(logins)::text[])
+ON CONFLICT ("postId", "userId") DO UPDATE SET active = true, login = EXCLUDED.login;
+
+-- Кого ещё не уведомили об упоминании в записи.
+-- name: PendingPostMentions :many
+SELECT "userId" FROM "PostMention" WHERE "postId" = $1 AND active AND NOT notified ORDER BY "userId";
+
+-- Отметить, что уведомление ушло; 0 строк — его уже отправил параллельный запрос.
+-- name: ClaimMentionNotice :execrows
+UPDATE "PostMention" SET notified = true WHERE "postId" = $1 AND "userId" = $2 AND NOT notified;
+
+-- Упоминания записей для ссылок в тексте.
+-- name: PostMentions :many
+SELECT m."postId", m.login, u.id, u.login AS user_login, u.avatar
+FROM "PostMention" m JOIN "User" u ON u.id = m."userId"
+WHERE m."postId" = ANY(sqlc.arg(ids)::int[]) AND m.active
+ORDER BY m."postId", m.login;
+
+-- name: InsertCommentMentions :exec
+INSERT INTO "CommentMention" ("commentId", "userId", login)
+SELECT sqlc.arg(comment_id)::int, unnest(sqlc.arg(user_ids)::int[]), unnest(sqlc.arg(logins)::text[])
+ON CONFLICT DO NOTHING;
+
+-- name: CommentMentions :many
+SELECT m."commentId", m.login, u.id, u.login AS user_login, u.avatar
+FROM "CommentMention" m JOIN "User" u ON u.id = m."userId"
+WHERE m."commentId" = ANY(sqlc.arg(ids)::int[])
+ORDER BY m."commentId", m.login;
+
+-- Лента по тегу: права как в общей ленте и поиске — без архива и предложенных; запись закрытого
+-- сообщества видят только его участники.
+-- name: TagIDs :many
+SELECT p.id FROM "PostTag" t
+JOIN "Post" p ON p.id = t."postId"
+LEFT JOIN "Community" c ON c.id = p."communityId"
+WHERE t.tag = sqlc.arg(tag)::text AND NOT p.archived AND NOT p.suggested
+  AND (p."communityId" IS NULL OR NOT c."isClosed" OR EXISTS (
+        SELECT 1 FROM "CommunityMember" m WHERE m."communityId" = p."communityId" AND m."userId" = sqlc.arg(viewer)::int))
+ORDER BY p.id DESC
+LIMIT sqlc.arg(take)::int OFFSET sqlc.arg(skip)::int;
+
+-- Подсказка при наборе @: по началу логина (prefix уже экранирован для LIKE); друзья первыми,
+-- затем подписки. Пустой prefix — только друзья.
+-- name: MentionCandidates :many
+SELECT u.id, u.login, u.avatar FROM "User" u
+WHERE u.id <> sqlc.arg(viewer)::int
+  AND lower(u.login) LIKE sqlc.arg(prefix)::text || '%'
+  AND (sqlc.arg(prefix)::text <> '' OR (
+        EXISTS (SELECT 1 FROM "Subscription" a WHERE a."followerId" = sqlc.arg(viewer)::int AND a."followingId" = u.id)
+    AND EXISTS (SELECT 1 FROM "Subscription" b WHERE b."followerId" = u.id AND b."followingId" = sqlc.arg(viewer)::int)))
+ORDER BY
+  (EXISTS (SELECT 1 FROM "Subscription" a WHERE a."followerId" = sqlc.arg(viewer)::int AND a."followingId" = u.id)
+   AND EXISTS (SELECT 1 FROM "Subscription" b WHERE b."followerId" = u.id AND b."followingId" = sqlc.arg(viewer)::int)) DESC,
+  EXISTS (SELECT 1 FROM "Subscription" a WHERE a."followerId" = sqlc.arg(viewer)::int AND a."followingId" = u.id) DESC,
+  length(u.login), u.id
+LIMIT sqlc.arg(take)::int;

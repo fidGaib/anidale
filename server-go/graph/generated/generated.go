@@ -209,6 +209,7 @@ type ComplexityRoot struct {
 		Deleted      func(childComplexity int) int
 		EditedAt     func(childComplexity int) int
 		ID           func(childComplexity int) int
+		Mentions     func(childComplexity int) int
 		ParentID     func(childComplexity int) int
 		PostID       func(childComplexity int) int
 		Replies      func(childComplexity int) int
@@ -322,6 +323,11 @@ type ComplexityRoot struct {
 	LikeState struct {
 		Liked      func(childComplexity int) int
 		LikesCount func(childComplexity int) int
+	}
+
+	Mention struct {
+		Login func(childComplexity int) int
+		User  func(childComplexity int) int
 	}
 
 	Message struct {
@@ -517,6 +523,7 @@ type ComplexityRoot struct {
 		Images        func(childComplexity int) int
 		Liked         func(childComplexity int) int
 		LikesCount    func(childComplexity int) int
+		Mentions      func(childComplexity int) int
 		Music         func(childComplexity int) int
 		Pinned        func(childComplexity int) int
 		RepostDeleted func(childComplexity int) int
@@ -628,6 +635,7 @@ type ComplexityRoot struct {
 		GetPinnedMessages        func(childComplexity int, userID int) int
 		GetPost                  func(childComplexity int, id int) int
 		GetPosts                 func(childComplexity int, limit int, page int) int
+		GetPostsByTag            func(childComplexity int, tag string, limit int, page int) int
 		GetPostsByUser           func(childComplexity int, id int, limit int, page int, search *string, kind *string) int
 		GetPresence              func(childComplexity int, userID int) int
 		GetPrivacy               func(childComplexity int) int
@@ -643,6 +651,7 @@ type ComplexityRoot struct {
 		GetUsers                 func(childComplexity int, limit *int, offset *int, search *string) int
 		GetVideos                func(childComplexity int, id int, limit *int, offset *int) int
 		Logout                   func(childComplexity int) int
+		MentionSuggestions       func(childComplexity int, search string, limit *int) int
 		MyMusicFiles             func(childComplexity int) int
 		NotificationSettings     func(childComplexity int) int
 		OpenReportsCount         func(childComplexity int) int
@@ -688,6 +697,7 @@ type ComplexityRoot struct {
 		Description func(childComplexity int) int
 		ID          func(childComplexity int) int
 		Images      func(childComplexity int) int
+		Mentions    func(childComplexity int) int
 		User        func(childComplexity int) int
 		Videos      func(childComplexity int) int
 	}
@@ -950,6 +960,8 @@ type QueryResolver interface {
 	GetSubscriptions(ctx context.Context, id int, limit *int, offset *int) ([]model.User, error)
 	GetSubscribers(ctx context.Context, id int, limit *int, offset *int) ([]model.User, error)
 	GetFriendState(ctx context.Context, id int) (*friend.State, error)
+	GetPostsByTag(ctx context.Context, tag string, limit int, page int) ([]post.Post, error)
+	MentionSuggestions(ctx context.Context, search string, limit *int) ([]content.Owner, error)
 	GetConversations(ctx context.Context) ([]message.ConversationItem, error)
 	GetMessages(ctx context.Context, userID int, beforeID *int, limit int) ([]message.Message, error)
 	GetPinnedMessages(ctx context.Context, userID int) ([]message.Message, error)
@@ -1686,6 +1698,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Comment.ID(childComplexity), true
+	case "Comment.mentions":
+		if e.ComplexityRoot.Comment.Mentions == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Comment.Mentions(childComplexity), true
 	case "Comment.parentId":
 		if e.ComplexityRoot.Comment.ParentID == nil {
 			break
@@ -2160,6 +2178,19 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.LikeState.LikesCount(childComplexity), true
+
+	case "Mention.login":
+		if e.ComplexityRoot.Mention.Login == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Mention.Login(childComplexity), true
+	case "Mention.user":
+		if e.ComplexityRoot.Mention.User == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Mention.User(childComplexity), true
 
 	case "Message.attachments":
 		if e.ComplexityRoot.Message.Attachments == nil {
@@ -3615,6 +3646,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Post.LikesCount(childComplexity), true
+	case "Post.mentions":
+		if e.ComplexityRoot.Post.Mentions == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Post.Mentions(childComplexity), true
 	case "Post.music":
 		if e.ComplexityRoot.Post.Music == nil {
 			break
@@ -4382,6 +4419,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.GetPosts(childComplexity, args["limit"].(int), args["page"].(int)), true
+	case "Query.getPostsByTag":
+		if e.ComplexityRoot.Query.GetPostsByTag == nil {
+			break
+		}
+
+		args, err := ec.field_Query_getPostsByTag_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.GetPostsByTag(childComplexity, args["tag"].(string), args["limit"].(int), args["page"].(int)), true
 	case "Query.getPostsByUser":
 		if e.ComplexityRoot.Query.GetPostsByUser == nil {
 			break
@@ -4533,6 +4581,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.Logout(childComplexity), true
+	case "Query.mentionSuggestions":
+		if e.ComplexityRoot.Query.MentionSuggestions == nil {
+			break
+		}
+
+		args, err := ec.field_Query_mentionSuggestions_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.MentionSuggestions(childComplexity, args["search"].(string), args["limit"].(*int)), true
 	case "Query.myMusicFiles":
 		if e.ComplexityRoot.Query.MyMusicFiles == nil {
 			break
@@ -4770,6 +4829,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.RepostSource.Images(childComplexity), true
+	case "RepostSource.mentions":
+		if e.ComplexityRoot.RepostSource.Mentions == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RepostSource.Mentions(childComplexity), true
 	case "RepostSource.user":
 		if e.ComplexityRoot.RepostSource.User == nil {
 			break
@@ -5997,6 +6062,31 @@ extend type Mutation {
   unsubscribe(userId: Int!): FriendState!
 }
 `, BuiltIn: false},
+	{Name: "../schema/mention.graphqls", Input: `# Упоминания @логин и хэштеги #тег (internal/post/marks.go, mentions.go).
+
+"Упоминание в тексте: логин, как он написан (в нижнем регистре), и кто это. Ссылкой в тексте становятся только эти @логины"
+type Mention {
+  login: String!
+  user: Owner!
+}
+
+extend type Post {
+  mentions: [Mention!]!
+}
+extend type RepostSource {
+  mentions: [Mention!]!
+}
+extend type Comment {
+  mentions: [Mention!]!
+}
+
+extend type Query {
+  "Записи с хэштегом (без #, регистр не важен), новые сверху. Права — как в общей ленте: без архива и предложенных, записи закрытых сообществ — только участникам"
+  getPostsByTag(tag: String!, limit: Int!, page: Int!): [Post!]!
+  "Подсказка при наборе @: люди, чей логин начинается с search, друзья первыми; пустой search — друзья"
+  mentionSuggestions(search: String!, limit: Int): [Owner!]!
+}
+`, BuiltIn: false},
 	{Name: "../schema/message.graphqls", Input: `extend type Query {
   "Диалоги текущего пользователя, свежие сверху"
   getConversations: [ConversationItem!]!
@@ -6146,7 +6236,7 @@ extend type Mutation {
   "Включить или выключить вид уведомлений; выключенный не создаётся и не приходит по сокету"
   setNotificationSetting(type: String!, enabled: Boolean!): NotificationSetting!
 }
-"type: like | comment | track | repost | episode | community_request | community_suggest | community_accept | community_invite. text: фрагмент комментария или название трека"
+"type: like | comment | reply | track | repost | episode | mention | community_request | community_suggest | community_accept | community_invite. text: фрагмент комментария или название трека (для mention — фрагмент записи или комментария)"
 type Notification {
   id: Int!
   type: String!
@@ -6993,6 +7083,8 @@ func (ec *executionContext) childFields_Comment(ctx context.Context, field graph
 		return ec.fieldContext_Comment_repliesCount(ctx, field)
 	case "replies":
 		return ec.fieldContext_Comment_replies(ctx, field)
+	case "mentions":
+		return ec.fieldContext_Comment_mentions(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type Comment", field.Name)
 }
@@ -7207,6 +7299,16 @@ func (ec *executionContext) childFields_LikeState(ctx context.Context, field gra
 	return nil, fmt.Errorf("no field named %q was found under type LikeState", field.Name)
 }
 
+func (ec *executionContext) childFields_Mention(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "login":
+		return ec.fieldContext_Mention_login(ctx, field)
+	case "user":
+		return ec.fieldContext_Mention_user(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type Mention", field.Name)
+}
+
 func (ec *executionContext) childFields_Message(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "id":
@@ -7415,6 +7517,8 @@ func (ec *executionContext) childFields_Post(ctx context.Context, field graphql.
 		return ec.fieldContext_Post_music(ctx, field)
 	case "community":
 		return ec.fieldContext_Post_community(ctx, field)
+	case "mentions":
+		return ec.fieldContext_Post_mentions(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type Post", field.Name)
 }
@@ -7585,6 +7689,8 @@ func (ec *executionContext) childFields_RepostSource(ctx context.Context, field 
 		return ec.fieldContext_RepostSource_images(ctx, field)
 	case "videos":
 		return ec.fieldContext_RepostSource_videos(ctx, field)
+	case "mentions":
+		return ec.fieldContext_RepostSource_mentions(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type RepostSource", field.Name)
 }
@@ -10833,6 +10939,36 @@ func (ec *executionContext) field_Query_getPost_args(ctx context.Context, rawArg
 	return args, nil
 }
 
+func (ec *executionContext) field_Query_getPostsByTag_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "tag",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["tag"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "limit",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["limit"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "page",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["page"] = arg2
+	return args, nil
+}
+
 func (ec *executionContext) field_Query_getPostsByUser_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -11156,6 +11292,28 @@ func (ec *executionContext) field_Query_getVideos_args(ctx context.Context, rawA
 		return nil, err
 	}
 	args["offset"] = arg2
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_mentionSuggestions_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "search",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["search"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "limit",
+		func(ctx context.Context, v any) (*int, error) {
+			return ec.unmarshalOInt2ᚖint(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["limit"] = arg1
 	return args, nil
 }
 
@@ -14315,6 +14473,38 @@ func (ec *executionContext) fieldContext_Comment_replies(_ context.Context, fiel
 	return fc, nil
 }
 
+func (ec *executionContext) _Comment_mentions(ctx context.Context, field graphql.CollectedField, obj *post.Comment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Comment_mentions(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Mentions, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []post.Mention) graphql.Marshaler {
+			return ec.marshalNMention2ᚕanidaleᚋinternalᚋpostᚐMentionᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Comment_mentions(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Comment",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Mention(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Community_id(ctx context.Context, field graphql.CollectedField, obj *community.Community) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -15990,6 +16180,61 @@ func (ec *executionContext) _LikeState_likesCount(ctx context.Context, field gra
 }
 func (ec *executionContext) fieldContext_LikeState_likesCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("LikeState", field, false, false, "Int")
+}
+
+func (ec *executionContext) _Mention_login(ctx context.Context, field graphql.CollectedField, obj *post.Mention) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mention_login(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Login, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mention_login(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Mention", field, false, false, "String")
+}
+
+func (ec *executionContext) _Mention_user(ctx context.Context, field graphql.CollectedField, obj *post.Mention) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mention_user(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.User, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v content.Owner) graphql.Marshaler {
+			return ec.marshalNOwner2anidaleᚋinternalᚋcontentᚐOwner(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mention_user(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mention",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Owner(ctx, field)
+		},
+	}
+	return fc, nil
 }
 
 func (ec *executionContext) _Message_id(ctx context.Context, field graphql.CollectedField, obj *message.Message) (ret graphql.Marshaler) {
@@ -21990,6 +22235,38 @@ func (ec *executionContext) fieldContext_Post_community(_ context.Context, field
 	return fc, nil
 }
 
+func (ec *executionContext) _Post_mentions(ctx context.Context, field graphql.CollectedField, obj *post.Post) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Post_mentions(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Mentions, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []post.Mention) graphql.Marshaler {
+			return ec.marshalNMention2ᚕanidaleᚋinternalᚋpostᚐMentionᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Post_mentions(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Post",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Mention(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _PostImages_id(ctx context.Context, field graphql.CollectedField, obj *content.Image) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -24311,6 +24588,94 @@ func (ec *executionContext) fieldContext_Query_getFriendState(ctx context.Contex
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_getPostsByTag(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_getPostsByTag(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().GetPostsByTag(ctx, fc.Args["tag"].(string), fc.Args["limit"].(int), fc.Args["page"].(int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []post.Post) graphql.Marshaler {
+			return ec.marshalNPost2ᚕanidaleᚋinternalᚋpostᚐPostᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_getPostsByTag(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Post(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_getPostsByTag_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_mentionSuggestions(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_mentionSuggestions(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().MentionSuggestions(ctx, fc.Args["search"].(string), fc.Args["limit"].(*int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []content.Owner) graphql.Marshaler {
+			return ec.marshalNOwner2ᚕanidaleᚋinternalᚋcontentᚐOwnerᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_mentionSuggestions(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Owner(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_mentionSuggestions_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query_getConversations(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -26537,6 +26902,38 @@ func (ec *executionContext) fieldContext_RepostSource_videos(_ context.Context, 
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return ec.childFields_Video(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RepostSource_mentions(ctx context.Context, field graphql.CollectedField, obj *post.RepostSource) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RepostSource_mentions(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Mentions, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []post.Mention) graphql.Marshaler {
+			return ec.marshalNMention2ᚕanidaleᚋinternalᚋpostᚐMentionᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RepostSource_mentions(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RepostSource",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Mention(ctx, field)
 		},
 	}
 	return fc, nil
@@ -31918,6 +32315,11 @@ func (ec *executionContext) _Comment(ctx context.Context, sel ast.SelectionSet, 
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
+		case "mentions":
+			out.Values[i] = ec._Comment_mentions(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -32596,6 +32998,44 @@ func (ec *executionContext) _LikeState(ctx context.Context, sel ast.SelectionSet
 			}
 		case "likesCount":
 			out.Values[i] = ec._LikeState_likesCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var mentionImplementors = []string{"Mention"}
+
+func (ec *executionContext) _Mention(ctx context.Context, sel ast.SelectionSet, obj *post.Mention) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, mentionImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("Mention")
+		case "login":
+			out.Values[i] = ec._Mention_login(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "user":
+			out.Values[i] = ec._Mention_user(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -33940,6 +34380,11 @@ func (ec *executionContext) _Post(ctx context.Context, sel ast.SelectionSet, obj
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
+		case "mentions":
+			out.Values[i] = ec._Post_mentions(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -34530,6 +34975,18 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_getFriendState(ctx, field)
 				})
+		case "getPostsByTag":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_getPostsByTag(ctx, field)
+				})
+		case "mentionSuggestions":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_mentionSuggestions(ctx, field)
+				})
 		case "getConversations":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
 				true, true,
@@ -35005,6 +35462,11 @@ func (ec *executionContext) _RepostSource(ctx context.Context, sel ast.Selection
 		case "videos":
 			out.Values[i] = ec._RepostSource_videos(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "mentions":
+			out.Values[i] = ec._RepostSource_mentions(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
 		default:
@@ -36770,6 +37232,26 @@ func (ec *executionContext) marshalNLikeState2ᚖanidaleᚋinternalᚋpostᚐLik
 func (ec *executionContext) unmarshalNLogin2anidaleᚋgraphᚋmodelᚐLogin(ctx context.Context, v any) (model.Login, error) {
 	res, err := ec.unmarshalInputLogin(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNMention2anidaleᚋinternalᚋpostᚐMention(ctx context.Context, sel ast.SelectionSet, v post.Mention) graphql.Marshaler {
+	return ec._Mention(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNMention2ᚕanidaleᚋinternalᚋpostᚐMentionᚄ(ctx context.Context, sel ast.SelectionSet, v []post.Mention) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNMention2anidaleᚋinternalᚋpostᚐMention(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
 }
 
 func (ec *executionContext) marshalNMessage2anidaleᚋinternalᚋmessageᚐMessage(ctx context.Context, sel ast.SelectionSet, v message.Message) graphql.Marshaler {

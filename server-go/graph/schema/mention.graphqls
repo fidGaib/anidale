@@ -1,0 +1,24 @@
+# Упоминания @логин и хэштеги #тег (internal/post/marks.go, mentions.go).
+
+"Упоминание в тексте: логин, как он написан (в нижнем регистре), и кто это. Ссылкой в тексте становятся только эти @логины"
+type Mention {
+  login: String!
+  user: Owner!
+}
+
+extend type Post {
+  mentions: [Mention!]!
+}
+extend type RepostSource {
+  mentions: [Mention!]!
+}
+extend type Comment {
+  mentions: [Mention!]!
+}
+
+extend type Query {
+  "Записи с хэштегом (без #, регистр не важен), новые сверху. Права — как в общей ленте: без архива и предложенных, записи закрытых сообществ — только участникам"
+  getPostsByTag(tag: String!, limit: Int!, page: Int!): [Post!]!
+  "Подсказка при наборе @: люди, чей логин начинается с search, друзья первыми; пустой search — друзья"
+  mentionSuggestions(search: String!, limit: Int): [Owner!]!
+}

@@ -151,6 +151,12 @@ type Comment struct {
 	Deleted       bool
 }
 
+type CommentMention struct {
+	CommentId int
+	UserId    int
+	Login     string
+}
+
 type Community struct {
 	ID          int
 	Name        string
@@ -372,6 +378,14 @@ type PostImage struct {
 	Height       int
 }
 
+type PostMention struct {
+	PostId   int
+	UserId   int
+	Login    string
+	Active   bool
+	Notified bool
+}
+
 type PostReport struct {
 	ID         int
 	Reason     string
@@ -380,6 +394,11 @@ type PostReport struct {
 	PostId     int
 	ResolvedAt *time.Time
 	Resolution string
+}
+
+type PostTag struct {
+	PostId int
+	Tag    string
 }
 
 type PostView struct {

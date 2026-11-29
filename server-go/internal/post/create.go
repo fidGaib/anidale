@@ -213,7 +213,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Post, error) {
 				return err
 			}
 		}
-		return nil
+		return s.saveMarks(ctx, q, id, sess.ID, description)
 	})
 	if err != nil {
 		cleanup()
@@ -231,6 +231,8 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Post, error) {
 	if suggested && communityID != nil {
 		s.communities.NotifyStaff(ctx, s.notify, *communityID, sess.ID, "community_suggest", &id)
 	}
+	// Предложенную запись упомянутые увидят только после одобрения — тогда и уведомление
+	s.notifyMentions(ctx, id)
 	if !suggested {
 		closed := false
 		if communityID != nil {

@@ -174,6 +174,13 @@ func (s *Service) hydrateAll(ctx context.Context, ids []int, viewer int) ([]Post
 			}
 		}
 	}
+	mentions, err := s.mentionsOfPosts(ctx, append(slices.Clone(ids), sourceIDs...))
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range byID {
+		p.Mentions = orEmpty(mentions[p.ID])
+	}
 	if len(sourceIDs) > 0 {
 		sources, err := s.sources(ctx, sourceIDs)
 		if err != nil {
@@ -182,6 +189,9 @@ func (s *Service) hydrateAll(ctx context.Context, ids []int, viewer int) ([]Post
 		for _, p := range byID {
 			if p.repostOfID != nil {
 				p.RepostOf = sources[*p.repostOfID]
+				if p.RepostOf != nil {
+					p.RepostOf.Mentions = orEmpty(mentions[p.RepostOf.ID])
+				}
 			}
 		}
 	}
@@ -250,7 +260,7 @@ func (s *Service) sources(ctx context.Context, ids []int) (map[int]*RepostSource
 	for _, r := range rows {
 		result[r.ID] = &RepostSource{ID: r.ID, Description: r.Description, Date: r.Date,
 			User:   &content.Owner{ID: r.Owner, Login: r.OwnerLogin, Avatar: r.OwnerAvatar},
-			Images: []content.Image{}, Videos: []content.Video{}}
+			Images: []content.Image{}, Videos: []content.Video{}, Mentions: []Mention{}}
 	}
 	err = s.attachMedia(ctx, ids, 0, func(id int) (*[]content.Image, *[]content.Video, *[]content.Music) {
 		src := result[id]
@@ -436,9 +446,18 @@ func (s *Service) Edit(ctx context.Context, id int, description string) (*Post, 
 		return nil, apperr.New("Пост не может быть пустым")
 	}
 	now := time.Now().UTC()
-	if err := s.q.UpdateDescription(ctx, postdb.UpdateDescriptionParams{ID: id, Description: clean, EditedAt: &now}); err != nil {
+	err = db.InTx(ctx, s.db, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		if err := q.UpdateDescription(ctx, postdb.UpdateDescriptionParams{ID: id, Description: clean, EditedAt: &now}); err != nil {
+			return err
+		}
+		return s.saveMarks(ctx, q, id, a.Owner, clean)
+	})
+	if err != nil {
 		return nil, err
 	}
+	// Уведомляются только новые упоминания: кого уже уведомили, тот второй раз не получит
+	s.notifyMentions(ctx, id)
 	return s.One(ctx, id)
 }
 
@@ -473,8 +492,14 @@ func (s *Service) Archive(ctx context.Context, id int, archived bool) (bool, err
 	if _, _, err := s.manageable(ctx, id); err != nil {
 		return false, err
 	}
-	err := s.q.SetArchived(ctx, postdb.SetArchivedParams{Archived: archived, ID: id})
-	return err == nil, err
+	if err := s.q.SetArchived(ctx, postdb.SetArchivedParams{Archived: archived, ID: id}); err != nil {
+		return false, err
+	}
+	if !archived {
+		// Из архива запись снова видна: упомянутые, кому она была не видна, получают уведомление
+		s.notifyMentions(ctx, id)
+	}
+	return true, nil
 }
 
 func (s *Service) Bookmark(ctx context.Context, id int, bookmarked bool) (bool, error) {
@@ -554,10 +579,19 @@ func (s *Service) Repost(ctx context.Context, id int, comment *string) (*Post, e
 	if runes(text) > maxDescription {
 		return nil, apperr.New(fmt.Sprintf("Текст длиннее %d символов", maxDescription))
 	}
-	newID, err := s.q.InsertRepost(ctx, postdb.InsertRepostParams{Owner: sess.ID, Description: text, RepostOfId: &rootID})
+	var newID int
+	err = db.InTx(ctx, s.db, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		var err error
+		if newID, err = q.InsertRepost(ctx, postdb.InsertRepostParams{Owner: sess.ID, Description: text, RepostOfId: &rootID}); err != nil {
+			return err
+		}
+		return s.saveMarks(ctx, q, newID, sess.ID, text)
+	})
 	if err != nil {
 		return nil, err
 	}
+	s.notifyMentions(ctx, newID)
 	post, err := s.One(ctx, newID)
 	if err != nil {
 		return nil, err
@@ -816,7 +850,7 @@ func (s *Service) Comments(ctx context.Context, postID, limit, page int) ([]Comm
 		}
 	}
 	if len(threads) == 0 {
-		return comments, nil
+		return comments, s.attachCommentMentions(ctx, comments)
 	}
 	replies, err := s.q.ReplyPreviews(ctx, postdb.ReplyPreviewsParams{Roots: threads, Take: replyPreview})
 	if err != nil {
@@ -827,7 +861,7 @@ func (s *Service) Comments(ctx context.Context, postID, limit, page int) ([]Comm
 			root.Replies = append(root.Replies, commentOf(replyRow(postdb.RepliesRow(r))))
 		}
 	}
-	return comments, nil
+	return comments, s.attachCommentMentions(ctx, comments)
 }
 
 // Replies — ответы ветки комментария (для ответа — ветки его корня), старые первыми.
@@ -856,7 +890,7 @@ func (s *Service) Replies(ctx context.Context, commentID, limit, page int) ([]Co
 	for i, r := range rows {
 		replies[i] = commentOf(replyRow(r))
 	}
-	return replies, nil
+	return replies, s.attachCommentMentions(ctx, replies)
 }
 
 func replyRow(r postdb.RepliesRow) postdb.CommentByIDRow {
@@ -868,7 +902,7 @@ func replyRow(r postdb.RepliesRow) postdb.CommentByIDRow {
 // commentOf собирает комментарий из строки базы; у удалённого нет ни текста, ни автора.
 func commentOf(r postdb.CommentByIDRow) Comment {
 	c := Comment{ID: r.ID, Text: r.Text, Date: r.Date, PostID: r.PostId, RootID: r.RootId, ParentID: r.ParentId,
-		EditedAt: r.EditedAt, Deleted: r.Deleted, RepliesCount: r.Replies, Replies: []Comment{}}
+		EditedAt: r.EditedAt, Deleted: r.Deleted, RepliesCount: r.Replies, Replies: []Comment{}, Mentions: []Mention{}}
 	if r.Deleted {
 		c.Text = ""
 	} else {
@@ -950,6 +984,7 @@ func (s *Service) AddComment(ctx context.Context, postID int, text string, reply
 	if replyTo == nil || a.Owner != parent.UserId {
 		s.notify.Notify(ctx, a.Owner, sess.ID, "comment", notify.Data{PostID: &postID, Text: clean})
 	}
+	s.commentMentions(ctx, &comment, a.Owner)
 	s.broadcast(ctx, a.Owner, a.CommunityId, "newComment", map[string]any{"comment": comment})
 	s.broadcastComments(ctx, postID)
 	return &comment, nil
@@ -990,6 +1025,9 @@ func (s *Service) EditComment(ctx context.Context, id int, text string) (*Commen
 		return nil, err
 	}
 	comment := commentOf(row)
+	if err := s.attachCommentMentions(ctx, []Comment{comment}); err != nil {
+		return nil, err
+	}
 	s.broadcast(ctx, a.Owner, a.CommunityId, "editedComment", map[string]any{"comment": comment})
 	return &comment, nil
 }

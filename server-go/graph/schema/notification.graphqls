@@ -11,7 +11,7 @@ extend type Mutation {
   "Включить или выключить вид уведомлений; выключенный не создаётся и не приходит по сокету"
   setNotificationSetting(type: String!, enabled: Boolean!): NotificationSetting!
 }
-"type: like | comment | track | repost | episode | community_request | community_suggest | community_accept | community_invite. text: фрагмент комментария или название трека"
+"type: like | comment | reply | track | repost | episode | mention | community_request | community_suggest | community_accept | community_invite. text: фрагмент комментария или название трека (для mention — фрагмент записи или комментария)"
 type Notification {
   id: Int!
   type: String!

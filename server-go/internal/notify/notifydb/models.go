@@ -139,11 +139,22 @@ type Bookmark struct {
 }
 
 type Comment struct {
-	ID     int
-	Text   string
-	Date   time.Time
-	UserId int
-	PostId int
+	ID            int
+	Text          string
+	Date          time.Time
+	UserId        int
+	PostId        int
+	RootId        *int
+	ParentId      *int
+	ReplyToUserId *int
+	EditedAt      *time.Time
+	Deleted       bool
+}
+
+type CommentMention struct {
+	CommentId int
+	UserId    int
+	Login     string
 }
 
 type Community struct {
@@ -367,6 +378,14 @@ type PostImage struct {
 	Height       int
 }
 
+type PostMention struct {
+	PostId   int
+	UserId   int
+	Login    string
+	Active   bool
+	Notified bool
+}
+
 type PostReport struct {
 	ID         int
 	Reason     string
@@ -375,6 +394,11 @@ type PostReport struct {
 	PostId     int
 	ResolvedAt *time.Time
 	Resolution string
+}
+
+type PostTag struct {
+	PostId int
+	Tag    string
 }
 
 type PostView struct {
@@ -438,6 +462,9 @@ type Token struct {
 	UserId       int
 	RefreshToken string
 	CreatedAt    time.Time
+	UserAgent    string
+	Ip           string
+	LastUsedAt   time.Time
 }
 
 type User struct {
@@ -460,6 +487,24 @@ type User struct {
 	LastSeenAt            *time.Time
 	PrivacyConsentAt      pgtype.Timestamptz
 	PrivacyConsentVersion string
+	DeletionRequestedAt   *time.Time
+	DeletedAt             *time.Time
+}
+
+type UserBlock struct {
+	UserId    int
+	BlockedId int
+	CreatedAt time.Time
+}
+
+type UserPrivacy struct {
+	UserId     int
+	Profile    string
+	Friends    string
+	Messages   string
+	Comments   string
+	ShowOnline bool
+	UpdatedAt  time.Time
 }
 
 type Video struct {

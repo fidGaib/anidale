@@ -30,6 +30,8 @@ type Post struct {
 	Article       *content.ArticleCard    `json:"article"`
 	Music         []content.Music         `json:"music"`
 	Community     *content.CommunityBrief `json:"community"`
+	// Mentions — кто упомянут в тексте (@логин); см. marks.go.
+	Mentions []Mention `json:"mentions"`
 
 	owner       int
 	repostOfID  *int
@@ -44,6 +46,7 @@ type RepostSource struct {
 	User        *content.Owner  `json:"user"`
 	Images      []content.Image `json:"images"`
 	Videos      []content.Video `json:"videos"`
+	Mentions    []Mention       `json:"mentions"`
 }
 
 // Views — актуальный счётчик просмотров записи (тип PostViews).
@@ -74,6 +77,8 @@ type Comment struct {
 	Deleted      bool      `json:"deleted"`
 	RepliesCount int       `json:"repliesCount"`
 	Replies      []Comment `json:"replies"`
+	// Mentions — кто упомянут в тексте комментария.
+	Mentions []Mention `json:"mentions"`
 }
 
 // Вид стены профиля: все записи, только свои без репостов или архив.

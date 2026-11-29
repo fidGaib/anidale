@@ -92,6 +92,8 @@ models:
     model: anidale/internal/post.LikeState
   Comment:
     model: anidale/internal/post.Comment
+  Mention:
+    model: anidale/internal/post.Mention
   # Друзья
   FriendState:
     model: anidale/internal/friend.State
