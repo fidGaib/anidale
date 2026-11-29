@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -34,6 +35,8 @@ type FakeMedia struct {
 	files *storage.Root
 	// Images — сколько картинок «сжато»: кэш по хешу не должен звать media повторно.
 	Images atomic.Int32
+	// Transcodes — сколько видео «сжато».
+	Transcodes atomic.Int32
 }
 
 // Media поднимает поддельный media на свободном порту и подключает к нему клиент.
@@ -89,5 +92,34 @@ func (f *FakeMedia) PrepareVideo(context.Context, *mediapb.PrepareVideoRequest) 
 }
 
 func (f *FakeMedia) Capabilities(context.Context, *mediapb.CapabilitiesRequest) (*mediapb.CapabilitiesResponse, error) {
-	return &mediapb.CapabilitiesResponse{Transcode: false, Reason: "тесты"}, nil
+	return &mediapb.CapabilitiesResponse{Transcode: true}, nil
+}
+
+// BrokenVideo — содержимое ролика, который поддельный media отказывается сжимать.
+const BrokenVideo = "BROKEN"
+
+// Transcode «сжимает» видео: совместимая копия, AV1 и HLS рядом с исходником — копии его содержимого.
+func (f *FakeMedia) Transcode(_ context.Context, req *mediapb.TranscodeRequest) (*mediapb.TranscodeResponse, error) {
+	data, err := os.ReadFile(f.files.Full(req.Source))
+	if err != nil {
+		return nil, status.Error(codes.NotFound, err.Error())
+	}
+	if bytes.Contains(data, []byte(BrokenVideo)) {
+		return nil, status.Error(codes.InvalidArgument, "в файле нет видеодорожки")
+	}
+	f.Transcodes.Add(1)
+	base := strings.TrimSuffix(req.Source, filepath.Ext(req.Source))
+	name := filepath.Base(base)
+	out := &mediapb.TranscodeResponse{Compat: base + ".compat.mp4", Av1: base + ".av1.mp4",
+		Hls: strings.TrimSuffix(req.HlsDir, "/") + "/" + name, CompatSize: int64(len(data))}
+	for _, rel := range []string{out.Compat, out.Av1, out.Hls + "/master.m3u8"} {
+		full := f.files.Full(rel)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			return nil, status.Error(codes.Internal, err.Error())
+		}
+		if err := os.WriteFile(full, data, 0o644); err != nil {
+			return nil, status.Error(codes.Internal, err.Error())
+		}
+	}
+	return out, nil
 }
