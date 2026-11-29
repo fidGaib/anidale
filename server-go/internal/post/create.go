@@ -124,21 +124,27 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Post, error) {
 		storedImages = append(storedImages, img)
 	}
 	for _, up := range in.Videos {
-		v, err := s.attach.Videos.Store(up.File, up.Name)
+		v, err := s.attach.Videos.Store(ctx, up.File, up.Name)
 		if err != nil {
 			cleanup()
 			return nil, err
 		}
 		storedVideos = append(storedVideos, v)
-		newFiles = append(newFiles, v.File)
+		// Общий файл (такой же ролик уже загружали) при ошибке не удаляется: он нужен другим
+		if !v.Reused {
+			newFiles = append(newFiles, v.File)
+		}
 	}
 	for _, up := range in.Music {
-		saved, err := s.attach.Music.Store(up.File)
+		saved, reused, err := s.attach.Music.Store(ctx, up.File)
 		if err != nil {
 			cleanup()
 			return nil, err
 		}
-		newFiles = append(newFiles, saved.File)
+		// Общий файл (такой же трек уже загружали) при ошибке не удаляется: он нужен другим
+		if !reused {
+			newFiles = append(newFiles, saved.File)
+		}
 		title := strings.TrimSpace(strings.TrimSuffix(up.Name, pathExt(up.Name)))
 		if title == "" {
 			title = "Без названия"
@@ -191,7 +197,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Post, error) {
 		}
 		for _, v := range storedVideos {
 			if err := q.InsertPostVideo(ctx, postdb.InsertPostVideoParams{OwnerId: sess.ID, PostId: &id, Title: v.Title,
-				File: v.File, Size: v.Size, Type: v.Type, FileAv1: "", Transcode: "pending"}); err != nil {
+				File: v.File, Size: v.Size, Type: v.Type, FileAv1: v.FileAv1, Transcode: v.Transcode, Hls: v.Hls}); err != nil {
 				return err
 			}
 		}

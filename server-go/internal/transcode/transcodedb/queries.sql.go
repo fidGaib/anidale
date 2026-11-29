@@ -127,6 +127,22 @@ func (q *Queries) FinishVideo(ctx context.Context, arg FinishVideoParams) (int64
 	return result.RowsAffected(), nil
 }
 
+const moveFileHash = `-- name: MoveFileHash :exec
+UPDATE "FileHash" SET file = $1::text WHERE file = $2::text
+`
+
+type MoveFileHashParams struct {
+	ToFile   string
+	FromFile string
+}
+
+// Исходник заменён сжатым файлом: хеш загрузки теперь ведёт к сжатому (см. platform/filehash),
+// и тот же ролик, загруженный ещё раз, получит готовый результат.
+func (q *Queries) MoveFileHash(ctx context.Context, arg MoveFileHashParams) error {
+	_, err := q.db.Exec(ctx, moveFileHash, arg.ToFile, arg.FromFile)
+	return err
+}
+
 const nextEpisode = `-- name: NextEpisode :one
 SELECT e.id, e.video, e."videoAv1", e.hls FROM "AnimeEpisode" e
 WHERE e.transcode = 'pending' AND e.video <> ''

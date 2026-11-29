@@ -6,6 +6,7 @@ package main
 //	anidale backup                     pg_dump базы и архив хранилища (BACKUP_DIR, BACKUP_KEEP_DAYS, BACKUP_DB_ONLY, PG_DUMP)
 //	anidale storage report             место по папкам хранилища; код 1, если больше STORAGE_WARN_GB (20)
 //	anidale storage prune [--apply]    видео и каталоги HLS, на которые не ссылается база (старше PRUNE_HOURS, 24 ч)
+//	anidale storage dedupe [--apply]   одинаковые треки, загруженные несколько раз, свести к одному файлу
 //	anidale storage s3-sync [--remove] [папки…]  отправить файлы с диска в бакет S3; --remove — потом удалить с диска
 //	anidale storage s3-cors <origin…>  разрешить сайту читать бакет из браузера (CORS)
 //	anidale storage s3-private         создать закрытый бакет S3_PRIVATE_BUCKET (вложения сообщений)
@@ -354,6 +355,8 @@ func runTool(ctx context.Context, pool *pgxpool.Pool, cfg *config.Config, args [
 			return true, storageReport(cfg)
 		case len(args) > 1 && args[1] == "prune":
 			return true, storagePrune(ctx, pool, cfg, len(args) > 2 && args[2] == "--apply")
+		case len(args) > 1 && args[1] == "dedupe":
+			return true, storageDedupe(ctx, pool, cfg, len(args) > 2 && args[2] == "--apply")
 		case len(args) > 1 && args[1] == "s3-sync":
 			return true, s3Sync(ctx, cfg, args[2:])
 		case len(args) > 1 && args[1] == "seal":
@@ -371,7 +374,7 @@ func runTool(ctx context.Context, pool *pgxpool.Pool, cfg *config.Config, args [
 			}
 			return true, files.AllowOrigins(ctx, args[2:])
 		}
-		return true, errors.New("использование: anidale storage report | prune [--apply] | s3-sync [--remove] [папки…] | s3-cors <origin…> | s3-private | seal")
+		return true, errors.New("использование: anidale storage report | prune [--apply] | dedupe [--apply] | s3-sync [--remove] [папки…] | s3-cors <origin…> | s3-private | seal")
 	}
 	return false, nil
 }

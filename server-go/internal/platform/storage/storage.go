@@ -3,6 +3,7 @@ package storage
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"io"
@@ -140,6 +141,9 @@ type Saved struct {
 	File   string
 	Size   int64
 	Format Format
+	// SHA256 — хеш содержимого (hex): по нему находится уже загруженный такой же файл.
+	// Считается на лету, пока файл пишется: отдельно читать его не нужно.
+	SHA256 string
 }
 
 // Save пишет поток в dir под случайным именем. Формат определяет detect по первым байтам (не по имени
@@ -170,7 +174,8 @@ func (r *Root) Save(src io.Reader, dir string, limit int64, detect func(head []b
 	if err != nil {
 		return Saved{}, err
 	}
-	written, err := io.Copy(f, io.MultiReader(strings.NewReader(string(head[:n])), io.LimitReader(src, limit-int64(n)+1)))
+	sum := sha256.New()
+	written, err := io.Copy(io.MultiWriter(f, sum), io.MultiReader(strings.NewReader(string(head[:n])), io.LimitReader(src, limit-int64(n)+1)))
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
@@ -184,5 +189,5 @@ func (r *Root) Save(src io.Reader, dir string, limit int64, detect func(head []b
 		_ = os.Remove(temp)
 		return Saved{}, err
 	}
-	return Saved{File: rel, Size: written, Format: format}, nil
+	return Saved{File: rel, Size: written, Format: format, SHA256: hex.EncodeToString(sum.Sum(nil))}, nil
 }

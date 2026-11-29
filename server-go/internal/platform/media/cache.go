@@ -2,7 +2,6 @@ package media
 
 import (
 	"context"
-	"encoding/hex"
 	"errors"
 
 	"github.com/jackc/pgx/v5"
@@ -21,7 +20,7 @@ func (c *Client) UseCache(pool *pgxpool.Pool) { c.cache = pool }
 
 // cacheKey — ключ записи; "" — эту загрузку не кэшируем (кэша нет или каталог зашифрован:
 // у вложений сообщений свой учёт и права).
-func (c *Client) cacheKey(sum []byte, dir string, avatar bool) string {
+func (c *Client) cacheKey(sum string, dir string, avatar bool) string {
 	if c.cache == nil || c.files.Sealed(dir) {
 		return ""
 	}
@@ -29,7 +28,7 @@ func (c *Client) cacheKey(sum []byte, dir string, avatar bool) string {
 	if avatar {
 		kind = "avatar"
 	}
-	return hex.EncodeToString(sum) + "|" + dir + "|" + kind
+	return sum + "|" + dir + "|" + kind
 }
 
 // cached — готовая картинка по ключу, если её файлы ещё на месте. Устаревшую запись удаляет.

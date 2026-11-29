@@ -21,6 +21,7 @@ import (
 	"anidale/internal/platform/apperr"
 	"anidale/internal/platform/cache"
 	"anidale/internal/platform/db"
+	"anidale/internal/platform/filehash"
 	"anidale/internal/platform/storage"
 	"anidale/internal/realtime"
 	searchindex "anidale/internal/search"
@@ -50,6 +51,7 @@ type Service struct {
 	notify      *notify.Service
 	posts       PostVisibility
 	files       *storage.Root
+	hashes      *filehash.Index // nil — одинаковые файлы хранятся копиями
 	cache       *cache.Versioned
 	hub         *realtime.Hub
 }
@@ -104,15 +106,27 @@ func DetectAudio(b []byte) (storage.Format, bool) {
 	return storage.Format{}, false
 }
 
+// SetHashes подключает поиск одинаковых файлов: тот же трек, загруженный ещё раз, не хранится второй копией.
+func (s *Service) SetHashes(x *filehash.Index) { s.hashes = x }
+
 // Store сохраняет аудиофайл в music/ и отправляет его в бакет (в фоне: пока не ушёл, отдаётся с диска).
-func (s *Service) Store(src io.Reader) (storage.Saved, error) {
-	saved, err := s.files.Save(src, "music", MaxSize, DetectAudio,
+// reused — такой же файл уже был: вернулся его путь, а новая копия удалена. Чужой общий файл
+// при ошибке удалять нельзя — это делает только RemoveFilesIfUnused.
+func (s *Service) Store(ctx context.Context, src io.Reader) (saved storage.Saved, reused bool, err error) {
+	saved, err = s.files.Save(src, "music", MaxSize, DetectAudio,
 		"Размер файла больше 2 ГБ",
 		"Можно загружать только аудио (mp3, ogg, wav, flac, m4a, aac, webm)")
-	if err == nil {
-		s.files.PublishAsync(saved.File)
+	if err != nil {
+		return saved, false, err
 	}
-	return saved, err
+	if file, ok := s.hashes.Find(ctx, "music", saved.SHA256); ok {
+		s.files.Remove(saved.File, "")
+		saved.File = file
+		return saved, true, nil
+	}
+	s.hashes.Remember(ctx, "music", saved.SHA256, saved.File)
+	s.files.PublishAsync(saved.File)
+	return saved, false, nil
 }
 
 func cut(s string) string {
@@ -251,14 +265,15 @@ func (s *Service) Create(ctx context.Context, title string, artist *string, src 
 	if artist != nil && cut(*artist) != "" {
 		cleanArtist = cut(*artist)
 	}
-	saved, err := s.Store(src)
+	saved, _, err := s.Store(ctx, src)
 	if err != nil {
 		return nil, err
 	}
 	row, err := s.q.InsertMusic(ctx, musicdb.InsertMusicParams{Title: cleanTitle, Artist: cleanArtist, File: saved.File,
 		Size: int(saved.Size), Owner: sess.ID, CommunityId: communityID})
 	if err != nil {
-		s.files.Remove(saved.File, "")
+		// Файл может быть общим (такой же трек уже есть у других): удаляется, только если не нужен
+		s.RemoveFilesIfUnused(context.WithoutCancel(ctx), saved.File)
 		return nil, err
 	}
 	s.cache.Invalidate(ctx)
@@ -378,6 +393,7 @@ func (s *Service) RemoveFilesIfUnused(ctx context.Context, files ...string) {
 		}
 		if used, err := s.q.MusicFileUsed(ctx, f); err == nil && !used {
 			s.files.Remove(f, "")
+			s.hashes.Forget(ctx, f)
 		}
 	}
 }

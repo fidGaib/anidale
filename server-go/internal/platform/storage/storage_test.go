@@ -2,10 +2,13 @@ package storage
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -51,6 +54,27 @@ func TestExistsOnDisk(t *testing.T) {
 		if err != nil || got != want {
 			t.Errorf("Exists(%q) = %v, %v; ждали %v", rel, got, err, want)
 		}
+	}
+}
+
+// Save считает sha256 содержимого на лету — по нему находятся одинаковые загрузки.
+func TestSaveHashesContent(t *testing.T) {
+	r := New(t.TempDir(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	anyFile := func([]byte) (Format, bool) { return Format{}, true }
+	a, err := r.Save(strings.NewReader("один и тот же трек"), "music", 1<<20, anyFile, "big", "bad")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := r.Save(strings.NewReader("один и тот же трек"), "music", 1<<20, anyFile, "big", "bad")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256([]byte("один и тот же трек"))
+	if a.SHA256 != hex.EncodeToString(sum[:]) || b.SHA256 != a.SHA256 {
+		t.Errorf("хеши %s и %s, ждали %x", a.SHA256, b.SHA256, sum)
+	}
+	if a.File == b.File {
+		t.Error("Save сам не сводит файлы: это делает filehash")
 	}
 }
 

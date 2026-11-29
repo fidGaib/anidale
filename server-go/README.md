@@ -66,6 +66,7 @@ cd search; $env:SEARCH_DIR = "$PWD\index"; cargo run --release
 | `anidale backup` | копия базы и хранилища (DEPLOY.md, раздел 7) |
 | `anidale storage report` | место по папкам хранилища |
 | `anidale storage prune [--apply]` | видео и каталоги HLS без ссылок из базы |
+| `anidale storage dedupe [--apply]` | одинаковые треки, загруженные несколько раз, свести к одному файлу (новые загрузки музыки и видео сводятся сами по sha256) |
 | `go run ./cmd/loadtest-seed` | тестовые данные для нагрузочных тестов (`-clean` — удалить) |
 | `go generate ./graph` | перегенерировать GraphQL после правки схемы |
 | `sqlc generate` | перегенерировать код запросов после правки `internal/*/queries.sql` |

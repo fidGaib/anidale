@@ -46,3 +46,8 @@ WHERE file = sqlc.arg(source)::text;
 
 -- name: FailVideo :exec
 UPDATE "Video" SET transcode = sqlc.arg(state)::text WHERE file = sqlc.arg(source)::text AND transcode = 'processing';
+
+-- Исходник заменён сжатым файлом: хеш загрузки теперь ведёт к сжатому (см. platform/filehash),
+-- и тот же ролик, загруженный ещё раз, получит готовый результат.
+-- name: MoveFileHash :exec
+UPDATE "FileHash" SET file = sqlc.arg(to_file)::text WHERE file = sqlc.arg(from_file)::text;

@@ -6,6 +6,7 @@ import (
 	"context"
 	"io"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -14,6 +15,7 @@ import (
 	"anidale/internal/content"
 	"anidale/internal/platform/apperr"
 	"anidale/internal/platform/db"
+	"anidale/internal/platform/filehash"
 	"anidale/internal/platform/media"
 	"anidale/internal/platform/ratelimit"
 	"anidale/internal/platform/storage"
@@ -40,6 +42,7 @@ type Service struct {
 	limiter     *ratelimit.Limiter
 	files       *storage.Root
 	transcoder  Nudger
+	hashes      *filehash.Index // nil — одинаковые ролики хранятся копиями
 }
 
 // Nudger — очередь сжатия видео: новое видео начинает сжиматься сразу.
@@ -165,10 +168,20 @@ type Stored struct {
 	Size  int
 	Type  string
 	Title string
+	// Reused — такой же ролик уже был: File и сжатые файлы — его, состояние сжатия тоже его.
+	// Общий файл при ошибке удаляет только RemoveFilesIfUnused, не Discard.
+	Reused    bool
+	FileAv1   string
+	Hls       string
+	Transcode string
 }
 
+// SetHashes подключает поиск одинаковых файлов: тот же ролик, загруженный ещё раз, не хранится
+// второй копией и не сжимается заново.
+func (s *Service) SetHashes(x *filehash.Index) { s.hashes = x }
+
 // Store сохраняет видео (до 2 ГБ) в videos/. Формат — по содержимому.
-func (s *Service) Store(src io.Reader, name string) (Stored, error) {
+func (s *Service) Store(ctx context.Context, src io.Reader, name string) (Stored, error) {
 	saved, err := s.files.Save(src, "videos", MaxSize,
 		func(head []byte) (storage.Format, bool) {
 			f, ok := media.Detect(head)
@@ -178,7 +191,17 @@ func (s *Service) Store(src io.Reader, name string) (Stored, error) {
 	if err != nil {
 		return Stored{}, err
 	}
-	return Stored{File: saved.File, Size: int(saved.Size), Type: saved.Format.Type, Title: TitleFromName(name)}, nil
+	if file, ok := s.hashes.Find(ctx, "videos", saved.SHA256); ok {
+		// Берём готовую запись целиком: после сжатия файл — уже сжатый mp4, рядом AV1 и HLS
+		if v, err := s.q.VideoCopyByFile(ctx, file); err == nil {
+			s.files.Remove(saved.File, "")
+			return Stored{File: v.File, Size: v.Size, Type: v.Type, Title: TitleFromName(name), Reused: true,
+				FileAv1: v.FileAv1, Hls: v.Hls, Transcode: v.Transcode}, nil
+		}
+	}
+	s.hashes.Remember(ctx, "videos", saved.SHA256, saved.File)
+	return Stored{File: saved.File, Size: int(saved.Size), Type: saved.Format.Type, Title: TitleFromName(name),
+		Transcode: "pending"}, nil
 }
 
 // Discard удаляет сохранённый файл, если запись так и не создалась.
@@ -219,7 +242,7 @@ func (s *Service) Create(ctx context.Context, src io.Reader, name string, title 
 	} else {
 		communityID = nil
 	}
-	stored, err := s.Store(src, name)
+	stored, err := s.Store(ctx, src, name)
 	if err != nil {
 		return nil, err
 	}
@@ -229,15 +252,31 @@ func (s *Service) Create(ctx context.Context, src io.Reader, name string, title 
 			videoTitle = string([]rune(t)[:min(utf8.RuneCountInString(t), 120)])
 		}
 	}
-	row, err := s.q.InsertVideo(ctx, videodb.InsertVideoParams{OwnerId: sess.ID, CommunityId: communityID, Title: videoTitle,
-		File: stored.File, Size: stored.Size, Type: stored.Type})
-	if err != nil {
-		s.Discard(stored.File)
-		return nil, err
+	var id int
+	var date time.Time
+	if stored.Reused {
+		row, err := s.q.InsertVideoCopy(ctx, videodb.InsertVideoCopyParams{OwnerID: sess.ID, CommunityID: communityID,
+			Title: videoTitle, File: stored.File, Size: stored.Size, Type: stored.Type, FileAv1: stored.FileAv1,
+			Hls: stored.Hls, Transcode: stored.Transcode})
+		if err != nil {
+			s.RemoveFilesIfUnused(context.WithoutCancel(ctx), stored.File, stored.FileAv1, stored.Hls)
+			return nil, err
+		}
+		id, date = row.ID, row.Date
+	} else {
+		row, err := s.q.InsertVideo(ctx, videodb.InsertVideoParams{OwnerId: sess.ID, CommunityId: communityID, Title: videoTitle,
+			File: stored.File, Size: stored.Size, Type: stored.Type})
+		if err != nil {
+			s.Discard(stored.File)
+			return nil, err
+		}
+		id, date = row.ID, row.Date
 	}
-	s.transcoder.Nudge()
-	v := card(row.ID, videoTitle, stored.File, "", "", stored.Size, stored.Type, sess.ID, sess.Login, sess.Avatar, nil)
-	v.Date = row.Date
+	if stored.Transcode == "pending" {
+		s.transcoder.Nudge()
+	}
+	v := card(id, videoTitle, stored.File, stored.FileAv1, stored.Hls, stored.Size, stored.Type, sess.ID, sess.Login, sess.Avatar, nil)
+	v.Date = date
 	return &v, nil
 }
 
@@ -284,6 +323,7 @@ func (s *Service) RemoveFilesIfUnused(ctx context.Context, files ...string) {
 			s.files.RemoveDir(f)
 		} else {
 			s.files.Remove(f, "")
+			s.hashes.Forget(ctx, f)
 		}
 	}
 }

@@ -2,7 +2,6 @@ package media
 
 import (
 	"context"
-	"crypto/sha256"
 	"errors"
 	"io"
 	"log/slog"
@@ -137,13 +136,11 @@ type processed struct {
 // process пишет загрузку во временный файл и отдаёт его media — или берёт готовый результат из кэша.
 func (c *Client) process(ctx context.Context, src io.Reader, dir string, avatar bool) (processed, error) {
 	anyFile := func([]byte) (storage.Format, bool) { return storage.Format{}, true }
-	// sha256 считается на лету, пока файл пишется на диск: повторно читать его не нужно
-	sum := sha256.New()
-	saved, err := c.files.Save(io.TeeReader(src, sum), tempDir, storage.MaxUserFile, anyFile, errTooBig.Error(), "Не удалось сохранить картинку")
+	saved, err := c.files.Save(src, tempDir, storage.MaxUserFile, anyFile, errTooBig.Error(), "Не удалось сохранить картинку")
 	if err != nil {
 		return processed{}, err
 	}
-	p := processed{temp: saved.File, key: c.cacheKey(sum.Sum(nil), dir, avatar)}
+	p := processed{temp: saved.File, key: c.cacheKey(saved.SHA256, dir, avatar)}
 	if img, ok := c.cached(ctx, p.key); ok {
 		img.OriginalSize = saved.Size
 		p.img, p.hit = img, true

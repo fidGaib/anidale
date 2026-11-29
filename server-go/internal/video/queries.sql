@@ -80,3 +80,15 @@ WHERE v."communityId" = sqlc.arg(community)::int
    OR (p."communityId" = sqlc.arg(community)::int AND NOT p.archived AND NOT p.suggested)
 ORDER BY v.date DESC, v.id DESC
 LIMIT sqlc.arg(take)::int OFFSET sqlc.arg(skip)::int;
+
+-- Готовое видео с этим файлом: повторная загрузка того же ролика берёт его сжатые файлы и состояние,
+-- а не сжимается заново.
+-- name: VideoCopyByFile :one
+SELECT file, "fileAv1", hls, transcode, size, type FROM "Video" WHERE file = $1 ORDER BY id LIMIT 1;
+
+-- Видео в альбом копией уже лежащего ролика (тот же файл загрузили ещё раз).
+-- name: InsertVideoCopy :one
+INSERT INTO "Video" ("ownerId", "communityId", title, file, size, type, "fileAv1", hls, transcode)
+VALUES (sqlc.arg(owner_id), sqlc.arg(community_id), sqlc.arg(title), sqlc.arg(file), sqlc.arg(size), sqlc.arg(type),
+        sqlc.arg(file_av1), sqlc.arg(hls), sqlc.arg(transcode))
+RETURNING id, date;

@@ -30,6 +30,7 @@ import (
 	"anidale/internal/notify"
 	"anidale/internal/photo"
 	"anidale/internal/platform/db"
+	"anidale/internal/platform/filehash"
 	"anidale/internal/platform/httpx"
 	"anidale/internal/platform/mail"
 	"anidale/internal/platform/media"
@@ -179,6 +180,10 @@ func run() error {
 	// Фото, видео и музыке нужна проверка видимости записей; модуль записей создаётся после них
 	posts.SetRealtime(hub)
 	tracks.SetRealtime(hub)
+	// Одинаковые загрузки — один файл: трек или ролик, загруженный ещё раз, ссылается на уже лежащий
+	hashes := filehash.New(pool, files, log)
+	tracks.SetHashes(hashes)
+	videos.SetHashes(hashes)
 	videos.SetPosts(posts)
 	tracks.SetPosts(posts)
 	photos.SetPosts(posts)

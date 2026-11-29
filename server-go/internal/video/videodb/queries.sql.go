@@ -216,6 +216,48 @@ func (q *Queries) InsertVideo(ctx context.Context, arg InsertVideoParams) (Inser
 	return i, err
 }
 
+const insertVideoCopy = `-- name: InsertVideoCopy :one
+INSERT INTO "Video" ("ownerId", "communityId", title, file, size, type, "fileAv1", hls, transcode)
+VALUES ($1, $2, $3, $4, $5, $6,
+        $7, $8, $9)
+RETURNING id, date
+`
+
+type InsertVideoCopyParams struct {
+	OwnerID     int
+	CommunityID *int
+	Title       string
+	File        string
+	Size        int
+	Type        string
+	FileAv1     string
+	Hls         string
+	Transcode   string
+}
+
+type InsertVideoCopyRow struct {
+	ID   int
+	Date time.Time
+}
+
+// Видео в альбом копией уже лежащего ролика (тот же файл загрузили ещё раз).
+func (q *Queries) InsertVideoCopy(ctx context.Context, arg InsertVideoCopyParams) (InsertVideoCopyRow, error) {
+	row := q.db.QueryRow(ctx, insertVideoCopy,
+		arg.OwnerID,
+		arg.CommunityID,
+		arg.Title,
+		arg.File,
+		arg.Size,
+		arg.Type,
+		arg.FileAv1,
+		arg.Hls,
+		arg.Transcode,
+	)
+	var i InsertVideoCopyRow
+	err := row.Scan(&i.ID, &i.Date)
+	return i, err
+}
+
 const postContentCount = `-- name: PostContentCount :one
 SELECT description,
        (SELECT count(*) FROM "PostImage" WHERE "postId" = p.id)::int AS images,
@@ -443,6 +485,35 @@ func (q *Queries) VideoByID(ctx context.Context, id int) (VideoByIDRow, error) {
 		&i.FileAv1,
 		&i.Hls,
 		&i.PostArchived,
+	)
+	return i, err
+}
+
+const videoCopyByFile = `-- name: VideoCopyByFile :one
+SELECT file, "fileAv1", hls, transcode, size, type FROM "Video" WHERE file = $1 ORDER BY id LIMIT 1
+`
+
+type VideoCopyByFileRow struct {
+	File      string
+	FileAv1   string
+	Hls       string
+	Transcode string
+	Size      int
+	Type      string
+}
+
+// Готовое видео с этим файлом: повторная загрузка того же ролика берёт его сжатые файлы и состояние,
+// а не сжимается заново.
+func (q *Queries) VideoCopyByFile(ctx context.Context, file string) (VideoCopyByFileRow, error) {
+	row := q.db.QueryRow(ctx, videoCopyByFile, file)
+	var i VideoCopyByFileRow
+	err := row.Scan(
+		&i.File,
+		&i.FileAv1,
+		&i.Hls,
+		&i.Transcode,
+		&i.Size,
+		&i.Type,
 	)
 	return i, err
 }

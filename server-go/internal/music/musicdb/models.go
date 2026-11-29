@@ -248,6 +248,23 @@ type EmailToken struct {
 	CreatedAt time.Time
 }
 
+type FileHash struct {
+	File   string
+	Dir    string
+	Sha256 string
+}
+
+type ImageCache struct {
+	Key       string
+	Medium    string
+	Small     string
+	Vertical  bool
+	Type      string
+	Width     int
+	Height    int
+	CreatedAt time.Time
+}
+
 type Like struct {
 	ID     int
 	Date   time.Time

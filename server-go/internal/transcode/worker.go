@@ -257,6 +257,10 @@ func (w *Worker) nextVideo(ctx context.Context) (bool, error) {
 		return true, err
 	}
 	if out.Compat != "" {
+		// Исходник уходит: тот же ролик, загруженный ещё раз, найдёт по хешу сжатый файл
+		if err := w.q.MoveFileHash(context.WithoutCancel(ctx), transcodedb.MoveFileHashParams{FromFile: file, ToFile: out.Compat}); err != nil {
+			w.log.Warn("не удалось перенести хеш видео на сжатый файл", "file", file, "err", err)
+		}
 		w.remove(file)
 	} else {
 		w.files.PublishAsync(file)
