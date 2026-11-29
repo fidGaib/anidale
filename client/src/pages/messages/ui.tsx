@@ -11,18 +11,22 @@ export const Messages = () => {
   const activeId = Number.isFinite(parsed) ? parsed : null
 
   return (
-    <div className={cl.page}>
-      {/* На узких экранах показываем либо список, либо чат */}
-      <div className={`${cl.list} ${activeId !== null ? cl.hideOnMobile : ''}`}>
+    // Одна карточка: слева диалоги, справа открытый чат. На узких экранах — что-то одно
+    <div className={`playground ${cl.page} ${activeId !== null ? cl.chatOpen : ''}`}>
+      <aside className={cl.list}>
         <ConversationList activeId={activeId} />
-      </div>
-      <div className={`${cl.chat} ${activeId === null ? cl.hideOnMobile : ''}`}>
+      </aside>
+      <section className={cl.chat}>
         {activeId !== null ? (
           <Chat userId={activeId} />
         ) : (
-          <div className={`playground ${cl.empty}`}>Выберите диалог или откройте профиль и нажмите «Написать»</div>
+          <div className={cl.empty}>
+            <img className={cl.emptyIcon} src='/icons/chat.svg' alt='' />
+            <p className={cl.emptyTitle}>Выберите диалог</p>
+            <p className={cl.emptyText}>или откройте профиль человека и нажмите «Написать»</p>
+          </div>
         )}
-      </div>
+      </section>
     </div>
   )
 }

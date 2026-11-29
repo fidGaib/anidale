@@ -67,7 +67,7 @@ export const ForwardModal = ({ messageIds, onClose }: { messageIds: number[]; on
           {users.map((u) => (
             <label key={u.id} className={cl.forwardUser}>
               <input type='checkbox' checked={selected.includes(u.id)} onChange={() => toggle(u.id)} />
-              <Avatar src={u.avatar} />
+              <Avatar src={u.avatar} name={u.login} size={36} />
               <span className={cl.login}>{u.login}</span>
             </label>
           ))}

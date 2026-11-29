@@ -5,6 +5,7 @@ import { assetUrl } from '@/shared/config'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import { useSocket } from '@/shared/hooks/useSocket'
 import { formatFileSize } from '@/shared/lib/time'
+import { Btn } from '@/shared/ui/btn'
 import ButtonUI from '@/shared/ui/button'
 import { CompressToggle } from '@/shared/ui/compress-toggle'
 import { EmojiPanel } from '@/shared/ui/emoji-panel'
@@ -140,6 +141,8 @@ export const Composer = ({ userId }: { userId: number }) => {
     }
   }
 
+  const showMic = !editing && !text.trim() && files.length === 0 && voice.supported
+
   return (
     <div className={cl.composer}>
       {editing && (
@@ -228,41 +231,44 @@ export const Composer = ({ userId }: { userId: number }) => {
               onClick={() => inputRef.current?.click()}
             />
           )}
-          <span className={cl.emojiWrap}>
-            {emojiOpen && <EmojiPanel onPick={insertEmoji} onClose={() => setEmojiOpen(false)} />}
-            <button
-              type='button'
-              className={cl.iconButton}
-              title='Эмодзи'
-              onMouseDown={(e) => e.stopPropagation()}
-              onClick={() => setEmojiOpen((open) => !open)}
-            >
-              <ImageLoading className={cl.recordIcon} src={assetUrl('/icons/emoji.svg')} />
-            </button>
-          </span>
-          <textarea
-            ref={textareaRef}
-            className={cl.textarea}
-            placeholder='Написать сообщение…'
-            value={text}
-            maxLength={MAX_TEXT_LENGTH}
-            rows={1}
-            onChange={(e) => {
-              changeText(e.target.value)
-              notifyTyping()
-            }}
-            onKeyDown={(e) => {
-              // Enter отправляет, Shift+Enter — перенос строки, Esc — выйти из правки
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault()
-                void submit()
-              } else if (e.key === 'Escape') {
-                if (editing) startEdit(null)
-                else if (replying) startReply(null)
-              }
-            }}
-          />
-          {!editing && !text.trim() && files.length === 0 && voice.supported && (
+          <div className={cl.field}>
+            <textarea
+              ref={textareaRef}
+              className={cl.textarea}
+              placeholder='Написать сообщение…'
+              value={text}
+              maxLength={MAX_TEXT_LENGTH}
+              rows={1}
+              onChange={(e) => {
+                changeText(e.target.value)
+                notifyTyping()
+              }}
+              onKeyDown={(e) => {
+                // Enter отправляет, Shift+Enter — перенос строки, Esc — выйти из правки
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault()
+                  void submit()
+                } else if (e.key === 'Escape') {
+                  if (editing) startEdit(null)
+                  else if (replying) startReply(null)
+                }
+              }}
+            />
+            <span className={cl.emojiWrap}>
+              {emojiOpen && <EmojiPanel onPick={insertEmoji} onClose={() => setEmojiOpen(false)} />}
+              <button
+                type='button'
+                className={cl.iconButton}
+                title='Эмодзи'
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={() => setEmojiOpen((open) => !open)}
+              >
+                <ImageLoading className={cl.recordIcon} src={assetUrl('/icons/emoji.svg')} />
+              </button>
+            </span>
+          </div>
+          {/* Как в мессенджерах: пустое поле — кнопка голосового, есть что отправить — кнопка отправки */}
+          {showMic ? (
             <button
               type='button'
               className={cl.iconButton}
@@ -271,23 +277,21 @@ export const Composer = ({ userId }: { userId: number }) => {
             >
               <ImageLoading className={cl.recordIcon} src={assetUrl('/icons/record.svg')} />
             </button>
+          ) : (
+            <Btn
+              variant='primary'
+              className={`${cl.sendButton} ${editing ? cl.sendButtonWide : ''}`}
+              title={editing ? 'Сохранить' : 'Отправить'}
+              disabled={
+                editing
+                  ? !text.trim() && editing.attachments.length === 0
+                  : sending || (!text.trim() && files.length === 0)
+              }
+              onClick={() => void submit()}
+            >
+              {editing ? 'Сохранить' : <img className={cl.sendIcon} src={assetUrl('/icons/send.svg')} alt='' />}
+            </Btn>
           )}
-          <ButtonUI
-            disabled={
-              editing
-                ? !text.trim() && editing.attachments.length === 0
-                : sending || (!text.trim() && files.length === 0)
-            }
-            onClick={() => void submit()}
-          >
-            {editing ? (
-              'Сохранить'
-            ) : sending ? (
-              'Отправка…'
-            ) : (
-              <ImageLoading className={cl.recordIcon} src={assetUrl('/icons/send.svg')} />
-            )}
-          </ButtonUI>
         </div>
       )}
     </div>

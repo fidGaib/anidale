@@ -1,19 +1,28 @@
+/* Мессенджер: одна карточка на всю высоту экрана, внутри список диалогов и открытый чат */
 .page {
   display: flex;
-  gap: 10px;
   width: var(--page-width);
   height: calc(100vh - 90px - var(--dock-space));
-  min-height: 400px;
+  height: calc(100dvh - 90px - var(--dock-space));
+  min-height: 420px;
   margin: 10px auto;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--playground-border);
 }
 
 .list {
-  width: 300px;
+  display: flex;
+  flex-direction: column;
+  width: 320px;
   flex-shrink: 0;
   min-height: 0;
+  border-right: 1px solid var(--border);
 }
 
 .chat {
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-width: 0;
   min-height: 0;
@@ -21,23 +30,65 @@
 
 .empty {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   height: 100%;
   padding: 20px;
   text-align: center;
-  border-radius: var(--playground-border);
-  color: gray;
   font-family: var(--font-text-main);
+}
+
+.emptyIcon {
+  width: 56px;
+  height: 56px;
+  margin-bottom: 6px;
+  padding: 14px;
+  border-radius: 50%;
+  background: rgba(165, 42, 42, 0.1);
+}
+
+.emptyTitle {
+  color: var(--color-text-main);
+  font-size: 16px;
+  font-weight: bold;
+}
+
+.emptyText {
+  max-width: 260px;
+  color: gray;
   font-size: var(--size-text-main);
 }
 
-@media (max-width: 800px) {
+@media (max-width: 1000px) {
   .list {
-    width: 100%;
+    width: 280px;
+  }
+}
+
+/* Узкий экран: по одному экрану за раз, как в мобильном мессенджере */
+@media (max-width: 800px) {
+  .page {
+    height: calc(100vh - 80px - var(--dock-space));
+    height: calc(100dvh - 80px - var(--dock-space));
+    margin: 6px auto;
   }
 
-  .hideOnMobile {
+  .list {
+    width: 100%;
+    border-right: none;
+  }
+
+  .chat {
     display: none;
+  }
+
+  .chatOpen .list {
+    display: none;
+  }
+
+  .chatOpen .chat {
+    display: flex;
   }
 }
