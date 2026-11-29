@@ -8,6 +8,29 @@
 Файлы постоянно живут в бакете S3 (Selectel). Каталог `storage` на сервере — рабочий: туда пишутся загрузки,
 media режет картинки и видео, готовый результат уходит в бакет и с диска удаляется.
 
+## 0. Домен anidale.ru на VPS Selectel
+
+Шаблоны уже настроены на `anidale.ru`: `www.anidale.ru` и http уводят на `https://anidale.ru`. Пути — `/srv/anidale`
+(nginx, юниты systemd). Порядок:
+
+1. **DNS** (панель Selectel → DNS-хостинг, или у регистратора): `A anidale.ru → IP сервера`, `A www.anidale.ru → тот же IP`
+   (и `AAAA`, если у сервера есть IPv6). Проверка: `dig +short anidale.ru` отдаёт IP сервера.
+2. **Файрвол**: снаружи открыты только 22, 80, 443 (`ufw allow OpenSSH; ufw allow 'Nginx Full'; ufw enable`).
+3. **Сертификат** (DNS уже указывает на сервер): поставьте конфиг nginx, временно закомментировав два блока на 443
+   (сертификата ещё нет), затем
+   `install -d /var/www/certbot && certbot certonly --webroot -w /var/www/certbot -d anidale.ru -d www.anidale.ru`,
+   верните блоки и `nginx -t && systemctl reload nginx`. Продление certbot делает сам по таймеру;
+   чтобы nginx подхватил новый сертификат: `--deploy-hook "systemctl reload nginx"`.
+4. **Сервер** (`server-go/.env`): `APP_ENV=production`, `CLIENT_URL=https://anidale.ru`, `TRUST_PROXY=1`,
+   `LISTEN_HOST=127.0.0.1`.
+5. **Клиент**: `cp client/.env.production.example client/.env.production` (там `VITE_API_URL=https://anidale.ru`), `npm run build`.
+6. **Бакет**: разрешить сайту читать его из браузера — `anidale storage s3-cors https://anidale.ru`.
+7. **Права**: nginx (`www-data`) читает `/srv/anidale/client/dist`, `client/public/icons` и `storage`:
+   `chmod o+x /srv/anidale` и `chmod -R o+rX` на эти каталоги (или общая группа `anidale`).
+8. **Почта**: отправитель `no-reply@anidale.ru`; в DNS домена — SPF, DKIM и DMARC (раздел 3).
+9. **Проверка**: `curl -sSI https://anidale.ru` (200, HSTS), `curl -sSI http://www.anidale.ru` (301 на https://anidale.ru),
+   вход на сайте, загрузка аватарки, превью ссылки на пост в Telegram.
+
 ## 1. База данных
 
 - Не используйте пользователя `postgres`. Создайте отдельного с длинным паролем и правами только на базу `anidale`:
@@ -85,7 +108,7 @@ React при загрузке заменяет карточку своим ин�
 
 ## 5. nginx
 
-Возьмите `nginx/anidale.prod.conf`, замените домен и пути, получите сертификат (например, certbot).
+Возьмите `nginx/anidale.prod.conf` (домен `anidale.ru`, пути `/srv/anidale`; сертификат — раздел 0).
 Что он делает:
 
 - HTTPS, заголовки безопасности (HSTS, CSP, nosniff, запрет фреймов);

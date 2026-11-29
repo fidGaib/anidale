@@ -84,8 +84,9 @@ func Load() (*Config, error) {
 	_ = godotenv.Load()
 
 	cfg := &Config{
-		Production:       env("APP_ENV", env("NODE_ENV", "")) == "production",
-		Addr:             ":" + env("PORT", "5000"),
+		Production: env("APP_ENV", env("NODE_ENV", "")) == "production",
+		// LISTEN_HOST — по умолчанию только эта машина; 0.0.0.0 — открыть сервер в сеть (без nginx перед ним).
+		Addr:             env("LISTEN_HOST", "127.0.0.1") + ":" + env("PORT", "5000"),
 		RedisURL:         env("REDIS_URL", ""),
 		JWTAccessSecret:  env("JWT_ACCESS_SECRET", ""),
 		JWTRefreshSecret: env("JWT_REFRESH_SECRET", ""),
