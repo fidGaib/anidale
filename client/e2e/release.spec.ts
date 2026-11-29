@@ -66,16 +66,19 @@ const release = {
   episodes: [episode(1602, 2), episode(1601, 1)],
   rating: { __typename: 'AnimeRating', average: 0, votes: 0, watching: 0, planned: 0, completed: 0, dropped: 0 },
   myList: null,
+  watchLinks: [],
   // Похожее: общие жанры, первыми — другие части франшизы (считает сервер)
   similar: [related],
 }
-
 
 const mockGraphql = async (route: Route) => {
   const body = route.request().postData() ?? ''
   let payload: unknown = null
   if (body.includes('"operationName":"REFRESH"')) {
     payload = { data: { refresh: null } }
+  } else if (body.includes('"operationName":"ANIME_PLAYBACK"')) {
+    // Просмотр на сайте включён (ANIME_PLAYBACK): иначе плеера и «Продолжить просмотр» нет
+    payload = { data: { animePlayback: true } }
   } else if (body.includes('"operationName":"ANIME_RELEASE"')) {
     payload = { data: { animeRelease: release } }
   }
@@ -96,10 +99,7 @@ test('страница релиза показывает описание, се�
   await expect(page.getByRole('heading', { name: 'Токийские мстители', exact: true })).toBeVisible()
   await expect(page.getByText('Tokyo Revengers')).toBeVisible()
   await expect(page.getByText('Такэмити попадает в прошлое')).toBeVisible()
-  await expect(page.getByRole('link', { name: /Смотреть/ }).first()).toHaveAttribute(
-    'href',
-    '/watch/16?episode=1601',
-  )
+  await expect(page.getByRole('link', { name: /Смотреть/ }).first()).toHaveAttribute('href', '/watch/16?episode=1601')
 
   // Серии идут по возрастанию, даже если сервер отдал их наоборот
   const episodeList = page.locator('section', {
