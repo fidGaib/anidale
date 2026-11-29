@@ -1,38 +1,192 @@
 .content.content {
   width: var(--page-width);
   margin: 10px auto;
+  padding-bottom: 16px;
 }
 
-.top {
+.panel {
+  padding: 18px 20px 8px;
+  border-radius: 14px;
+}
+
+.header {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 14px;
+  gap: 12px;
+  margin-bottom: 12px;
 }
 
-.wrappSearch {
+.title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  color: var(--text);
+  font-size: 20px;
+}
+
+.total {
+  font-size: 15px;
+  font-weight: normal;
+  opacity: 0.5;
+}
+
+.create {
+  flex-shrink: 0;
+}
+
+.tabs {
+  display: flex;
+  gap: 2px;
+  margin: 0 -4px 14px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+  scrollbar-width: none;
+}
+
+.tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.tab {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px 11px;
+  border: 0;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-text-main);
+  font-size: 15px;
+  cursor: pointer;
+  opacity: 0.75;
+}
+
+.tab:hover {
+  background: var(--hover);
+  opacity: 1;
+}
+
+.active {
+  color: var(--accent);
+  box-shadow: inset 0 -2px 0 var(--accent);
+  opacity: 1;
+}
+
+.count {
+  color: var(--text);
+  font-size: 13px;
+  opacity: 0.55;
+}
+
+.search {
+  position: relative;
   display: flex;
   align-items: center;
-  margin-bottom: 16px;
+  margin-bottom: 6px;
 }
 
-.wrappSearch .svg {
-  width: 25px;
-  height: 25px;
-  margin: 0 5px 0 0;
-  margin-top: 8px;
+.searchIcon {
+  position: absolute;
+  left: 12px;
+  width: 18px;
+  height: 18px;
+  color: var(--text);
+  opacity: 0.55;
+  pointer-events: none;
 }
 
-.wrappSearch .search {
-  width: 40%;
-  padding: 5px 10px;
+.searchInput {
+  width: 100%;
+  padding: 10px 40px;
+  border: 1px solid var(--border);
   border-radius: 10px;
+  outline: 0;
+  background: var(--input);
+  color: var(--text);
+  font-family: var(--font-text-main);
+  font-size: 15px;
+  transition: border-color 0.15s;
 }
 
-@media (max-width: 650px) {
-  .wrappSearch .search {
-    width: 100%;
+.searchInput:focus {
+  border-color: var(--accent);
+}
+
+.searchInput::-webkit-search-cancel-button {
+  display: none;
+}
+
+.clear {
+  position: absolute;
+  right: 6px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.clear:hover {
+  background: var(--hover);
+}
+
+.found {
+  margin: 10px 4px 0;
+  font-size: 13px;
+  opacity: 0.6;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.more {
+  margin: 4px 0 12px;
+}
+
+@media (max-width: 600px) {
+  .content.content {
+    margin-top: 4px;
+  }
+
+  .panel {
+    padding: 14px 12px 4px;
+  }
+
+  .title {
+    font-size: 18px;
+  }
+
+  /* На телефоне — круглая кнопка «＋», подпись прячем */
+  .create {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 0;
+  }
+
+  .create span {
+    font-size: 18px;
+  }
+
+  /* «Поиск сообществ» → «Поиск», чтобы три вкладки влезли в ширину телефона */
+  .long {
+    display: none;
+  }
+
+  .tab {
+    padding: 9px 10px 10px;
+    font-size: 14px;
   }
 }

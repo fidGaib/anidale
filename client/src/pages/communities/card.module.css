@@ -1,0 +1,175 @@
+.card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 4px;
+  border-top: 1px solid var(--border);
+}
+
+.card:first-child {
+  border-top: 0;
+}
+
+.avatar {
+  flex-shrink: 0;
+  border-radius: 50%;
+  transition: opacity 0.15s;
+}
+
+.avatar:hover {
+  opacity: 0.85;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.name {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: bold;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name:hover {
+  color: var(--accent);
+}
+
+.topic {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 13px;
+  opacity: 0.6;
+}
+
+.closed {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.lock {
+  width: 12px;
+  height: 12px;
+}
+
+.admin {
+  color: var(--accent);
+  font-weight: bold;
+}
+
+.actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.main {
+  min-width: 150px;
+}
+
+.check {
+  font-size: 13px;
+}
+
+.role {
+  min-width: 150px;
+  font-size: 13px;
+  text-align: center;
+  opacity: 0.6;
+}
+
+.more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.more span {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--text);
+}
+
+.more:hover,
+.more[aria-expanded='true'] {
+  background: var(--hover);
+}
+
+@media (max-width: 600px) {
+  .card {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 0;
+  }
+
+  .avatar > span {
+    width: 56px !important;
+    height: 56px !important;
+    font-size: 24px !important;
+  }
+
+  .body {
+    /* Название занимает всё место рядом с аватаркой, «…» остаётся в углу */
+    flex: 0 0 calc(100% - 56px - 12px - 34px - 12px);
+    padding-top: 4px;
+  }
+
+  .name {
+    font-size: 15px;
+  }
+
+  .actions {
+    display: contents;
+  }
+
+  .more {
+    order: 2;
+  }
+
+  .main,
+  .role {
+    order: 3;
+    flex: 0 0 auto;
+    min-width: 150px;
+    margin-left: 68px;
+  }
+
+  .role {
+    min-width: 0;
+    margin-top: -6px;
+    text-align: left;
+  }
+
+  .main {
+    margin-top: -2px;
+  }
+}
