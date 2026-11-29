@@ -91,7 +91,9 @@ func (l *Limiter) ThrottleN(ctx context.Context, key string, p Policy, subject a
 	if res.allowed {
 		return nil
 	}
-	seconds := int(math.Max(1, math.Ceil(res.retryAfter.Seconds())))
+	// До секунды округляем, а не вверх: база хранит время с точностью до микросекунд, и окно в 10 минут
+	// выходило 600,0000005 с — человеку писали «через 11 мин.»
+	seconds := int(math.Max(1, res.retryAfter.Round(time.Second).Seconds()))
 	wait := fmt.Sprintf("%d с.", seconds)
 	if seconds >= 60 {
 		wait = fmt.Sprintf("%d мин.", int(math.Ceil(float64(seconds)/60)))
