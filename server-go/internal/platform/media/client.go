@@ -80,13 +80,10 @@ func (c *Client) SaveImage(ctx context.Context, src io.Reader, dir string, avata
 
 // publish отправляет готовую картинку (все размеры и оригинал) в бакет, если он подключён.
 func (c *Client) publish(ctx context.Context, img SavedImage) error {
-	if err := c.files.PublishImage(ctx, img.Medium); err != nil {
-		return err
+	if img.Small != "" && img.Small != img.Medium {
+		return c.files.PublishImage(ctx, img.Medium, img.Small)
 	}
-	if img.Small != img.Medium {
-		return c.files.PublishImage(ctx, img.Small)
-	}
-	return nil
+	return c.files.PublishImage(ctx, img.Medium)
 }
 
 // SaveOriginal — как SaveImage, но исходный файл тоже остаётся, байт в байт: его открывают по клику

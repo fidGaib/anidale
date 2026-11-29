@@ -16,6 +16,7 @@ import (
 	"github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/cors"
 	"github.com/minio/minio-go/v7/pkg/credentials"
+	"golang.org/x/sync/errgroup"
 
 	"anidale/internal/platform/seal"
 )
@@ -119,6 +120,7 @@ func (r *Root) Publish(ctx context.Context, rels ...string) error {
 	if r.s3 == nil {
 		return r.sealOnDisk(rels)
 	}
+	var files, dirs []string
 	for _, rel := range rels {
 		if rel = Clean(rel); rel == "" {
 			continue
@@ -130,37 +132,46 @@ func (r *Root) Publish(ctx context.Context, rels ...string) error {
 		if err != nil {
 			return err
 		}
-		if !info.IsDir() {
-			if err := r.upload(ctx, rel); err != nil {
-				return fmt.Errorf("загрузка %s в бакет: %w", rel, err)
-			}
-			r.removeLocal(rel)
-			continue
+		if info.IsDir() {
+			dirs = append(dirs, rel)
+		} else {
+			files = append(files, rel)
 		}
-		var files []string
-		err = filepath.WalkDir(r.Full(rel), func(p string, d fs.DirEntry, err error) error {
+	}
+	// Отдельные файлы (картинка — это 6–9 файлов) — все сразу: каждый запрос к бакету ждёт
+	// ответа ~0,1 с, и по очереди они складывались бы в секунду.
+	if err := r.uploadAll(ctx, files); err != nil {
+		return err
+	}
+	for _, rel := range files {
+		r.removeLocal(rel)
+	}
+	for _, rel := range dirs {
+		var segments, playlists []string
+		err := filepath.WalkDir(r.Full(rel), func(p string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() {
 				return err
 			}
 			sub, err := filepath.Rel(r.dir, p)
-			if err == nil {
-				files = append(files, filepath.ToSlash(sub))
+			if err != nil {
+				return err
 			}
-			return err
+			if sub = filepath.ToSlash(sub); path.Ext(sub) == ".m3u8" {
+				playlists = append(playlists, sub)
+			} else {
+				segments = append(segments, sub)
+			}
+			return nil
 		})
 		if err != nil {
 			return err
 		}
 		// Плейлисты — последними: пока сегменты не залиты, плеер не должен увидеть новый плейлист
-		for _, last := range []bool{false, true} {
-			for _, f := range files {
-				if (path.Ext(f) == ".m3u8") != last {
-					continue
-				}
-				if err := r.upload(ctx, f); err != nil {
-					return fmt.Errorf("загрузка %s в бакет: %w", f, err)
-				}
-			}
+		if err := r.uploadAll(ctx, segments); err != nil {
+			return err
+		}
+		if err := r.uploadAll(ctx, playlists); err != nil {
+			return err
 		}
 		if err := os.RemoveAll(r.Full(rel)); err != nil {
 			r.log.Warn("каталог в бакете, но с диска не удалился", "dir", rel, "err", err)
@@ -169,12 +180,39 @@ func (r *Root) Publish(ctx context.Context, rels ...string) error {
 	return nil
 }
 
-// PublishImage — Publish для картинки по пути без расширения: webp, AVIF, варианты и оригинал.
-func (r *Root) PublishImage(ctx context.Context, stem string) error {
-	if (r.s3 == nil && !r.Sealed(stem)) || Clean(stem) == "" {
+// uploadParallel — сколько файлов отправляется в бакет одновременно.
+const uploadParallel = 8
+
+// uploadAll отправляет файлы в бакет параллельно; при первой ошибке остальные отменяются.
+func (r *Root) uploadAll(ctx context.Context, rels []string) error {
+	g, ctx := errgroup.WithContext(ctx)
+	g.SetLimit(uploadParallel)
+	for _, rel := range rels {
+		g.Go(func() error {
+			if err := r.upload(ctx, rel); err != nil {
+				return fmt.Errorf("загрузка %s в бакет: %w", rel, err)
+			}
+			return nil
+		})
+	}
+	return g.Wait()
+}
+
+// PublishImage — Publish для картинок по путям без расширения: webp, AVIF, варианты и оригинал.
+// Все файлы всех картинок уходят одним параллельным заходом.
+func (r *Root) PublishImage(ctx context.Context, stems ...string) error {
+	var rels []string
+	for _, stem := range stems {
+		if (r.s3 == nil && !r.Sealed(stem)) || Clean(stem) == "" {
+			continue
+		}
+		rels = append(rels, ImageFiles(stem)...)
+		rels = append(rels, localOriginals(r.dir, stem)...)
+	}
+	if len(rels) == 0 {
 		return nil
 	}
-	return r.Publish(ctx, append(ImageFiles(stem), localOriginals(r.dir, stem)...)...)
+	return r.Publish(ctx, rels...)
 }
 
 // PublishAsync — Publish в фоне для вызовов, которым незачем ждать загрузки (видео перед сжатием).
