@@ -31,6 +31,7 @@ import (
 	"anidale/internal/platform/filehash"
 	"anidale/internal/platform/httpx"
 	"anidale/internal/platform/seal"
+	"anidale/internal/poll"
 	"anidale/internal/post"
 	"anidale/internal/privacy"
 	"anidale/internal/story"
@@ -98,6 +99,10 @@ func newApp(t *testing.T) *app {
 	posts := post.NewService(pool, d.Users, d.Access, d.Notify, d.Limiter, d.Files,
 		post.Attachments{Videos: videos, Music: tracks, Images: images}, log)
 	posts.SetRealtime(d.Hub)
+	polls := poll.NewService(pool, d.Users, d.Limiter)
+	polls.SetRealtime(d.Hub)
+	polls.SetPosts(posts)
+	posts.SetPolls(polls)
 	tracks.SetRealtime(d.Hub)
 	hashes := filehash.New(pool, d.Files, log)
 	tracks.SetHashes(hashes)
@@ -121,6 +126,7 @@ func newApp(t *testing.T) *app {
 		Notifications: d.Notify, Communities: communities,
 		Articles: article.NewService(pool, d.Users, d.Access, posts, d.Limiter, d.Files, images, log),
 		Stories:  story.NewService(pool, d.Users, d.Access, d.Hub, d.Files, images, d.Limiter, log),
+		Polls:    polls,
 	}
 	h := httpx.WithRequest(false, false)(NewHandler(r, false, log))
 	return &app{t: t, handler: h, log: logs, r: r,

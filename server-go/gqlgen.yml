@@ -94,6 +94,11 @@ models:
     model: anidale/internal/post.Comment
   Mention:
     model: anidale/internal/post.Mention
+  # Опросы в записях
+  Poll:
+    model: anidale/internal/poll.Poll
+  PollOption:
+    model: anidale/internal/poll.Option
   # Друзья
   FriendState:
     model: anidale/internal/friend.State

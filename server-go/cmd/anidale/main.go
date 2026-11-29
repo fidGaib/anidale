@@ -38,6 +38,7 @@ import (
 	"anidale/internal/platform/redisx"
 	"anidale/internal/platform/seal"
 	"anidale/internal/platform/storage"
+	"anidale/internal/poll"
 	"anidale/internal/post"
 	"anidale/internal/privacy"
 	"anidale/internal/realtime"
@@ -186,6 +187,10 @@ func run() error {
 		post.Attachments{Videos: videos, Music: tracks, Images: images}, log)
 	// Фото, видео и музыке нужна проверка видимости записей; модуль записей создаётся после них
 	posts.SetRealtime(hub)
+	polls := poll.NewService(pool, users, limiter)
+	polls.SetRealtime(hub)
+	polls.SetPosts(posts)
+	posts.SetPolls(polls)
 	tracks.SetRealtime(hub)
 	// Одинаковые загрузки — один файл: трек или ролик, загруженный ещё раз, ссылается на уже лежащий
 	hashes := filehash.New(pool, files, log)
@@ -224,6 +229,7 @@ func run() error {
 		Anime:         animeService,
 		Friends:       friends,
 		Posts:         posts,
+		Polls:         polls,
 		Photos:        photos,
 		Videos:        videos,
 		Music:         tracks,

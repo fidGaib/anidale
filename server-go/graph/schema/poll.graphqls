@@ -1,0 +1,63 @@
+# Опросы в записях (модуль poll)
+
+"Опрос записи: до голосования — варианты, после — итоги"
+type Poll {
+  id: Int!
+  postId: Int!
+  question: String!
+  "Голоса скрыты: список проголосовавших за вариант недоступен"
+  anonymous: Boolean!
+  "Можно выбрать несколько вариантов"
+  multiple: Boolean!
+  "Когда опрос закрывается; null — бессрочный"
+  endsAt: Date
+  "Опрос завершён: голосовать и отменять голос нельзя"
+  closed: Boolean!
+  "Сколько человек проголосовало"
+  votersCount: Int!
+  "Варианты, выбранные текущим пользователем; пусто — не голосовал"
+  myVotes: [Int!]!
+  options: [PollOption!]!
+}
+
+type PollOption {
+  id: Int!
+  text: String!
+  votes: Int!
+}
+
+input PollInput {
+  question: String!
+  "От 2 до 10 вариантов; пустые отбрасываются"
+  options: [String!]!
+  anonymous: Boolean
+  multiple: Boolean
+  "Дата окончания (мс); null — бессрочный"
+  endsAt: Date
+}
+
+extend input CreatePost {
+  "Опрос в записи"
+  poll: PollInput
+}
+
+extend type Post {
+  "Опрос записи; null, если его нет"
+  poll: Poll
+}
+
+extend type RepostSource {
+  poll: Poll
+}
+
+extend type Query {
+  "Кто голосовал за вариант (только в открытом опросе)"
+  pollVoters(optionId: Int!, limit: Int, offset: Int): [Owner!]!
+}
+
+extend type Mutation {
+  "Голос: в опросе с одним ответом — ровно один вариант. Переголосовать — сначала отменить голос"
+  votePoll(pollId: Int!, optionIds: [Int!]!): Poll!
+  "Отменить свой голос, пока опрос не закрыт"
+  retractPollVote(pollId: Int!): Poll!
+}

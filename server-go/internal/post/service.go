@@ -21,6 +21,7 @@ import (
 	"anidale/internal/platform/apperr"
 	"anidale/internal/platform/db"
 	"anidale/internal/platform/ratelimit"
+	"anidale/internal/poll"
 	"anidale/internal/post/postdb"
 	"anidale/internal/privacy"
 	"anidale/internal/realtime"
@@ -55,10 +56,14 @@ type Service struct {
 	hub         *realtime.Hub
 	// privacy — чёрный список и закрытые страницы; nil — без ограничений
 	privacy *privacy.Service
+	polls   *poll.Service
 }
 
 // SetPrivacy подключает правила приватности: кто видит записи, лайкает и комментирует.
 func (s *Service) SetPrivacy(p *privacy.Service) { s.privacy = p }
+
+// SetPolls подключает опросы: они создаются вместе с записью и показываются в ней.
+func (s *Service) SetPolls(polls *poll.Service) { s.polls = polls }
 
 // SetRealtime подключает рассылку событий: новые записи, счётчики лайков и комментариев.
 func (s *Service) SetRealtime(hub *realtime.Hub) { s.hub = hub }
@@ -194,6 +199,10 @@ func (s *Service) hydrateAll(ctx context.Context, ids []int, viewer int) ([]Post
 				}
 			}
 		}
+	}
+
+	if err := s.attachPolls(ctx, ids, viewer, byID); err != nil {
+		return nil, err
 	}
 
 	posts := make([]Post, 0, len(ids))
@@ -442,7 +451,7 @@ func (s *Service) Edit(ctx context.Context, id int, description string) (*Post, 
 	if runes(clean) > maxDescription {
 		return nil, apperr.New(fmt.Sprintf("Текст длиннее %d символов", maxDescription))
 	}
-	if clean == "" && a.Images == 0 && a.Videos == 0 && a.RepostOfId == nil {
+	if clean == "" && a.Images == 0 && a.Videos == 0 && a.RepostOfId == nil && !s.hasPoll(ctx, id) {
 		return nil, apperr.New("Пост не может быть пустым")
 	}
 	now := time.Now().UTC()

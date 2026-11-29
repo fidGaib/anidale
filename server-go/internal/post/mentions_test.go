@@ -168,7 +168,7 @@ func TestMentionRespectsAccess(t *testing.T) {
 	}
 
 	// Комментарий в закрытом сообществе: постороннему тоже нет
-	if _, err := f.s.AddComment(octx, secret.ID, "@"+outsider.Login+" смотри"); err != nil {
+	if _, err := f.s.AddComment(octx, secret.ID, "@"+outsider.Login+" смотри", nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.mentionsOf(t, outsider); len(got) != 0 {
@@ -231,7 +231,7 @@ func TestCommentMentions(t *testing.T) {
 	p := f.post(t, testenv.Ctx(t, author), "запись")
 	fctx := testenv.Ctx(t, fan)
 
-	c, err := f.s.AddComment(fctx, p.ID, "@"+friend.Login+" и @"+author.Login+" и @"+fan.Login+", гляньте")
+	c, err := f.s.AddComment(fctx, p.ID, "@"+friend.Login+" и @"+author.Login+" и @"+fan.Login+", гляньте", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

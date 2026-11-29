@@ -150,7 +150,7 @@ func TestBlockRestrictsEverything(t *testing.T) {
 	if _, err := e.posts.SetLike(bctx, p.ID, true); err == nil {
 		t.Error("заблокированный лайкнул")
 	}
-	if _, err := e.posts.AddComment(bctx, p.ID, "привет"); err == nil {
+	if _, err := e.posts.AddComment(bctx, p.ID, "привет", nil); err == nil {
 		t.Error("заблокированный прокомментировал")
 	}
 	if _, err := e.posts.Repost(bctx, p.ID, nil); err == nil {
@@ -262,16 +262,16 @@ func TestPrivacySettings(t *testing.T) {
 		t.Error("посторонний лайкнул закрытую запись")
 	}
 	// Комментарии — только друзьям
-	if _, err := e.posts.AddComment(fctx, p.ID, "от друга"); err != nil {
+	if _, err := e.posts.AddComment(fctx, p.ID, "от друга", nil); err != nil {
 		t.Errorf("комментарий друга: %v", err)
 	}
 	if _, err := e.privacy.Save(octx, privacy.Update{Profile: ptr(privacy.All), Comments: ptr(privacy.Nobody)}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.posts.AddComment(fctx, p.ID, "снова"); msg(err) != "Автор ограничил круг лиц, которые могут комментировать записи" {
+	if _, err := e.posts.AddComment(fctx, p.ID, "снова", nil); msg(err) != "Автор ограничил круг лиц, которые могут комментировать записи" {
 		t.Errorf("комментарии закрыты для всех: %v", err)
 	}
-	if _, err := e.posts.AddComment(octx, p.ID, "свой"); err != nil {
+	if _, err := e.posts.AddComment(octx, p.ID, "свой", nil); err != nil {
 		t.Errorf("владелец комментирует сам: %v", err)
 	}
 	if _, err := e.posts.SetLike(sctx, p.ID, true); err != nil {

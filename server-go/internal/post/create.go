@@ -13,6 +13,7 @@ import (
 	"anidale/internal/platform/db"
 	"anidale/internal/platform/media"
 	"anidale/internal/platform/ratelimit"
+	"anidale/internal/poll"
 	"anidale/internal/post/postdb"
 	"anidale/internal/video"
 )
@@ -40,6 +41,8 @@ type CreateInput struct {
 	Music        []Upload
 	MusicIDs     []int
 	VideoIDs     []int
+	// Poll — опрос записи; nil — без опроса.
+	Poll *poll.Input
 }
 
 // Attachments — модули видео и музыки и сервис media сохраняют файлы записи.
@@ -61,7 +64,11 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Post, error) {
 		return nil, err
 	}
 	description := strings.TrimSpace(in.Description)
-	if description == "" && len(in.Images) == 0 && len(in.Videos) == 0 && len(in.Music) == 0 && len(in.MusicIDs) == 0 && len(in.VideoIDs) == 0 {
+	pollIn, err := s.pollInput(in.Poll)
+	if err != nil {
+		return nil, err
+	}
+	if description == "" && pollIn == nil && len(in.Images) == 0 && len(in.Videos) == 0 && len(in.Music) == 0 && len(in.MusicIDs) == 0 && len(in.VideoIDs) == 0 {
 		return nil, apperr.New("У вас пустые поля")
 	}
 	if len(in.Music)+len(in.MusicIDs) > MaxTracks {
@@ -213,7 +220,13 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Post, error) {
 				return err
 			}
 		}
-		return s.saveMarks(ctx, q, id, sess.ID, description)
+		if err := s.saveMarks(ctx, q, id, sess.ID, description); err != nil {
+			return err
+		}
+		if pollIn != nil {
+			return s.polls.InsertTx(ctx, tx, id, *pollIn)
+		}
+		return nil
 	})
 	if err != nil {
 		cleanup()

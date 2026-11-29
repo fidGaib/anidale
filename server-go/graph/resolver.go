@@ -11,6 +11,7 @@ import (
 	"anidale/internal/music"
 	"anidale/internal/notify"
 	"anidale/internal/photo"
+	"anidale/internal/poll"
 	"anidale/internal/post"
 	"anidale/internal/privacy"
 	"anidale/internal/story"
@@ -34,4 +35,5 @@ type Resolver struct {
 	Articles      *article.Service
 	Stories       *story.Service
 	Privacy       *privacy.Service
+	Polls         *poll.Service
 }

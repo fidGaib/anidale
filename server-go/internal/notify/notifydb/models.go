@@ -348,6 +348,35 @@ type Photo struct {
 	CommunityId *int
 }
 
+type Poll struct {
+	ID        int
+	PostId    int
+	Question  string
+	Anonymous bool
+	Multiple  bool
+	EndsAt    *time.Time
+	CreatedAt time.Time
+}
+
+type PollBallot struct {
+	PollId int
+	UserId int
+	Date   time.Time
+}
+
+type PollOption struct {
+	ID       int
+	PollId   int
+	Position int
+	Text     string
+}
+
+type PollVote struct {
+	PollId   int
+	UserId   int
+	OptionId int
+}
+
 type Post struct {
 	ID            int
 	Description   string

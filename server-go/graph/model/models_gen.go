@@ -118,6 +118,8 @@ type CreatePost struct {
 	MusicIds []int `json:"musicIds,omitempty"`
 	// Видео из своей коллекции: к записи прикрепляются их копии
 	VideoIds []int `json:"videoIds,omitempty"`
+	// Опрос в записи
+	Poll *PollInput `json:"poll,omitempty"`
 }
 
 // В content старая картинка передаётся как {type: image, src}, новая — как {type: image, file}
@@ -141,6 +143,16 @@ type Login struct {
 }
 
 type Mutation struct {
+}
+
+type PollInput struct {
+	Question string `json:"question"`
+	// От 2 до 10 вариантов; пустые отбрасываются
+	Options   []string `json:"options"`
+	Anonymous *bool    `json:"anonymous,omitempty"`
+	Multiple  *bool    `json:"multiple,omitempty"`
+	// Дата окончания (мс); null — бессрочный
+	EndsAt *time.Time `json:"endsAt,omitempty"`
 }
 
 type PrivacyInput struct {

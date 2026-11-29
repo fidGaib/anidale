@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"anidale/internal/content"
+	"anidale/internal/poll"
 )
 
 // Post — запись со всем, что показывает карточка (тип Post в схеме).
@@ -32,6 +33,8 @@ type Post struct {
 	Community     *content.CommunityBrief `json:"community"`
 	// Mentions — кто упомянут в тексте (@логин); см. marks.go.
 	Mentions []Mention `json:"mentions"`
+	// Poll — опрос записи (модуль poll); nil, если опроса нет.
+	Poll *poll.Poll `json:"poll"`
 
 	owner       int
 	repostOfID  *int
@@ -47,6 +50,7 @@ type RepostSource struct {
 	Images      []content.Image `json:"images"`
 	Videos      []content.Video `json:"videos"`
 	Mentions    []Mention       `json:"mentions"`
+	Poll        *poll.Poll      `json:"poll"`
 }
 
 // Views — актуальный счётчик просмотров записи (тип PostViews).
