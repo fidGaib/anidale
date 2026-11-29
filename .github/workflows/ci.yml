@@ -138,7 +138,8 @@ jobs:
       - name: Start client preview for E2E
         working-directory: client
         run: |
-          npm run preview -- --port 4173 --strictPort > "$RUNNER_TEMP/client.log" 2>&1 &
+          # Явно IPv4: «localhost» у Node 22 на Linux — это ::1, и проверка по 127.0.0.1 не достучалась бы
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/client.log" 2>&1 &
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:4173/ > /dev/null; then exit 0; fi
             sleep 1
