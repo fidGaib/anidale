@@ -20,8 +20,8 @@ export const REFRESH = graphql(`
 `)
 
 export const REGISTRATION = graphql(`
-  mutation REG($email: String!, $pass: String!, $pass2: String!) {
-    registration(user: { email: $email, pass: $pass, pass2: $pass2 }) {
+  mutation REG($email: String!, $pass: String!, $pass2: String!, $consent: Boolean!) {
+    registration(user: { email: $email, pass: $pass, pass2: $pass2, consent: $consent }) {
       id
       login
       avatar

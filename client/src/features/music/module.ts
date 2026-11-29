@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 
-import { client } from '@/app/providers/apollo-client'
-import { RefreshStore } from '@/app/providers/routes/model'
+import { client } from '@/shared/api/apollo-client'
+import { RefreshStore } from '@/entities/session'
 import { storageUrl } from '@/shared/config'
 import {
   ADD_MUSIC,
@@ -14,8 +14,10 @@ import {
   REMOVE_MY_MUSIC,
 } from '@/shared/graphql/schema'
 import { UploadProgressEvent, toPercent } from '@/shared/lib/progress-fetch'
+import { MAX_FILE_BYTES } from '@/shared/lib/upload-limits'
 
-export const MAX_AUDIO_SIZE = 15 * 1024 * 1024
+/** Аудиофайл — до 2 ГБ, как любой файл. */
+export const MAX_AUDIO_SIZE = MAX_FILE_BYTES
 export const MUSIC_PAGE_SIZE = 20
 
 /** Что показываем: музыку конкретного профиля (id) или всю музыку сайта для ленты. */
@@ -298,7 +300,7 @@ export const useMusicStore = create<MusicStore>()((set, get) => {
       const valid: File[] = []
       for (const file of files) {
         if (!file.type.startsWith('audio/')) errors.push(`«${file.name}» — это не аудио`)
-        else if (file.size > MAX_AUDIO_SIZE) errors.push(`«${file.name}» больше ${MAX_AUDIO_SIZE / 1024 / 1024} МБ`)
+        else if (file.size > MAX_AUDIO_SIZE) errors.push(`«${file.name}» больше 2 ГБ`)
         else valid.push(file)
       }
 

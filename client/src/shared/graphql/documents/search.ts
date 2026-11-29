@@ -41,6 +41,8 @@ export const SEARCH = graphql(`
           id
           title
           file
+          fileAv1
+          hls
           size
           type
           postId

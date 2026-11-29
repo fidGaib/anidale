@@ -36,7 +36,7 @@
   font-family: calibri;
 }
 .redirect a {
-  color: #000;
+  color: var(--text);
   text-decoration: none;
   font-weight: 900;
   font-family: calibri;
@@ -50,4 +50,30 @@
   .form {
     width: 100%;
   }
+}
+
+/* Галочка согласия: перебивает .form input { width: 70% } */
+.consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 70%;
+  margin-top: 10px;
+  color: var(--text);
+  font-family: var(--font-text-main);
+  font-size: 13px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.form .consent input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+}
+
+.consent a {
+  color: var(--accent);
 }

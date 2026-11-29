@@ -2,26 +2,21 @@
 title AniDale: server setup
 setlocal
 
-rem Папка скрипта -> корень проекта (рядом лежат server и client)
-cd /d "%~dp0..\server" || exit /b 1
+rem Папка скрипта -> корень проекта (рядом лежат server-go, media, search и client)
+cd /d "%~dp0.." || exit /b 1
 
-set /p dep=Install dependencies? y/n:
-if /i "%dep%"=="y" (
-    echo Installing dependencies...
-    call npm i --loglevel error
-)
-
-set /p env=Create .env file? y/n:
+set /p env=Create server-go\.env with random secrets? y/n:
 if /i "%env%"=="y" (
-    echo Creating .env...
-    call npx vite-node generate-env.ts
+    powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0new-env.ps1"
 )
 
-set /p mig=Apply database migrations? y/n:
-if /i "%mig%"=="y" (
-    echo Applying migrations...
-    call npm run db:migrate
+echo Building Go server...
+pushd server-go && go build -o bin\anidale.exe .\cmd\anidale && popd || exit /b 1
+
+set /p rust=Build Rust services media and search (first build takes a few minutes)? y/n:
+if /i "%rust%"=="y" (
+    pushd media && cargo build --release && popd
+    pushd search && cargo build --release && popd
 )
 
-echo Generating GraphQL types (watch mode, Ctrl+C to stop)...
-call npm run codegen
+echo Done. Migrations are applied when the server starts: server-go\bin\anidale.exe

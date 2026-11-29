@@ -1,9 +1,10 @@
 import { useMutation, useQuery } from '@apollo/client'
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 
-import { useRefreshStore } from '@/app/providers/routes/model'
 import { usePostSync } from '@/features/post-viewer'
 import { storageUrl } from '@/shared/config'
+import { pickVideoFile } from '@/shared/lib/video-source'
+import { openVideo } from '@/shared/lib/video-viewer'
 import { GET_SAVED_VIDEOS, GET_VIDEOS, REMOVE_VIDEO, SAVE_VIDEO } from '@/shared/graphql/schema'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import ButtonUI from '@/shared/ui/button'
@@ -18,6 +19,8 @@ interface Video {
   id: number
   title: string
   file: string
+  fileAv1?: string | null
+  hls?: string | null
   size: number
   type: string
   date: unknown
@@ -32,17 +35,16 @@ type Album = 'all' | 'saved'
 interface Props {
   id: number
   isOwn: boolean
-  /** Открыть окно загрузки нового видео. */
-  onAdd: () => void
+  /** Открыть окно загрузки нового видео; нет — загрузка выключена, плитки «Добавить видео» нет. */
+  onAdd?: () => void
   /** Изменение числа видео для счётчика профиля: -1 после удаления. */
   onCountChange: (delta: number) => void
 }
 
-const videoSrc = (video: Video) => storageUrl(video.file)
+const videoSrc = (video: Video) => storageUrl(pickVideoFile(video))
 
 /** Вкладка «Видео»: ролики из постов и отдельный альбом, сохранённые, загрузка и полноэкранный просмотр. */
 export const ProfileVideos = ({ id, isOwn, onAdd, onCountChange }: Props) => {
-  const myId = useRefreshStore((state) => state.refreshData.id) ?? 0
   const [album, setAlbum] = useState<Album>('all')
 
   const profileQuery = useQuery(GET_VIDEOS, {
@@ -61,7 +63,6 @@ export const ProfileVideos = ({ id, isOwn, onAdd, onCountChange }: Props) => {
   const [removeVideo, removeResult] = useMutation(REMOVE_VIDEO)
   const [saveVideo, saveResult] = useMutation(SAVE_VIDEO)
   const [hasMore, setHasMore] = useState(false)
-  const [opened, setOpened] = useState<Video | null>(null)
 
   useEffect(() => {
     setAlbum('all')
@@ -72,25 +73,29 @@ export const ProfileVideos = ({ id, isOwn, onAdd, onCountChange }: Props) => {
     setHasMore(videos.length === PAGE)
   }, [album, videos.length])
 
-  const close = useCallback(() => setOpened(null), [])
-
-  // Esc закрывает просмотр, прокрутка страницы под ним блокируется
+  // Сохранили или убрали видео в окне просмотра — список «Сохранённые» обновляется
+  const refetchActive = activeQuery.refetch
   useEffect(() => {
-    if (!opened) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation()
-        close()
-      }
-    }
-    window.addEventListener('keydown', onKey, true)
-    const previous = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      window.removeEventListener('keydown', onKey, true)
-      document.body.style.overflow = previous
-    }
-  }, [opened, close])
+    const onChange = () => void refetchActive()
+    window.addEventListener('saved-videos-changed', onChange)
+    return () => window.removeEventListener('saved-videos-changed', onChange)
+  }, [refetchActive])
+
+  const open = (video: Video) =>
+    openVideo(
+      {
+        id: video.id,
+        title: video.title,
+        file: video.file,
+        fileAv1: video.fileAv1,
+        hls: video.hls,
+        ownerId: video.user?.id,
+        ownerLogin: video.user?.login,
+        ownerAvatar: video.user?.avatar,
+        saved: video.saved,
+      },
+      video.postId ?? null,
+    )
 
   const remove = async (video: Video) => {
     try {
@@ -107,7 +112,6 @@ export const ProfileVideos = ({ id, isOwn, onAdd, onCountChange }: Props) => {
   const toggleSaved = async (video: Video, saved: boolean) => {
     try {
       await saveVideo({ variables: { id: video.id, saved } })
-      setOpened((prev) => (prev && prev.id === video.id ? { ...prev, saved } : prev))
       await activeQuery.refetch()
     } catch {
       // Текст ошибки берём из состояния мутации
@@ -123,7 +127,6 @@ export const ProfileVideos = ({ id, isOwn, onAdd, onCountChange }: Props) => {
     setHasMore((page?.length ?? 0) === PAGE)
   }
 
-  const canSave = !!opened && myId > 0 && opened.user?.id !== myId
   const actionError = removeResult.error || saveResult.error
   const actionMessage =
     actionError?.message ||
@@ -160,7 +163,7 @@ export const ProfileVideos = ({ id, isOwn, onAdd, onCountChange }: Props) => {
         </div>
       ) : (
         <div className={cl.grid}>
-          {isOwn && album === 'all' && (
+          {isOwn && album === 'all' && onAdd && (
             <>
               <button type='button' className={`${cl.tile} ${cl.add}`} onClick={onAdd} title='Добавить видео'>
                 <ImageLoading src='/icons/video.svg' className={cl.addIcon} />
@@ -177,11 +180,12 @@ export const ProfileVideos = ({ id, isOwn, onAdd, onCountChange }: Props) => {
                 preload='metadata'
                 muted
                 playsInline
-                onClick={() => setOpened(video)}
+                onClick={() => open(video)}
               />
-              <button type='button' className={cl.play} title='Смотреть видео' onClick={() => setOpened(video)}>
+              <button type='button' className={cl.play} title='Смотреть видео' onClick={() => open(video)}>
                 ▶
               </button>
+              {video.hls ? <span className={cl.hd}>HD</span> : null}
               <span className={cl.title}>{video.title}</span>
               {album === 'saved' && (
                 <button
@@ -222,37 +226,6 @@ export const ProfileVideos = ({ id, isOwn, onAdd, onCountChange }: Props) => {
         </div>
       )}
 
-      {opened && (
-        <div
-          className={cl.overlay}
-          role='dialog'
-          aria-label='Просмотр видео'
-          onMouseDown={(e) => e.target === e.currentTarget && close()}
-        >
-          <div className={cl.player}>
-            <div className={cl.playerHead}>
-              <span className={cl.playerTitle}>{opened.title}</span>
-              {canSave && (
-                <button
-                  type='button'
-                  className={`${cl.save} ${opened.saved ? cl.saveActive : ''}`}
-                  onClick={() => void toggleSaved(opened, !opened.saved)}
-                  title={opened.saved ? 'Убрать из сохранённых' : 'Сохранить видео'}
-                >
-                  {opened.saved ? '★ В сохранённых' : '☆ Сохранить'}
-                </button>
-              )}
-              <a className={cl.download} href={videoSrc(opened)} download title='Скачать'>
-                ⭳
-              </a>
-              <button type='button' className={cl.close} onClick={close} title='Закрыть (Esc)'>
-                ✕
-              </button>
-            </div>
-            <video className={cl.fullVideo} src={videoSrc(opened)} controls autoPlay playsInline />
-          </div>
-        </div>
-      )}
     </div>
   )
 }

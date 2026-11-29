@@ -28,7 +28,7 @@
 }
 
 .add:hover {
-  background: rgb(224, 224, 224);
+  background: rgba(128, 128, 128, 0.2);
 }
 
 .error {
@@ -48,7 +48,7 @@
 .floating {
   position: fixed;
   left: 50%;
-  bottom: 10px;
+  bottom: calc(var(--dock-space) + 8px);
   transform: translateX(-50%);
   width: min(480px, 92vw);
   margin-top: 0;
@@ -68,7 +68,7 @@
 }
 
 .close:hover {
-  background: rgb(224, 224, 224);
+  background: rgba(128, 128, 128, 0.2);
 }
 
 .playerTitle {
@@ -146,7 +146,7 @@
 }
 
 .addToMine:hover {
-  background: rgb(224, 224, 224);
+  background: rgba(128, 128, 128, 0.2);
 }
 
 .removeMine {
@@ -160,7 +160,7 @@
 }
 
 .removeMine:hover {
-  background: rgb(224, 224, 224);
+  background: rgba(128, 128, 128, 0.2);
 }
 
 .addedIcon {
@@ -259,5 +259,5 @@
 }
 
 .remove:hover {
-  background: rgb(224, 224, 224);
+  background: rgba(128, 128, 128, 0.2);
 }

@@ -91,7 +91,7 @@
 }
 
 .remove:hover {
-  background: rgb(224, 224, 224);
+  background: rgba(128, 128, 128, 0.2);
 }
 
 .hint {

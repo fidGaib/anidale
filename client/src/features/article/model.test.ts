@@ -116,7 +116,7 @@ describe('validateImage', () => {
     expect(validateImage(new File(['x'], 'a.png', { type: 'image/png' }))).toBe('')
     expect(validateImage(new File(['x'], 'a.txt', { type: 'text/plain' }))).toContain('не картинка')
     const big = new File(['x'], 'big.jpg', { type: 'image/jpeg' })
-    Object.defineProperty(big, 'size', { value: 25 * 1024 * 1024 })
+    Object.defineProperty(big, 'size', { value: 3 * 1024 ** 3 })
     expect(validateImage(big)).toContain('больше')
   })
 })

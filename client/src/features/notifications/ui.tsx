@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
-import { useRefreshStore } from '@/app/providers/routes/model'
+import { useRefreshStore } from '@/entities/session'
 import { useOpenPost } from '@/features/post-viewer/post-link'
 import { assetUrl } from '@/shared/config'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
@@ -9,7 +9,7 @@ import useOutsideClick from '@/shared/hooks/useOutsideClick'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
 import { formatDateTime } from '@/shared/lib/time'
 
-import { AppNotification, useNotificationsStore } from './module'
+import { AppNotification, episodeLink, useNotificationsStore } from './module'
 import { notificationText } from './text'
 import cl from './ui.module.css'
 
@@ -22,6 +22,7 @@ const ICONS: Record<AppNotification['type'], string> = {
   community_accept: '✅',
   community_suggest: '📝',
   community_invite: '✉️',
+  episode: '🎬',
 }
 
 const Item = ({ n, onOpen }: { n: AppNotification; onOpen: (n: AppNotification) => void }) => (
@@ -79,7 +80,8 @@ export const NotificationBell = () => {
   const openItem = (n: AppNotification) => {
     setOpen(false)
     // Лайк или комментарий: пост открывается окном поверх текущей страницы, как в ВК; трек ведёт в музыку
-    if (n.communityId) navigate(`/community/${n.communityId}`)
+    if (n.type === 'episode') navigate(episodeLink(n))
+    else if (n.communityId) navigate(`/community/${n.communityId}`)
     else if (n.type !== 'track' && n.postId) openPost(n.postId)
     else navigate(n.type === 'track' ? '/music' : `/profile/${myId}`)
   }

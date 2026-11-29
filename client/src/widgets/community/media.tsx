@@ -1,11 +1,13 @@
 import { useMutation, useQuery } from '@apollo/client'
 import { useRef, useState } from 'react'
 
-import { storageUrl } from '@/shared/config'
 import { COMMUNITY_PHOTOS, COMMUNITY_VIDEOS, CREATE_COMMUNITY_PHOTO } from '@/shared/graphql/schema'
+import { imageUrl, thumbUrl } from '@/shared/lib/image-source'
 import { ViewerPhoto, openPhotos } from '@/shared/lib/photo-viewer'
+import { openVideo } from '@/shared/lib/video-viewer'
 import { Btn } from '@/shared/ui/btn'
 import { Empty, FormError } from '@/shared/ui/notice'
+import { VideoTile } from '@/shared/ui/video-tile'
 
 import cl from './media.module.css'
 
@@ -20,7 +22,7 @@ interface Photo {
   high: string
 }
 
-const photoSrc = (photo: Photo) => storageUrl(`${photo.medium || photo.small || photo.high}.webp`)
+const photoSrc = (photo: Photo) => imageUrl(photo.medium || photo.small || photo.high)
 
 /** Вкладка «Фото» сообщества: снимки из записей и альбом; администратор добавляет фото в альбом. */
 export const CommunityPhotos = ({ id, canAdd }: { id: number; canAdd: boolean }) => {
@@ -77,7 +79,7 @@ export const CommunityPhotos = ({ id, canAdd }: { id: number; canAdd: boolean })
       <div className={cl.photoGrid}>
         {photos.map((photo, index) => (
           <button key={`${photo.source}-${photo.id}`} type='button' className={cl.photo} onClick={() => open(index)}>
-            <img src={storageUrl(`${photo.small || photo.medium}.webp`)} alt='' loading='lazy' />
+            <img src={thumbUrl(photo.small, photo.medium)} alt='' loading='lazy' />
           </button>
         ))}
       </div>
@@ -98,7 +100,7 @@ export const CommunityPhotos = ({ id, canAdd }: { id: number; canAdd: boolean })
 }
 
 /** Вкладка «Видео» сообщества: альбом и ролики из записей. Добавляет администратор через окно загрузки. */
-export const CommunityVideos = ({ id, canAdd, onAdd }: { id: number; canAdd: boolean; onAdd: () => void }) => {
+export const CommunityVideos = ({ id, canAdd, onAdd }: { id: number; canAdd: boolean; onAdd?: () => void }) => {
   const { data, loading, error, fetchMore } = useQuery(COMMUNITY_VIDEOS, {
     variables: { id, limit: PAGE, offset: 0 },
     fetchPolicy: 'network-only',
@@ -108,7 +110,7 @@ export const CommunityVideos = ({ id, canAdd, onAdd }: { id: number; canAdd: boo
 
   return (
     <div className={`playground ${cl.wrap}`}>
-      {canAdd && (
+      {canAdd && onAdd && (
         <div className={cl.toolbar}>
           <Btn variant='primary' onClick={onAdd}>
             ＋ Добавить видео
@@ -120,7 +122,27 @@ export const CommunityVideos = ({ id, canAdd, onAdd }: { id: number; canAdd: boo
       <div className={cl.videoGrid}>
         {videos.map((video) => (
           <figure key={video.id} className={cl.video}>
-            <video src={storageUrl(video.file)} controls preload='metadata' playsInline />
+            <VideoTile
+              file={video.file}
+              fileAv1={video.fileAv1}
+              hls={video.hls}
+              onOpen={() =>
+                openVideo(
+                  {
+                    id: video.id,
+                    title: video.title,
+                    file: video.file,
+                    fileAv1: video.fileAv1,
+                    hls: video.hls,
+                    ownerId: video.user?.id,
+                    ownerLogin: video.user?.login,
+                    ownerAvatar: video.user?.avatar,
+                    saved: video.saved,
+                  },
+                  video.postId ?? null,
+                )
+              }
+            />
             <figcaption>{video.title}</figcaption>
           </figure>
         ))}

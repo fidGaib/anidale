@@ -6,6 +6,8 @@ export const GET_VIDEOS = graphql(`
       id
       title
       file
+      fileAv1
+      hls
       size
       type
       date
@@ -27,6 +29,8 @@ export const GET_SAVED_VIDEOS = graphql(`
       id
       title
       file
+      fileAv1
+      hls
       size
       type
       date
@@ -54,6 +58,8 @@ export const CREATE_VIDEO = graphql(`
       id
       title
       file
+      fileAv1
+      hls
       size
       type
       date
@@ -79,6 +85,8 @@ export const ALL_VIDEOS = graphql(`
       id
       title
       file
+      fileAv1
+      hls
       size
       type
       date
@@ -90,5 +98,11 @@ export const ALL_VIDEOS = graphql(`
         avatar
       }
     }
+  }
+`)
+
+export const VIDEO_UPLOAD = graphql(`
+  query VIDEO_UPLOAD {
+    videoUpload
   }
 `)

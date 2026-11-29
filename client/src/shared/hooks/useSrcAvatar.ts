@@ -1,7 +1,12 @@
-import { storageUrl } from '@/shared/config'
+import { type ImageWidth, imageUrl } from '@/shared/lib/image-source'
 
-export const useSrcAvatar = (avatar: string) => {
+/**
+ * Адрес аватара или обложки. Путь из хранилища ("avatars/ab/abcd") превращается в ссылку на вариант
+ * нужной ширины (аватару хватает 480 px), остальное (иконки по умолчанию) возвращается как есть.
+ * width = null — полный размер, для обложки во всю ширину.
+ */
+export const useSrcAvatar = (avatar: string, width: ImageWidth | null = 480) => {
   if (!avatar) return avatar
-  if (avatar.split('/').length === 3) return storageUrl(`${avatar}.webp`)
+  if (avatar.split('/').length === 3) return imageUrl(avatar, width ?? undefined)
   else return avatar
 }

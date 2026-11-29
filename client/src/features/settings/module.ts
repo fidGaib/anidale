@@ -33,11 +33,8 @@ export const useSettingsStore = create<SettingsTypes>()((set, get) => ({
   },
   async validateFile(file) {
     const re = /(\.jpg|\.jpeg|\.gif|\.png|\.webp)$/i
-    const size = file[0].size / 1024 / 1024
-    const maxSize = 5
     if (!re.exec(file[0].name)) return set(() => ({ errorAvatar: 'Загружать можно только арты.' }))
-    else if (size > maxSize) return set(() => ({ errorAvatar: `Размер изображения не должен привышать ${maxSize}мб` }))
-    else return true
+    return true
   },
   setFiles: async (fileList) => {
     set(() => ({ errorAvatar: '' }))

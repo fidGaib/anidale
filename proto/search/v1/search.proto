@@ -1,0 +1,71 @@
+// Сервис search: полнотекстовый поиск AniDale на tantivy (Rust).
+//
+// Индекс хранит только то, по чему ищут: вид документа, id и тексты. Что из найденного показать человеку
+// (архив, закрытые сообщества), решает Go-сервер в SQL. Источник правды — база: Go-сервер отправляет
+// изменения сюда и при расхождении числа документов переиндексирует вид целиком.
+syntax = "proto3";
+
+package search.v1;
+
+option go_package = "anidale/internal/platform/searchpb;searchpb";
+
+service Search {
+  // Добавить или заменить документы (по паре вид + id).
+  rpc Upsert(UpsertRequest) returns (UpsertResponse);
+  // Удалить документы.
+  rpc Delete(DeleteRequest) returns (DeleteResponse);
+  // Удалить все документы вида — перед полной переиндексацией.
+  rpc Clear(ClearRequest) returns (ClearResponse);
+  // Найти id по тексту, самые подходящие первыми.
+  rpc Query(QueryRequest) returns (QueryResponse);
+  // Сколько документов каждого вида в индексе.
+  rpc Stats(StatsRequest) returns (StatsResponse);
+}
+
+message Doc {
+  // Вид: user, post, music, community, anime.
+  string kind = 1;
+  int64 id = 2;
+  // Короткое поле (логин, название): ищется и по части слова.
+  string title = 3;
+  // Длинный текст (описание, исполнитель): ищется по словам с учётом словоформ и опечаток.
+  string body = 4;
+}
+
+message UpsertRequest {
+  repeated Doc docs = 1;
+}
+
+message UpsertResponse {}
+
+message DeleteRequest {
+  string kind = 1;
+  repeated int64 ids = 2;
+}
+
+message DeleteResponse {}
+
+message ClearRequest {
+  string kind = 1;
+}
+
+message ClearResponse {}
+
+message QueryRequest {
+  string kind = 1;
+  string text = 2;
+  // Сколько id вернуть, не больше 1000.
+  uint32 limit = 3;
+}
+
+message QueryResponse {
+  repeated int64 ids = 1;
+}
+
+message StatsRequest {}
+
+message StatsResponse {
+  map<string, uint64> docs = 1;
+  // Меняется при каждом запуске сервиса: Go-сервер по нему замечает перезапуск (индекс мог пересоздаться).
+  string instance = 2;
+}

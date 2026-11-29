@@ -2,7 +2,7 @@ import { useMutation, useQuery } from '@apollo/client'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
-import { useRefreshStore } from '@/app/providers/routes/model'
+import { useRefreshStore } from '@/entities/session'
 import { articleImageUrl } from '@/entities/article'
 import { CREATE_ARTICLE, EDIT_ARTICLE, GET_ARTICLE } from '@/shared/graphql/schema'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'

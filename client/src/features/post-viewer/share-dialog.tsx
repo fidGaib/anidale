@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react'
 
-import { client } from '@/app/providers/apollo-client'
-import { RefreshStore } from '@/app/providers/routes/model'
+import { client } from '@/shared/api/apollo-client'
+import { RefreshStore } from '@/entities/session'
 import { useNotificationsStore } from '@/features/notifications/module'
 import { GET_USERS, REPOST_POST, SEND_MESSAGE } from '@/shared/graphql/schema'
 import { copyText } from '@/shared/lib/clipboard'
 import ButtonUI from '@/shared/ui/button'
 import { Dialog } from '@/shared/ui/dialog'
 
-import { postLink } from './post-link'
 import { useShareStore } from './share-store'
 import { usePostSync } from './sync'
 import cl from './ui.module.css'
@@ -65,7 +64,7 @@ interface FoundUser {
   login: string
 }
 
-const Message = ({ id, onDone }: { id: number; onDone: () => void }) => {
+const Message = ({ link, onDone }: { link: string; onDone: () => void }) => {
   const myId = RefreshStore.getState().refreshData.id ?? 0
   const [search, setSearch] = useState('')
   const [users, setUsers] = useState<FoundUser[]>([])
@@ -106,12 +105,12 @@ const Message = ({ id, onDone }: { id: number; onDone: () => void }) => {
       for (const to of selected) {
         await client.mutate({
           mutation: SEND_MESSAGE,
-          variables: { to, text: postLink(id), files: null, replyTo: null },
+          variables: { to, text: link, files: null, replyTo: null },
         })
       }
       useNotificationsStore.getState().pushToast({
         title: 'Отправлено',
-        text: selected.length > 1 ? `Ссылка отправлена: ${selected.length} получателям` : 'Ссылка на пост отправлена',
+        text: selected.length > 1 ? `Ссылка отправлена: ${selected.length} получателям` : 'Ссылка отправлена',
         link: '/messages',
         avatar: '',
       })
@@ -162,18 +161,18 @@ export const ShareDialogHost = () => {
   useEffect(() => {
     setMode('menu')
     setCopied(false)
-  }, [target?.id])
+  }, [target?.link])
 
   if (!target) return null
   return (
-    <Dialog title='Поделиться постом' onClose={close}>
+    <Dialog title={target.title} onClose={close}>
       {mode === 'menu' && (
         <div className={cl.shareMenu}>
-          {loggedIn && <ButtonUI onClick={() => setMode('wall')}>На своей странице</ButtonUI>}
+          {loggedIn && target.post && <ButtonUI onClick={() => setMode('wall')}>На своей странице</ButtonUI>}
           {loggedIn && <ButtonUI onClick={() => setMode('message')}>В личном сообщении</ButtonUI>}
           <ButtonUI
             onClick={async () => {
-              setCopied(await copyText(postLink(target.id)))
+              setCopied(await copyText(target.link))
             }}
           >
             {copied ? 'Ссылка скопирована' : 'Скопировать ссылку'}
@@ -181,8 +180,10 @@ export const ShareDialogHost = () => {
           <ButtonUI onClick={close}>Закрыть</ButtonUI>
         </div>
       )}
-      {mode === 'wall' && <Wall id={target.id} repostsCount={target.repostsCount} onDone={close} />}
-      {mode === 'message' && <Message id={target.id} onDone={close} />}
+      {mode === 'wall' && target.post && (
+        <Wall id={target.post.id} repostsCount={target.post.repostsCount} onDone={close} />
+      )}
+      {mode === 'message' && <Message link={target.link} onDone={close} />}
     </Dialog>
   )
 }

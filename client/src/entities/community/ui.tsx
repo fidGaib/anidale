@@ -1,13 +1,13 @@
 import { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
-import { storageUrl } from '@/shared/config'
+import { type ImageWidth, imageUrl } from '@/shared/lib/image-source'
 
 import { membersLabel } from './format'
 import cl from './ui.module.css'
 
 /** Адрес картинки сообщества: в базе лежит путь без расширения. */
-export const communityImageUrl = (path: string) => (path ? storageUrl(`${path}.webp`) : '')
+export const communityImageUrl = (path: string, width?: ImageWidth) => imageUrl(path, width)
 
 /** Круглая аватарка сообщества; без картинки — первая буква названия. */
 export const CommunityAvatar = ({ name, avatar, size = 48 }: { name: string; avatar: string; size?: number }) => (

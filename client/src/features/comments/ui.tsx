@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { client } from '@/app/providers/apollo-client'
-import { useRefreshStore } from '@/app/providers/routes/model'
+import { client } from '@/shared/api/apollo-client'
+import { useRefreshStore } from '@/entities/session'
 import { ADD_COMMENT, COMMENTS, REMOVE_COMMENT } from '@/shared/graphql/schema'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import { useSocket } from '@/shared/hooks/useSocket'

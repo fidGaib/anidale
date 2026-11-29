@@ -3,4 +3,18 @@
   --size-text-main: 14px;
   --font-text-main: Calibri;
   --accent: brown;
+  /*
+   * Ширина страниц. Шапка по умолчанию — --page-width (лента, профиль, сообщения, сообщества);
+   * на широких страницах (аниме, музыка: Content wide) она растягивается до --wide-width вместе с ними.
+   */
+  --page-width: min(1000px, 100% - 32px);
+  --wide-width: min(1240px, 94vw);
+  /* Место под панель вкладок внизу экрана: контент и нижние панели — над ней */
+  --dock-space: calc(56px + env(safe-area-inset-bottom));
+}
+
+@media (max-width: 600px) {
+  :root {
+    --page-width: calc(100% - 16px);
+  }
 }

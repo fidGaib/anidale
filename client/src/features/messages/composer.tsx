@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { useRefreshStore } from '@/app/providers/routes/model'
+import { useRefreshStore } from '@/entities/session'
 import { assetUrl } from '@/shared/config'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import { useSocket } from '@/shared/hooks/useSocket'
 import { formatFileSize } from '@/shared/lib/time'
 import ButtonUI from '@/shared/ui/button'
+import { CompressToggle } from '@/shared/ui/compress-toggle'
 import { EmojiPanel } from '@/shared/ui/emoji-panel'
 import { UploadProgress } from '@/shared/ui/progress'
 
@@ -33,6 +34,8 @@ export const Composer = ({ userId }: { userId: number }) => {
   const [emojiOpen, setEmojiOpen] = useState(false)
   const voice = useVoiceRecorder()
   const [files, setFiles] = useState<File[]>([])
+  const [uncompressed, setUncompressed] = useState(false)
+  const images = files.filter((file) => file.type.startsWith('image/'))
   const [localError, setLocalError] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
   const wasEditing = useRef(false)
@@ -100,7 +103,7 @@ export const Composer = ({ userId }: { userId: number }) => {
     const incoming = Array.from(list)
     const tooBig = incoming.find((f) => f.size > MAX_FILE_SIZE)
     if (tooBig) {
-      setLocalError(`«${tooBig.name}» больше ${MAX_FILE_SIZE / 1024 / 1024} МБ`)
+      setLocalError(`«${tooBig.name}» больше 2 ГБ`)
       return
     }
     if (files.length + incoming.length > MAX_ATTACHMENTS) {
@@ -109,7 +112,7 @@ export const Composer = ({ userId }: { userId: number }) => {
     }
     const total = [...files, ...incoming].reduce((sum, f) => sum + f.size, 0)
     if (total > MAX_TOTAL_SIZE) {
-      setLocalError(`Вложения не должны превышать ${MAX_TOTAL_SIZE / 1024 / 1024} МБ в сумме`)
+      setLocalError(`Вложения вместе больше ${formatFileSize(MAX_TOTAL_SIZE)}: отправьте их в нескольких сообщениях`)
       return
     }
     setLocalError('')
@@ -127,11 +130,12 @@ export const Composer = ({ userId }: { userId: number }) => {
       return
     }
     if (sending || (!text.trim() && files.length === 0)) return
-    if (await send(text, files)) {
+    if (await send(text, files, uncompressed && images.length > 0)) {
       setText('')
       setDraft(userId, '')
       setEmojiOpen(false)
       setFiles([])
+      setUncompressed(false)
       setLocalError('')
     }
   }
@@ -176,6 +180,9 @@ export const Composer = ({ userId }: { userId: number }) => {
             </span>
           ))}
         </div>
+      )}
+      {!editing && images.length > 0 && (
+        <CompressToggle checked={uncompressed} onChange={setUncompressed} files={images} />
       )}
       {localError && <p className={cl.error}>{localError}</p>}
       {uploadProgress !== null && <UploadProgress percent={uploadProgress} label='Отправка файлов' />}

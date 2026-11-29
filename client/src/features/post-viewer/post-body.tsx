@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 
-import { useRefreshStore } from '@/app/providers/routes/model'
+import { useRefreshStore } from '@/entities/session'
 import { ArticleCard } from '@/entities/article'
 import { CommunityAvatar } from '@/entities/community'
 import { PostActionWrapp, PostImages, PostVideos } from '@/entities/post'
@@ -89,7 +89,7 @@ export const PostBody = ({ postId, withImages = true, onNavigate, onRemoved }: P
       {withImages && post.images.length > 0 && (
         <PostImages images={post.images} postId={post.id} ownerId={post.user.id} />
       )}
-      {withImages && post.videos.length > 0 && <PostVideos videos={post.videos} ownerId={post.user.id} />}
+      {withImages && post.videos.length > 0 && <PostVideos videos={post.videos} ownerId={post.user.id} postId={post.id} />}
       {post.description && !post.article && (
         <div className={cl.text}>
           <RichText text={post.description} />

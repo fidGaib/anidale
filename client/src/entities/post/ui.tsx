@@ -2,15 +2,20 @@ import { useMutation } from '@apollo/client'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { useDarkModeStore } from '@/app/module'
-import { useRefreshStore } from '@/app/providers/routes/model'
+import { useDarkModeStore } from '@/shared/lib/theme'
+import { useRefreshStore } from '@/entities/session'
 import { CommunityAvatar } from '@/entities/community'
-import { assetUrl, storageUrl } from '@/shared/config'
 import { SAVE_VIDEO } from '@/shared/graphql/schema'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
+import { imageSrcSet, imageUrl } from '@/shared/lib/image-source'
+import { toOriginal } from '@/shared/lib/original-image'
 import { openPhotos } from '@/shared/lib/photo-viewer'
+import { openVideo } from '@/shared/lib/video-viewer'
+import { OriginalBadge } from '@/shared/ui/original-badge'
+import { VideoTile } from '@/shared/ui/video-tile'
 
+import { CommentIcon, HeartIcon, ShareIcon, ViewsIcon } from './action-icons'
 import cl from './ui.module.css'
 
 interface PostOwnerData {
@@ -74,26 +79,35 @@ export const PostActionWrapp = ({
 }: ActionProps) => {
   return (
     <div className={cl.wrappActions}>
-      <div
+      <button
+        type='button'
         className={`${cl.icon} ${liked ? cl.liked : ''}`}
         title={canLike ? (liked ? 'Убрать лайк' : 'Нравится') : 'Войдите, чтобы ставить лайки'}
+        aria-pressed={liked}
+        aria-disabled={!canLike}
         onClick={canLike ? onLike : undefined}
       >
-        <ImageLoading src={assetUrl('icons/like.svg')} alt='anidale like icon' />
-        <span className={cl.count}>{likesCount > 0 ? likesCount : ''}</span>
-      </div>
-      <div className={`${cl.icon} ${commentsOpen ? cl.iconActive : ''}`} title='Комментарии' onClick={onToggleComments}>
-        <ImageLoading src={assetUrl('icons/comm.svg')} alt='anidale comments icon' />
-        <span className={cl.count}>{commentsCount > 0 ? commentsCount : ''}</span>
-      </div>
+        <HeartIcon filled={liked} />
+        {likesCount > 0 && <span className={cl.count}>{likesCount}</span>}
+      </button>
+      <button
+        type='button'
+        className={`${cl.icon} ${commentsOpen ? cl.iconActive : ''}`}
+        title='Комментарии'
+        aria-expanded={commentsOpen}
+        onClick={onToggleComments}
+      >
+        <CommentIcon />
+        {commentsCount > 0 && <span className={cl.count}>{commentsCount}</span>}
+      </button>
       {onShare && (
-        <div className={cl.icon} title='Поделиться' onClick={onShare}>
-          <span className={cl.glyph}>↪</span>
-          <span className={cl.count}>{repostsCount > 0 ? repostsCount : ''}</span>
-        </div>
+        <button type='button' className={cl.icon} title='Поделиться' onClick={onShare}>
+          <ShareIcon />
+          {repostsCount > 0 && <span className={cl.count}>{repostsCount}</span>}
+        </button>
       )}
       <div className={`${cl.icon} ${cl.views}`} title='Просмотры'>
-        <span className={cl.glyph}>👁</span>
+        <ViewsIcon />
         <span className={cl.count}>{views}</span>
       </div>
     </div>
@@ -107,6 +121,10 @@ interface PostImagesProps {
         small?: string | null
         medium?: string | null
         saved?: boolean | null
+        original?: string | null
+        originalSize?: number | null
+        width?: number | null
+        height?: number | null
       } | null)[]
     | null
   /** Автор поста: чужие картинки можно сохранить в «Сохранённые». */
@@ -121,55 +139,16 @@ interface PostVideosProps {
         id?: number | null
         title?: string | null
         file?: string | null
+        fileAv1?: string | null
+        hls?: string | null
         type?: string | null
         saved?: boolean | null
       } | null)[]
     | null
   /** Автор поста: чужие видео можно сохранить. */
   ownerId?: number
-}
-
-/**
- * Плеер ролика. Если файл не загрузился (сервер статики недоступен, файл удалён, формат не поддерживается),
- * вместо чёрного пустого окна показывается причина и кнопка повтора.
- */
-export const VideoPlayer = ({ file }: { file: string }) => {
-  const [attempt, setAttempt] = useState(0)
-  const [failed, setFailed] = useState(false)
-  const src = storageUrl(file)
-  if (failed) {
-    return (
-      <div className={cl.videoError}>
-        <span>Не удалось загрузить видео</span>
-        <span>
-          <button
-            type='button'
-            className={cl.saveVideo}
-            onClick={() => {
-              setFailed(false)
-              setAttempt((n) => n + 1)
-            }}
-          >
-            Повторить
-          </button>{' '}
-          <a className={cl.saveVideo} href={src} target='_blank' rel='noreferrer'>
-            Открыть файл
-          </a>
-        </span>
-      </div>
-    )
-  }
-  return (
-    <video
-      key={attempt}
-      className={cl.video}
-      src={src}
-      controls
-      preload='metadata'
-      playsInline
-      onError={() => setFailed(true)}
-    />
-  )
+  /** Пост с видео: в просмотре справа покажутся лайки, просмотры и комментарии. */
+  postId?: number | null
 }
 
 /** Кнопка «Сохранить» под чужим видео поста. */
@@ -200,8 +179,8 @@ export const SaveVideoButton = ({ id, saved }: { id: number; saved: boolean }) =
   )
 }
 
-/** Видео, прикреплённые к посту: проигрываются прямо в ленте. */
-export const PostVideos = ({ videos, ownerId }: PostVideosProps) => {
+/** Видео, прикреплённые к посту: миниатюры, клик открывает плеер с постом справа. */
+export const PostVideos = ({ videos, ownerId, postId = null }: PostVideosProps) => {
   const myId = useRefreshStore((state) => state.refreshData.id) ?? 0
   if (!videos?.length) return <></>
 
@@ -210,7 +189,25 @@ export const PostVideos = ({ videos, ownerId }: PostVideosProps) => {
       {videos.map((video, index) =>
         video?.file ? (
           <div key={`${video.id ?? index}-${video.file}`} className={cl.videoCard}>
-            <VideoPlayer file={video.file} />
+            <VideoTile
+              file={video.file}
+              fileAv1={video.fileAv1}
+              hls={video.hls}
+              onOpen={() =>
+                openVideo(
+                  {
+                    id: video.id ?? 0,
+                    title: video.title ?? '',
+                    file: video.file ?? '',
+                    fileAv1: video.fileAv1,
+                    hls: video.hls,
+                    ownerId,
+                    saved: video.saved,
+                  },
+                  postId,
+                )
+              }
+            />
             {video.title ? <span className={cl.videoTitle}>{video.title}</span> : null}
             {myId > 0 && ownerId !== undefined && ownerId !== myId && video.id ? (
               <SaveVideoButton id={video.id} saved={!!video.saved} />
@@ -253,7 +250,8 @@ export const PostImages = ({ images, postId, ownerId }: PostImagesProps) => {
     const canSave = myId > 0 && ownerId !== undefined && ownerId !== myId && !!image?.id
     return [
       {
-        src: storageUrl(`${path}.webp`),
+        src: imageUrl(path),
+        original: toOriginal(image),
         ...(canSave
           ? {
               save: {
@@ -278,8 +276,14 @@ export const PostImages = ({ images, postId, ownerId }: PostImagesProps) => {
             className={cl.imageSlide}
             onClick={() => openPhotos(photos, index, postId ?? null)}
           >
-            <ImageLoading className={cl.small} src={storageUrl(`${image?.small ?? ''}.webp`)} />
-            <ImageLoading className={cl.medium} src={storageUrl(`${image?.medium ?? ''}.webp`)} />
+            <OriginalBadge original={toOriginal(image)} />
+            <ImageLoading className={cl.small} src={imageUrl(image?.small)} />
+            <ImageLoading
+              className={cl.medium}
+              src={imageUrl(image?.medium)}
+              srcSet={imageSrcSet(image?.medium)}
+              sizes='(max-width: 700px) 100vw, 640px'
+            />
           </div>
         ))}
       </div>

@@ -22,41 +22,70 @@
 }
 
 .wrappActions {
-  width: 100%;
-  display: flex;
-}
-
-.wrappActions .icon {
-  cursor: pointer;
-  border-radius: 30px;
-  margin-left: 10px;
-  margin-top: 5px;
   display: flex;
   align-items: center;
+  gap: 4px;
+  width: 100%;
+  margin-top: 4px;
 }
 
-.wrappActions .icon img {
-  width: 23px;
-  height: 25px;
+/* Действие поста: иконка и счётчик, один цвет на обе темы — серый, при наведении акцент */
+.wrappActions .icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 17px;
+  background: none;
+  color: #8a8a8a;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
+}
+
+.wrappActions .icon:hover {
+  color: var(--accent);
+  background: rgba(128, 128, 128, 0.12);
+}
+
+.wrappActions .icon:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.wrappActions .icon svg {
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+}
+
+.wrappActions .icon:active svg {
+  transform: scale(0.88);
+}
+
+/* Со счётчиком — «таблетка» с равными отступами по краям */
+.wrappActions .icon:has(.count) {
+  padding: 0 12px 0 9px;
 }
 
 .wrappActions .count {
-  min-width: 14px;
-  margin-left: 4px;
   font-size: 14px;
-  color: gray;
+  line-height: 1;
+  color: inherit;
 }
 
-/* Лайк поставлен: иконка красная (фильтр красит чёрный svg) */
-.wrappActions .liked img {
-  filter: invert(24%) sepia(96%) saturate(5000%) hue-rotate(345deg) brightness(95%);
-}
-
-.wrappActions .liked .count {
+/* Лайк поставлен: закрашенное красное сердце */
+.wrappActions .liked,
+.wrappActions .liked:hover {
   color: #e0245e;
 }
 
-.wrappActions .iconActive .count {
+.wrappActions .iconActive {
   color: var(--accent);
 }
 
@@ -197,15 +226,14 @@
   width: 100%;
 }
 
-.glyph {
-  font-size: 20px;
-  line-height: 1;
-}
-
-.views {
+/* Просмотры — справа и не кликаются */
+.wrappActions .views,
+.wrappActions .views:hover {
   margin-left: auto;
+  background: none;
+  color: #8a8a8a;
   cursor: default;
-  opacity: 0.7;
+  opacity: 0.8;
 }
 
 /* Сохранение чужого видео из поста */

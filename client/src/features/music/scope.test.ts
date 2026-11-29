@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { communityOf, isValidScope } from './module'
 
 // Сеть и вход заменены заглушками: проверяются только помощники
-vi.mock('@/app/providers/apollo-client', () => ({ client: { query: vi.fn(), mutate: vi.fn() } }))
-vi.mock('@/app/providers/routes/model', () => {
+vi.mock('@/shared/api/apollo-client', () => ({ client: { query: vi.fn(), mutate: vi.fn() } }))
+vi.mock('@/entities/session', () => {
   const state = { refreshData: { id: 1, login: 'me', avatar: '' } }
   return { RefreshStore: { getState: () => state, subscribe: () => () => undefined } }
 })

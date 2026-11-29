@@ -1,0 +1,25 @@
+[Unit]
+# AniDale media (Rust, gRPC на 127.0.0.1:50051): картинки, проверка видео, нарезка серий в HLS.
+# Сборка: cd media && cargo build --release. Нужен ffmpeg с libsvtav1 (и av1_amf/AMF, если есть видеоядро AMD).
+Description=AniDale media
+After=network-online.target
+
+[Service]
+Type=simple
+User=anidale
+Group=anidale
+Environment=STORAGE_DIR=/srv/anidale/storage
+# Публичный домен бакета S3 (как S3_PUBLIC_URL у сервера): поиск опенинга читает оттуда уже отправленные серии
+Environment=STORAGE_PUBLIC_URL=https://<uuid>.selstorage.ru
+# AV1 на процессоре (SVT-AV1); видеоядро AMD — HLS_GPU=amf и HLS_GPU_SLOTS=2
+ExecStart=/srv/anidale/media/target/release/anidale-media
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/anidale/storage
+
+[Install]
+WantedBy=multi-user.target

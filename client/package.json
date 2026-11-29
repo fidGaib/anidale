@@ -21,6 +21,7 @@
     "apollo-upload-client": "^17.0.0",
     "compose-function": "^3.0.3",
     "graphql": "^16.9.0",
+    "hls.js": "^1.7.4",
     "react": "^18.3.1",
     "react-avatar-editor": "^13.0.2",
     "react-dom": "^18.2.0",
@@ -30,9 +31,7 @@
     "react-player": "^2.16.0",
     "react-router-dom": "^7.18.5",
     "screenfull": "^6.0.2",
-    "socket.io-client": "^4.8.3",
     "styled-components": "^6.1.13",
-    "swiper": "^14.4.0",
     "zustand": "^4.3.6",
     "zxcvbn": "^4.4.2"
   },

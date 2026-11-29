@@ -1,10 +1,10 @@
 import { useMutation, useQuery } from '@apollo/client'
 import { useEffect, useRef, useState } from 'react'
 
-import { useRefreshStore } from '@/app/providers/routes/model'
-import { storageUrl } from '@/shared/config'
+import { useRefreshStore } from '@/entities/session'
 import { CREATE_PHOTO, GET_PHOTOS, GET_SAVED_PHOTOS, REMOVE_PHOTO, SAVE_PHOTO } from '@/shared/graphql/schema'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
+import { imageUrl } from '@/shared/lib/image-source'
 import { ViewerPhoto, openPhotos } from '@/shared/lib/photo-viewer'
 import ButtonUI from '@/shared/ui/button'
 import { DeleteIcon } from '@/shared/ui/delete-icon'
@@ -38,7 +38,7 @@ interface Props {
   onCountChange: (delta: number) => void
 }
 
-const photoSrc = (photo: Photo) => storageUrl(`${photo.medium || photo.small || photo.high}.webp`)
+const photoSrc = (photo: Photo) => imageUrl(photo.medium || photo.small || photo.high)
 const photoKey = (photo: Photo) => `${photo.source}-${photo.id}`
 
 /** Данные для кнопки «Сохранить» в полноэкранном просмотре: свои фото сохранять не нужно. */
@@ -132,7 +132,8 @@ export const ProfilePhotos = ({ id, isOwn, onCountChange }: Props) => {
   const open = (index: number) => {
     const items: ViewerPhoto[] = photos.map((photo) => ({
       src: photoSrc(photo),
-      name: `${photoKey(photo)}.webp`,
+      // Расширение — по формату, который отдаётся этому браузеру (avif или webp)
+      name: `${photoKey(photo)}.${photoSrc(photo).split('.').pop()}`,
       save: saveMeta(photo, myId),
     }))
     openPhotos(items, index)

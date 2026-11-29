@@ -1,11 +1,24 @@
 node_modules
 .env
-server/**/uploads/**/*
-server/src/schema/resolvers-types.ts
-server/storage
-server/dist
-server/backups
+/storage/*
+!/storage/.gitkeep
+!/storage/files-site/
+server-go/backups/
 client/playwright-report
 client/test-results
 client/blob-report
 target
+# Нагрузочные тесты: токены тестовых пользователей, создаются server-go/cmd/loadtest-seed
+loadtest/fixtures.json
+# Сборка Go-сервера
+server-go/bin/
+
+# Индекс сервиса search: производная от базы, пересобирается сам
+search/index/
+
+# Токен администратора для loadtest/import-anime.mjs и его состояние
+loadtest/.anidale-token
+loadtest/import-state.json
+
+# Итоги нагрузочных прогонов
+loadtest/results/

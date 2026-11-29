@@ -11,6 +11,10 @@ export const CREATE_ARTICLE = graphql(`
         high
         small
         medium
+        original
+        originalSize
+        width
+        height
         saved
         type
       }
@@ -18,6 +22,8 @@ export const CREATE_ARTICLE = graphql(`
         id
         title
         file
+        fileAv1
+        hls
         size
         type
         date
@@ -75,12 +81,18 @@ export const CREATE_ARTICLE = graphql(`
           high
           small
           medium
+          original
+          originalSize
+          width
+          height
           saved
         }
         videos {
           id
           title
           file
+          fileAv1
+          hls
           size
           type
           postId
@@ -102,6 +114,10 @@ export const EDIT_ARTICLE = graphql(`
         high
         small
         medium
+        original
+        originalSize
+        width
+        height
         saved
         type
       }
@@ -109,6 +125,8 @@ export const EDIT_ARTICLE = graphql(`
         id
         title
         file
+        fileAv1
+        hls
         size
         type
         date
@@ -166,12 +184,18 @@ export const EDIT_ARTICLE = graphql(`
           high
           small
           medium
+          original
+          originalSize
+          width
+          height
           saved
         }
         videos {
           id
           title
           file
+          fileAv1
+          hls
           size
           type
           postId

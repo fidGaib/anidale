@@ -3,10 +3,12 @@ import React, { Suspense } from 'react'
 import { BrowserRouter } from 'react-router-dom'
 import { ThemeProvider } from 'styled-components'
 
+import { BottomNav } from '@/features/header'
 import { MessagesBridge } from '@/features/messages'
 import { GlobalPlayer } from '@/features/music'
 import { NotificationsBridge } from '@/features/notifications'
 import { PhotoViewerHost } from '@/features/photo-viewer'
+import { VideoViewerHost } from '@/features/video-viewer'
 import { PostModalHost, ShareDialogHost } from '@/features/post-viewer'
 import { StoryViewerHost } from '@/features/stories'
 import Loader from '@/shared/loader'
@@ -14,9 +16,9 @@ import { EmailConfirmationBanner } from '@/widgets/email-confirmation'
 import Header from '@/widgets/header'
 
 import GlobalStyles from '../globalStyles'
-import { useDarkModeStore } from '../module'
+import { useDarkModeStore } from '@/shared/lib/theme'
 import { darkTheme, lightTheme } from '../themes'
-import { client } from './apollo-client'
+import { client } from '@/shared/api/apollo-client'
 import { ErrorBoundary } from './error-boundary'
 import { SocketProvider } from './socket-context'
 
@@ -36,11 +38,13 @@ export const withRouter = (Component: () => React.ReactElement) =>
                   <Component />
                 </Suspense>
                 <GlobalPlayer />
+                <BottomNav />
                 <MessagesBridge />
                 <NotificationsBridge />
                 <PostModalHost />
                 <ShareDialogHost />
                 <PhotoViewerHost />
+                <VideoViewerHost />
                 <StoryViewerHost />
               </ThemeProvider>
             </BrowserRouter>

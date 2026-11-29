@@ -1,7 +1,3 @@
-#content {
-  width: min(1240px, 94vw);
-}
-
 .page {
   --text: #18181b;
   --muted: #6b7280;

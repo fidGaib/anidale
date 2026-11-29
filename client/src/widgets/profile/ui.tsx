@@ -2,22 +2,24 @@ import { useMutation, useQuery } from '@apollo/client'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
-import { useRefreshStore } from '@/app/providers/routes/model'
+import { useRefreshStore } from '@/entities/session'
 import { ProfileMusicList } from '@/features/music'
 import { PostDialog } from '@/features/profile'
-import type { WallKind } from '@/features/profile/types'
+import type { WallKind } from '@/features/profile'
 import { useStoriesStore } from '@/features/stories'
 import { VideoUploadDialog } from '@/features/video-upload'
 import { assetUrl } from '@/shared/config'
-import { PROFILE, SUBSCRIBE, UNSUBSCRIBE } from '@/shared/graphql/schema'
+import { ANIME_LIST, PROFILE, SUBSCRIBE, UNSUBSCRIBE } from '@/shared/graphql/schema'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
 import { openPhotos } from '@/shared/lib/photo-viewer'
 import { formatLastSeen, toTimestamp } from '@/shared/lib/time'
+import { useVideoUpload } from '@/shared/lib/video-upload'
 import ButtonUI from '@/shared/ui/button'
 import { ContextMenu, ContextMenuItem } from '@/shared/ui/context-menu'
 
 import Posts from '../post'
+import { ProfileAnime } from './anime'
 import { CreateButton } from './create-button'
 import { ProfileDetails } from './details'
 import { buildDetails } from './details-model'
@@ -43,6 +45,7 @@ export const ArtWork = () => {
   const id = parseInt(params.id || '')
   const navigate = useNavigate()
   const { data } = useQuery(PROFILE, { variables: { id }, fetchPolicy: 'network-only' })
+  const videoUpload = useVideoUpload()
   const user = {
     login: data?.getUser?.login,
     avatar: data?.getUser?.avatar,
@@ -85,11 +88,18 @@ export const ArtWork = () => {
   useEffect(() => {
     setVideosDelta(0)
   }, [id])
+  // Сколько аниме в списках: для счётчика «аниме»
+  const { data: animeData } = useQuery(ANIME_LIST, { variables: { userId: id, limit: 1 }, skip: !id })
+  const animeCounts = animeData?.animeListCounts
+  const animeTotal = animeCounts
+    ? animeCounts.watching + animeCounts.planned + animeCounts.completed + animeCounts.dropped
+    : 0
   const counters = [
     { label: 'друзья', value: friendState?.friendsCount ?? 0 },
     { label: 'подписчики', value: friendState?.subscribersCount ?? 0 },
     { label: 'фото', layout: 4, value: Math.max(0, (data?.photosCount ?? 0) + photosDelta) },
     { label: 'видео', layout: 3, value: Math.max(0, (data?.videosCount ?? 0) + videosDelta) },
+    { label: 'аниме', layout: 5, value: animeTotal },
   ]
 
   const toggleSubscription = async () => {
@@ -132,7 +142,7 @@ export const ArtWork = () => {
   ]
 
   const avatar = useSrcAvatar(user.avatar || '')
-  const cover = useSrcAvatar(user.backgroundImage || '')
+  const cover = useSrcAvatar(user.backgroundImage || '', null)
   const birthTimestamp = toTimestamp(user.birthDate)
   const birthLabel = birthTimestamp
     ? new Date(birthTimestamp).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -276,7 +286,7 @@ export const ArtWork = () => {
               {isOwn && (
                 <CreateButton
                   onPost={() => setComposerOpen(true)}
-                  onVideo={() => setVideoDialog(true)}
+                  onVideo={videoUpload ? () => setVideoDialog(true) : undefined}
                   onOpenTab={isLayout}
                 />
               )}
@@ -291,6 +301,7 @@ export const ArtWork = () => {
             </>
           )}
           {layout === 2 && <ProfileMusicList scope={id} canAdd={isOwn} />}
+          {layout === 5 && <ProfileAnime userId={id} isOwn={isOwn} />}
           {layout === 4 && (
             <ProfilePhotos id={id} isOwn={isOwn} onCountChange={(delta) => setPhotosDelta((value) => value + delta)} />
           )}
@@ -299,7 +310,7 @@ export const ArtWork = () => {
               key={videosKey}
               id={id}
               isOwn={isOwn}
-              onAdd={() => setVideoDialog(true)}
+              onAdd={videoUpload ? () => setVideoDialog(true) : undefined}
               onCountChange={(delta) => setVideosDelta((value) => value + delta)}
             />
           )}
@@ -313,7 +324,7 @@ export const ArtWork = () => {
           />
         </aside>
       </div>
-      {isOwn && videoDialog && (
+      {isOwn && videoUpload && videoDialog && (
         <VideoUploadDialog
           onClose={() => setVideoDialog(false)}
           onUploaded={(count) => {

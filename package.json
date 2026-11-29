@@ -1,10 +1,9 @@
 {
 	"scripts": {
-		"i-all": "npm i && cd server && npm i && cd ../client && npm i && cd ..",
+		"i-all": "cd client && npm i",
 		"dev": "concurrently \"npm:dev-*\" \"npm:codegen-*\"",
-		"dev-server": "cd server && npm run dev",
+		"dev-server": "cd server-go && go run ./cmd/anidale",
 		"dev-client": "cd client && npm run dev",
-		"codegen-server": "cd server && npm run codegen",
 		"codegen-client": "cd client && npm run codegen"
 	},
 	"devDependencies": {

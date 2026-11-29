@@ -83,11 +83,13 @@ const mockGraphql = (refresh: unknown) => async (route: Route) => {
   const body = route.request().postData() ?? ''
   const payload = body.includes('"operationName":"REFRESH"')
     ? refresh
+    : body.includes('"operationName":"ANIME_PLAYBACK"')
+    ? { data: { animePlayback: true } }
     : body.includes('"operationName":"ANIME_HOME"')
-      ? emptyHome
-      : body.includes('"operationName":"ANIME_CONTINUE_WATCHING"')
-        ? continueWatching
-        : null
+    ? emptyHome
+    : body.includes('"operationName":"ANIME_CONTINUE_WATCHING"')
+    ? continueWatching
+    : null
   if (!payload) {
     await route.continue()
     return

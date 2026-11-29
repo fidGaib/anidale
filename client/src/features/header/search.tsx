@@ -1,16 +1,17 @@
 import { Fragment, ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
-import { client } from '@/app/providers/apollo-client'
-import { useRefreshStore } from '@/app/providers/routes/model'
+import { client } from '@/shared/api/apollo-client'
+import { useRefreshStore } from '@/entities/session'
 import { CommunityAvatar, membersLabel } from '@/entities/community'
 import { Track, toTrack, useMusicStore } from '@/features/music/module'
 import { useOpenPost } from '@/features/post-viewer'
-import { assetUrl, storageUrl } from '@/shared/config'
+import { assetUrl } from '@/shared/config'
 import { SEARCH } from '@/shared/graphql/schema'
 import { Modal } from '@/shared/hooks/Modal'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
+import { imageUrl } from '@/shared/lib/image-source'
 
 import cl from './search.module.css'
 
@@ -130,7 +131,7 @@ const PostRow = ({ post, query, onPick }: { post: FoundPost; query: string; onPi
         </span>
       </span>
     </div>
-    {post.image && <img className={cl.postImage} src={storageUrl(`${post.image}.webp`)} alt='' loading='lazy' />}
+    {post.image && <img className={cl.postImage} src={imageUrl(post.image, 480)} alt='' loading='lazy' />}
   </div>
 )
 

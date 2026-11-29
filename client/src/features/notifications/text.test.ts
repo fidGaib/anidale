@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AppNotification } from './module'
+import { episodeLink, toNotification } from './module'
 import { notificationText } from './text'
 
 const make = (type: AppNotification['type'], text = ''): AppNotification => ({
@@ -11,10 +12,20 @@ const make = (type: AppNotification['type'], text = ''): AppNotification => ({
   read: false,
   postId: 0,
   communityId: 0,
+  releaseId: 0,
+  episodeId: 0,
   actor: { id: 1, login: 'anna', avatar: '' },
 })
 
 describe('notificationText: текст уведомления без имени автора', () => {
+  it('новая серия', () => {
+    expect(notificationText(make('episode', 'Поднятие уровня — эпизод 3'))).toBe('Вышла новая серия: Поднятие уровня — эпизод 3')
+  })
+  it('новая серия ведёт в плеер', () => {
+    const n = toNotification({ id: 5, type: 'episode', releaseId: 12, episodeId: 34 })
+    expect(n.type).toBe('episode')
+    expect(episodeLink(n)).toBe('/watch/12?episode=34')
+  })
   it('лайк', () => {
     expect(notificationText(make('like'))).toBe('оценил(а) ваш пост')
   })

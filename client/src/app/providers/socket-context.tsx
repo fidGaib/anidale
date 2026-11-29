@@ -1,44 +1,21 @@
-// context/SocketContext.tsx
-import { createContext, useEffect, useState } from 'react'
-import { Socket, io } from 'socket.io-client'
+import { useEffect, useState } from 'react'
 
 import { SOCKET_URL } from '@/shared/config'
+import { RealtimeSocket, realtimeUrl } from '@/shared/lib/realtime'
 
-import { useRefreshStore } from './routes/model'
-
-interface SocketContextType {
-  socket: Socket | null
-  isConnected: boolean
-}
-
-export const SocketContext = createContext<SocketContextType>({
-  socket: null,
-  isConnected: false,
-})
+import { useRefreshStore } from '@/entities/session'
+import { SocketContext } from '@/shared/lib/socket-context'
 
 export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
   const [isConnected, setIsConnected] = useState(false)
-  const [socket, setSocket] = useState<Socket | null>(null)
+  const [socket, setSocket] = useState<RealtimeSocket | null>(null)
   // Личные события (сообщения) сервер привязывает к пользователю по кукам из рукопожатия,
   // поэтому при входе, выходе и смене пользователя соединение пересоздаётся
   const myId = useRefreshStore((state) => state.refreshData.id)
 
   useEffect(() => {
-    const next = io(SOCKET_URL, {
-      // Только WebSocket: без рукопожатия через опрос (polling) и без перехода на WebSocket
-      transports: ['websocket'],
-      reconnection: true,
-      reconnectionDelay: 1000,
-      reconnectionAttempts: Infinity,
-    })
-
-    next.on('connect', () => {
-      setIsConnected(true)
-    })
-
-    next.on('disconnect', () => {
-      setIsConnected(false)
-    })
+    // Обычный WebSocket на /ws: сервер узнаёт пользователя по куке входа при подключении
+    const next = new RealtimeSocket(realtimeUrl(SOCKET_URL), setIsConnected)
 
     setSocket(next)
 

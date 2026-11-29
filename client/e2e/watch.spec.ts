@@ -26,6 +26,7 @@ const releasePayload = {
       episodesCount: 2,
       genres: [{ __typename: 'AnimeGenre', id: 1, name: 'Экшен' }],
       nextEpisode: null,
+      watchLinks: [],
       episodes: [
         {
           __typename: 'AnimeEpisode',
@@ -62,6 +63,11 @@ test('страница просмотра показывает плеер и п�
 
   // Тело запроса читаем строкой: подходит и для JSON, и для multipart от apollo-upload-client
   await page.route('**/graphql', async (route) => {
+    // Просмотр на сайте включён (ANIME_PLAYBACK): иначе плеера и «Продолжить просмотр» нет
+    if ((route.request().postData() ?? '').includes('"operationName":"ANIME_PLAYBACK"')) {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '{"data":{"animePlayback":true}}' })
+      return
+    }
     if ((route.request().postData() ?? '').includes('ANIME_RELEASE')) {
       await route.fulfill({
         status: 200,
@@ -77,7 +83,8 @@ test('страница просмотра показывает плеер и п�
 
   // По умолчанию открывается последняя серия: номер 2
   await expect(page.getByText('Тестовый релиз — Эпизод 2')).toBeVisible()
-  await expect(page.locator('video')).toHaveAttribute('src', /\/storage\/anime\/videos\/test\.mp4/)
+  // Файлы раздаются из /storage или из бакета (STORAGE_URL) — проверяем путь внутри хранилища
+  await expect(page.locator('video')).toHaveAttribute('src', /\/anime\/videos\/test\.mp4$/)
 
   // «Следующей» нет, «предыдущая» ведёт на эпизод 1
   await expect(page.getByRole('button', { name: 'Следующая →' })).toBeDisabled()

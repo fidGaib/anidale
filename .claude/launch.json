@@ -1,0 +1,29 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "client",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "client", "run", "dev"],
+      "port": 5173
+    },
+    {
+      "name": "server",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": ["-NoProfile", "-Command", "Set-Location server-go; go run ./cmd/anidale"],
+      "port": 5000
+    },
+    {
+      "name": "media",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": ["-NoProfile", "-Command", "Set-Location media; $env:STORAGE_DIR = (Resolve-Path ..\\storage).Path; $env:HLS_GPU = 'amf'; $env:HLS_GPU_SLOTS = 2; cargo run --release --features asm"],
+      "port": 50051
+    },
+    {
+      "name": "search",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": ["-NoProfile", "-Command", "Set-Location search; $env:SEARCH_DIR = \"$PWD\\index\"; cargo run --release"],
+      "port": 50052
+    }
+  ]
+}

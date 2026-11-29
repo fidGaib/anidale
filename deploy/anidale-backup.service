@@ -11,8 +11,9 @@ Description=AniDale backup (database and storage)
 Type=oneshot
 User=anidale
 Group=anidale
-WorkingDirectory=/srv/anidale/server
-EnvironmentFile=/srv/anidale/server/.env
+WorkingDirectory=/srv/anidale/server-go
+EnvironmentFile=/srv/anidale/server-go/.env
+Environment=STORAGE_DIR=/srv/anidale/storage
 Environment=BACKUP_DIR=/var/backups/anidale
 Environment=BACKUP_KEEP_DAYS=14
-ExecStart=/usr/bin/node scripts/backup.mjs
+ExecStart=/srv/anidale/server-go/bin/anidale backup

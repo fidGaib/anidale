@@ -10,7 +10,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  services:
+    name: media и search (Rust)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            media
+            search
+
+      - name: Test media
+        working-directory: media
+        run: cargo test --locked
+
+      - name: Test search
+        working-directory: search
+        run: cargo test --locked
+
   check:
+    name: сервер (Go) и клиент
     runs-on: ubuntu-latest
     timeout-minutes: 25
 
@@ -40,63 +64,51 @@ jobs:
 
     env:
       DB_LINK: postgresql://postgres:postgres@127.0.0.1:5432/anidale
-      TEST_REDIS_URL: redis://127.0.0.1:6379
+      REDIS_URL: redis://127.0.0.1:6379
       # Origin preview-сборки, с которой браузер ходит в API в E2E
       CLIENT_URL: http://127.0.0.1:4173
+      API_URL: http://127.0.0.1:5000
       # Значения только для CI: продакшен-секреты сюда не попадают
       JWT_ACCESS_SECRET: ci-access-secret-0123456789abcdef0123456789abcdef0123456789abcdef
       JWT_REFRESH_SECRET: ci-refresh-secret-0123456789abcdef0123456789abcdef0123456789abcdef
       PASS_PEPPER: ci-pepper-0123456789abcdef0123456789abcdef
+      # Ключ шифрования сообщений (32 байта в base64): без него сервер не стартует. Только для CI
+      MESSAGE_KEY: Y2ktb25seS1tZXNzYWdlLWtleS0wMTIzNDU2Nzg5YWI=
 
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-go@v5
         with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: |
-            server/package-lock.json
-            client/package-lock.json
+          go-version-file: server-go/go.mod
+          cache-dependency-path: server-go/go.sum
 
-      - name: Install server dependencies
-        working-directory: server
-        run: npm ci
-
-      - name: Generate server types
-        working-directory: server
+      - name: Vet and build server
+        working-directory: server-go
         run: |
-          npm run codegen:once
-          npx prisma generate
+          go vet ./...
+          go test ./...
+          go build -o bin/anidale ./cmd/anidale
 
-      - name: Typecheck and lint server
-        working-directory: server
+      - name: Start server (applies migrations)
+        working-directory: server-go
         run: |
-          npx tsc --noEmit
-          npm run lint
-
-      - name: Server tests
-        working-directory: server
-        run: npm test
-
-      - name: Build server
-        working-directory: server
-        run: npm run build
-
-      - name: Prepare database for client codegen
-        working-directory: server
-        run: npx prisma db push --skip-generate
-
-      - name: Start server for client codegen
-        working-directory: server
-        run: |
-          npm start > "$RUNNER_TEMP/server.log" 2>&1 &
+          # runner.temp нельзя в env задачи (контекст runner там недоступен — файл CI не запускался)
+          export STORAGE_DIR="$RUNNER_TEMP/storage"
+          mkdir -p "$STORAGE_DIR"
+          ./bin/anidale > "$RUNNER_TEMP/server.log" 2>&1 &
           for i in $(seq 1 40); do
             if curl -fsS http://127.0.0.1:5000/healthz > /dev/null; then exit 0; fi
             sleep 1
           done
           cat "$RUNNER_TEMP/server.log"
           exit 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
 
       - name: Install client dependencies
         working-directory: client
@@ -108,13 +120,14 @@ jobs:
           API_URL: http://127.0.0.1:5000/graphql
         run: npm run codegen:once
 
-      - name: Typecheck, test and build client
+      - name: Typecheck, lint, test and build client
         working-directory: client
         env:
           VITE_API_URL: http://127.0.0.1:5000
           VITE_STATIC_URL: ''
         run: |
           npx tsc --noEmit
+          npx eslint src --ext .ts,.tsx
           npm test
           npm run build
 
@@ -125,7 +138,8 @@ jobs:
       - name: Start client preview for E2E
         working-directory: client
         run: |
-          npm run preview -- --port 4173 --strictPort > "$RUNNER_TEMP/client.log" 2>&1 &
+          # Явно IPv4: «localhost» у Node 22 на Linux — это ::1, и проверка по 127.0.0.1 не достучалась бы
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/client.log" 2>&1 &
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:4173/ > /dev/null; then exit 0; fi
             sleep 1
@@ -145,7 +159,7 @@ jobs:
 
       - name: Stop server
         if: always()
-        run: pkill -f "start.mjs" || true
+        run: pkill -f "bin/anidale" || true
 
       - name: Show server log on failure
         if: failure()

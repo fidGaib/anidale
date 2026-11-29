@@ -1,3 +1,5 @@
+import { MAX_FILE_BYTES } from '@/shared/lib/upload-limits'
+
 /** Блок в редакторе статьи. Для списка текст хранит пункты, по одному на строку. */
 export type EditorBlock =
   | { id: number; type: 'p' | 'h' | 'quote' | 'list'; text: string }
@@ -22,7 +24,7 @@ export type StoredBlock =
   | { type: 'image'; src: string; small: string; caption: string }
 
 export const MAX_TITLE = 120
-export const MAX_IMAGE_BYTES = 20 * 1024 * 1024
+export const MAX_IMAGE_BYTES = MAX_FILE_BYTES
 
 export const nextId = (blocks: EditorBlock[]) => blocks.reduce((max, b) => Math.max(max, b.id), 0) + 1
 
@@ -118,6 +120,6 @@ export const parseStored = (content: string): StoredBlock[] => {
 /** Проверка выбранной картинки: тип и размер. Пустая строка — всё в порядке. */
 export const validateImage = (file: File): string => {
   if (!file.type.startsWith('image/')) return `«${file.name}» — не картинка`
-  if (file.size > MAX_IMAGE_BYTES) return `«${file.name}» больше ${MAX_IMAGE_BYTES / 1024 / 1024} МБ`
+  if (file.size > MAX_IMAGE_BYTES) return `«${file.name}» больше 2 ГБ`
   return ''
 }

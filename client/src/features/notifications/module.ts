@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 
-import { client } from '@/app/providers/apollo-client'
-import { RefreshStore } from '@/app/providers/routes/model'
+import { client } from '@/shared/api/apollo-client'
+import { RefreshStore } from '@/entities/session'
 import { MARK_NOTIFICATIONS_READ, NOTIFICATIONS, UNREAD_NOTIFICATIONS } from '@/shared/graphql/schema'
 import { toTimestamp } from '@/shared/lib/time'
 
@@ -17,6 +17,7 @@ export type NotificationKind =
   | 'community_accept'
   | 'community_suggest'
   | 'community_invite'
+  | 'episode'
 
 const KINDS: NotificationKind[] = [
   'comment',
@@ -26,6 +27,7 @@ const KINDS: NotificationKind[] = [
   'community_accept',
   'community_suggest',
   'community_invite',
+  'episode',
 ]
 
 /** Уведомления о сообществах: ведут на страницу сообщества. */
@@ -41,6 +43,9 @@ export interface AppNotification {
   postId: number
   /** Сообщество, о котором уведомление; 0 — не о сообществе. */
   communityId: number
+  /** Новая серия: релиз и серия; 0 — уведомление не о серии. */
+  releaseId: number
+  episodeId: number
   actor: { id: number; login: string; avatar: string }
 }
 
@@ -62,6 +67,8 @@ interface RawNotification {
   read?: boolean | null
   postId?: number | null
   communityId?: number | null
+  releaseId?: number | null
+  episodeId?: number | null
   actor?: { id?: number | null; login?: string | null; avatar?: string | null } | null
 }
 
@@ -74,6 +81,8 @@ export const toNotification = (n: RawNotification): AppNotification => ({
   read: !!n.read,
   postId: n.postId ?? 0,
   communityId: n.communityId ?? 0,
+  releaseId: n.releaseId ?? 0,
+  episodeId: n.episodeId ?? 0,
   actor: { id: n.actor?.id ?? 0, login: n.actor?.login ?? '', avatar: n.actor?.avatar ?? '' },
 })
 
@@ -200,3 +209,6 @@ const unsubscribeSession = RefreshStore.subscribe((state, prev) => {
   if (prevId && state.refreshData.id !== prevId) useNotificationsStore.getState().reset()
 })
 import.meta.hot?.dispose(unsubscribeSession)
+
+/** Куда ведёт уведомление о новой серии. */
+export const episodeLink = (n: AppNotification) => `/watch/${n.releaseId}?episode=${n.episodeId}`

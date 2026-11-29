@@ -54,7 +54,7 @@ const episodes = [
 ]
 
 const releasePayload = {
-  data: { animeRelease: { ...release, episodes } },
+  data: { animeRelease: { ...release, episodes, watchLinks: [] } },
 }
 
 const refreshPayload = {
@@ -90,11 +90,13 @@ const mockGraphql = async (route: Route) => {
   const body = route.request().postData() ?? ''
   const payload = body.includes('"operationName":"REFRESH"')
     ? refreshPayload
+    : body.includes('"operationName":"ANIME_PLAYBACK"')
+    ? { data: { animePlayback: true } }
     : body.includes('"operationName":"ANIME_WATCH_PROGRESS"')
-      ? progressPayload
-      : body.includes('"operationName":"ANIME_RELEASE"')
-        ? releasePayload
-        : null
+    ? progressPayload
+    : body.includes('"operationName":"ANIME_RELEASE"')
+    ? releasePayload
+    : null
   if (!payload) {
     await route.continue()
     return

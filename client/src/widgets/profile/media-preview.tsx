@@ -4,8 +4,10 @@ import { useState } from 'react'
 import { toTrack, useMusicStore } from '@/features/music/module'
 import { storageUrl } from '@/shared/config'
 import { GET_PHOTOS, GET_VIDEOS, MUSIC_BY_USER } from '@/shared/graphql/schema'
+import { imageUrl, thumbUrl } from '@/shared/lib/image-source'
 import { openPhotos } from '@/shared/lib/photo-viewer'
 import { formatFileSize } from '@/shared/lib/time'
+import { pickVideoFile } from '@/shared/lib/video-source'
 import { Tabs } from '@/shared/ui/tabs'
 
 import cl from './media-preview.module.css'
@@ -48,7 +50,7 @@ export const MediaPreview = ({ id, onShowAll }: Props) => {
 
   const openPhoto = (index: number) =>
     openPhotos(
-      photoList.map((photo) => ({ src: storageUrl(`${photo.medium || photo.small || photo.high}.webp`) })),
+      photoList.map((photo) => ({ src: imageUrl(photo.medium || photo.small || photo.high) })),
       index,
     )
 
@@ -88,7 +90,7 @@ export const MediaPreview = ({ id, onShowAll }: Props) => {
               className={cl.photo}
               onClick={() => openPhoto(index)}
             >
-              <img src={storageUrl(`${photo.small || photo.medium}.webp`)} alt='' loading='lazy' />
+              <img src={thumbUrl(photo.small, photo.medium)} alt='' loading='lazy' />
             </button>
           ))}
         </div>
@@ -98,7 +100,7 @@ export const MediaPreview = ({ id, onShowAll }: Props) => {
         <div className={cl.videos}>
           {videoList.map((video) => (
             <button key={video.id} type='button' className={cl.video} onClick={() => onShowAll(3)} title={video.title}>
-              <video src={storageUrl(video.file)} preload='metadata' muted playsInline />
+              <video src={storageUrl(pickVideoFile(video))} preload='metadata' muted playsInline />
               <span className={cl.videoPlay}>▶</span>
               <span className={cl.videoTitle}>{video.title}</span>
             </button>

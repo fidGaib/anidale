@@ -1,0 +1,22 @@
+[Unit]
+# AniDale render (Rust, Dioxus, gRPC на 127.0.0.1:50053): серверная отрисовка поста, релиза, серии и статьи.
+# Сборка: cd render && cargo build --release. Состояния и доступа к базе нет; если сервис не запущен,
+# сервер просто отдаёт страницу без готовой карточки.
+Description=AniDale render
+After=network-online.target
+
+[Service]
+Type=simple
+User=anidale
+Group=anidale
+ExecStart=/srv/anidale/render/target/release/anidale-render
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target

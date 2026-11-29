@@ -28,7 +28,7 @@
 }
 
 .bell:hover .bellIcon img {
-  background: lightgray;
+  background: rgba(128, 128, 128, 0.2);
 }
 
 .badge {
@@ -45,16 +45,28 @@
   text-align: center;
 }
 
+/* Список под колокольчиком, правым краем к нему (а не к краю окна) */
 .dropdown {
-  position: fixed;
-  top: 72px;
-  right: 8px;
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
   z-index: 999;
   width: min(380px, calc(100vw - 16px));
-  max-height: min(520px, calc(100vh - 90px));
+  max-height: min(520px, calc(100vh - 90px - var(--dock-space)));
   overflow-y: auto;
   border-radius: var(--playground-border);
   box-shadow: 0 0 6px 0.1px rgb(160, 160, 160);
+}
+
+/* На телефоне колокольчик не у края экрана — список во всю ширину под шапкой */
+@media (max-width: 500px) {
+  .dropdown {
+    position: fixed;
+    top: 64px;
+    right: 8px;
+    left: 8px;
+    width: auto;
+  }
 }
 
 .head {

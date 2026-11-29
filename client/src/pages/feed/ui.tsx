@@ -1,15 +1,6 @@
-import { MeshBlockFeed } from '@/features/feed'
-import Content from '@/shared/content'
-
-import cl from './ui.module.css'
+import { MeshBlockFeed } from '@/widgets/feed'
 
 export const Feed = () => {
   document.title = 'AniDale - Лента'
-  return (
-    <>
-      <Content id={cl.content}>
-        <MeshBlockFeed />
-      </Content>
-    </>
-  )
+  return <MeshBlockFeed />
 }

@@ -2,7 +2,7 @@ import { useMutation } from '@apollo/client'
 import { SubmitHandler, useForm } from 'react-hook-form'
 import { Link } from 'react-router-dom'
 
-import { useRefreshStore } from '@/app/providers/routes/model'
+import { useRefreshStore } from '@/entities/session'
 import { REGISTRATION } from '@/shared/graphql/schema'
 import { isPasswordReady, PASSWORD_MIN } from '@/shared/lib/password'
 import { ButtonUI } from '@/shared/ui/button/ui'
@@ -15,6 +15,7 @@ interface InputValues {
   email: string
   pass: string
   pass2: string
+  consent: boolean
 }
 
 export const FormSignup = () => {
@@ -29,9 +30,10 @@ export const FormSignup = () => {
   const [REG, { data, error }] = useMutation(REGISTRATION)
   const email = watch('email') ?? ''
   const pass = watch('pass') ?? ''
-  const canSubmit = isPasswordReady(pass, [email])
-  const onSubmit: SubmitHandler<InputValues> = ({ email, pass, pass2 }) => {
-    REG({ variables: { email, pass, pass2 }, fetchPolicy: 'network-only' })
+  const consent = watch('consent') ?? false
+  const canSubmit = isPasswordReady(pass, [email]) && consent
+  const onSubmit: SubmitHandler<InputValues> = ({ email, pass, pass2, consent }) => {
+    REG({ variables: { email, pass, pass2, consent }, fetchPolicy: 'network-only' })
   }
   if (data?.registration) {
     setRefreshData(data?.registration)
@@ -63,6 +65,21 @@ export const FormSignup = () => {
           placeholder='Подтвердите пароль...'
         />
         {errors.pass2 ? <p>{errors.pass2.message}</p> : ''}
+        {/* Согласие — отдельной галочкой, не отмеченной заранее (152-ФЗ) */}
+        <label className={cl.consent}>
+          <input type='checkbox' {...register('consent', { required: 'Нужно согласие на обработку данных' })} />
+          <span>
+            Даю{' '}
+            <Link to='/consent' target='_blank'>
+              согласие на обработку персональных данных
+            </Link>{' '}
+            и подтверждаю, что ознакомился(-ась) с{' '}
+            <Link to='/privacy' target='_blank'>
+              политикой обработки персональных данных
+            </Link>
+          </span>
+        </label>
+        {errors.consent && <p>{errors.consent.message}</p>}
         <ButtonUI type='submit' disabled={!canSubmit}>
           Регистрация
         </ButtonUI>

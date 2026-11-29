@@ -15,6 +15,7 @@ body {
   min-height: 100vh;
   background-color: var(--bodyColor);
   overflow-x: hidden; /* Предотвращает горизонтальный скролл из‑за отступов */
+  padding-bottom: var(--dock-space);
 }
 #root {
   width: 100%;

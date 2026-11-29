@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-import type { WallKind } from '@/features/profile/types'
+import type { WallKind } from '@/features/profile'
 import { TabItem, Tabs } from '@/shared/ui/tabs'
 
 import cl from './wall-tabs.module.css'

@@ -1,0 +1,340 @@
+/* Панель плеера серий: тот же вид, что у плеера видео пользователей (shared/ui/video-player) */
+
+/* Слой поверх картинки: клик — пауза, двойной — полный экран */
+.surface {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+/* Большая кнопка по центру, пока видео на паузе */
+.bigPlay {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: -32px 0 0 -32px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.bigPlay svg {
+  width: 30px;
+  height: 30px;
+}
+
+.bigPlay:hover {
+  background: var(--accent);
+  transform: scale(1.06);
+}
+
+/* Нижняя панель: полоса прогресса и кнопки на тёмном градиенте */
+.bar {
+  position: absolute;
+  z-index: 3;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 28px 12px 6px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.75), rgba(0, 0, 0, 0));
+  transition: opacity 0.2s ease;
+}
+
+.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.track {
+  position: relative;
+  height: 16px;
+  margin: 0 4px;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.track::before,
+.loaded,
+.played {
+  position: absolute;
+  top: 7px;
+  left: 0;
+  height: 3px;
+  border-radius: 2px;
+  transition: height 0.1s ease, top 0.1s ease;
+}
+
+.track::before {
+  right: 0;
+  background: rgba(255, 255, 255, 0.25);
+  content: '';
+}
+
+.loaded {
+  background: rgba(255, 255, 255, 0.4);
+}
+
+.played {
+  background: var(--accent);
+}
+
+.track:hover::before,
+.track:hover .loaded,
+.track:hover .played {
+  top: 6px;
+  height: 5px;
+}
+
+.knob {
+  position: absolute;
+  top: 3px;
+  width: 11px;
+  height: 11px;
+  margin-left: -5px;
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity 0.1s ease, transform 0.1s ease;
+}
+
+.track:hover .knob {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.hoverTime {
+  position: absolute;
+  bottom: 18px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.8);
+  font-size: 12px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+  opacity: 0.9;
+}
+
+.button:hover,
+.buttonActive {
+  background: rgba(255, 255, 255, 0.15);
+  opacity: 1;
+}
+
+.volume {
+  display: flex;
+  align-items: center;
+}
+
+/* Громкость раскрывается при наведении, как у большинства плееров */
+.volume .volumeRange {
+  width: 0;
+  height: 4px;
+  margin: 0;
+  border-radius: 2px;
+  background: linear-gradient(to right, #fff var(--fill), rgba(255, 255, 255, 0.3) var(--fill));
+  opacity: 0;
+  appearance: none;
+  cursor: pointer;
+  transition: width 0.15s ease, opacity 0.15s ease, margin 0.15s ease;
+}
+
+.volume:hover .volumeRange,
+.volume .volumeRange:focus-visible {
+  width: 72px;
+  margin: 0 8px 0 2px;
+  opacity: 1;
+}
+
+.volumeRange::-webkit-slider-thumb {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #fff;
+  appearance: none;
+}
+
+.volumeRange::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.time {
+  margin-left: 6px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  opacity: 0.9;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.settings {
+  position: relative;
+}
+
+.qualityBadge {
+  position: absolute;
+  top: 3px;
+  right: -2px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--accent);
+  font-size: 9px;
+  font-weight: bold;
+  line-height: 13px;
+}
+
+.menu {
+  position: absolute;
+  z-index: 4;
+  right: 0;
+  bottom: 44px;
+  z-index: 2;
+  min-width: 180px;
+  padding: 6px;
+  border-radius: 12px;
+  background: rgba(20, 20, 20, 0.92);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(8px);
+}
+
+.menuTitle {
+  padding: 6px 10px 4px;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 12px;
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #fff;
+  font-family: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menuItem:hover,
+.speed:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.menuItemActive,
+.menuItemActive:hover {
+  background: var(--accent);
+}
+
+.hd {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.2);
+  font-size: 10px;
+  font-weight: bold;
+}
+
+.speeds {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 0 4px 4px;
+}
+
+.speed {
+  padding: 6px 0;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+@media (max-width: 600px) {
+  .volume .volumeRange {
+    display: none;
+  }
+
+  .bar {
+    padding: 24px 6px 4px;
+  }
+}
+
+/* Выбранная скорость: после .speed, иначе фон кнопки перебивает подсветку */
+.speedActive,
+.speedActive:hover {
+  background: var(--accent);
+}
+
+/* Меню привязано к самому плееру: в невысоком плеере (телефон) прокручивается, а не обрезается сверху */
+.settings {
+  position: static;
+}
+
+.menu {
+  right: 8px;
+  bottom: 52px;
+  max-height: calc(100% - 60px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+/* Субтитры включены */
+.on {
+  color: var(--accent);
+}
+
+/* Опенинг и эндинг на полосе прогресса */
+.mark {
+  position: absolute;
+  top: 7px;
+  height: 3px;
+  background: rgba(255, 214, 102, 0.75);
+  transition: height 0.1s ease, top 0.1s ease;
+}
+
+.track:hover .mark {
+  top: 6px;
+  height: 5px;
+}

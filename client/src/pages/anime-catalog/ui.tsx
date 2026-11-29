@@ -1,12 +1,12 @@
 import { useQuery } from '@apollo/client'
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
-import { useDarkModeStore } from '@/app/module'
+import { useDarkModeStore } from '@/shared/lib/theme'
 import Content from '@/shared/content'
-import { storageUrl } from '@/shared/config'
-import { ANIME_CATALOG, ANIME_FILTERS } from '@/shared/graphql/schema'
 import { AnimeReleaseCardFragment } from '@/shared/graphql/gql/graphql'
+import { ANIME_CATALOG, ANIME_FILTERS } from '@/shared/graphql/schema'
+import { imageUrl } from '@/shared/lib/image-source'
 import { Empty, FormError } from '@/shared/ui/notice'
 
 import cl from './ui.module.css'
@@ -20,17 +20,17 @@ const STATUS_LABEL: Record<string, string> = {
 }
 
 /** Путь постера в хранилище: в базе он без расширения, на диске — webp. */
-const imageUrl = (path?: string | null) => (path ? storageUrl(`${path}.webp`) : '')
 
-const releaseMeta = (release: AnimeReleaseCardFragment) =>
-  `${release.year} • ${release.type} • ${release.ageRating}`
+const releaseMeta = (release: AnimeReleaseCardFragment) => `${release.year} • ${release.type} • ${release.ageRating}`
 
 /** Каталог аниме: поиск по названию, фильтры по жанру, году и типу, сортировка. */
 export const AnimeCatalog = () => {
   const theme = useDarkModeStore((store) => store.theme)
-  const [search, setSearch] = useState('')
-  const [query, setQuery] = useState('')
-  const [genreId, setGenreId] = useState('')
+  // Ссылки с главной (плитки жанров и франшизы) открывают каталог уже с фильтром
+  const [params] = useSearchParams()
+  const [search, setSearch] = useState(() => params.get('q') ?? '')
+  const [query, setQuery] = useState(() => (params.get('q') ?? '').trim())
+  const [genreId, setGenreId] = useState(() => params.get('genre') ?? '')
   const [year, setYear] = useState('')
   const [type, setType] = useState('')
   const [sort, setSort] = useState('new')
@@ -68,7 +68,7 @@ export const AnimeCatalog = () => {
   const hasMore = !!page && items.length < page.total
 
   return (
-    <Content id={cl.content}>
+    <Content wide>
       <div className={`${cl.page} ${theme === 'dark' ? cl.dark : cl.light}`}>
         <Link className={cl.back} to='/anime'>
           ← Каталог аниме
@@ -101,12 +101,7 @@ export const AnimeCatalog = () => {
               </option>
             ))}
           </select>
-          <select
-            className={cl.select}
-            aria-label='Год'
-            value={year}
-            onChange={(event) => setYear(event.target.value)}
-          >
+          <select className={cl.select} aria-label='Год' value={year} onChange={(event) => setYear(event.target.value)}>
             <option value=''>Все годы</option>
             {filters?.years.map((item) => (
               <option value={item} key={item}>
@@ -114,12 +109,7 @@ export const AnimeCatalog = () => {
               </option>
             ))}
           </select>
-          <select
-            className={cl.select}
-            aria-label='Тип'
-            value={type}
-            onChange={(event) => setType(event.target.value)}
-          >
+          <select className={cl.select} aria-label='Тип' value={type} onChange={(event) => setType(event.target.value)}>
             <option value=''>Все типы</option>
             {filters?.types.map((item) => (
               <option value={item} key={item}>
@@ -149,29 +139,28 @@ export const AnimeCatalog = () => {
           </p>
         )}
 
-        {page && items.length === 0 && !loading && (
-          <Empty>Попробуйте изменить запрос или сбросить фильтры</Empty>
-        )}
+        {page && items.length === 0 && !loading && <Empty>Попробуйте изменить запрос или сбросить фильтры</Empty>}
 
         <div className={cl.grid}>
           {items.map((release) => (
             <Link to={`/anime/${release.id}`} className={cl.card} key={release.id}>
               <span className={cl.poster}>
                 {release.poster ? (
-                  <img src={imageUrl(release.poster)} alt={release.title} loading='lazy' />
+                  <img src={imageUrl(release.poster, 480)} alt={release.title} loading='lazy' />
                 ) : (
                   <span className={cl.noPoster}>{release.title.slice(0, 1)}</span>
                 )}
-                {release.latestEpisode && (
-                  <span className={cl.badge}>Эпизод {release.latestEpisode.number}</span>
-                )}
+                {release.latestEpisode && <span className={cl.badge}>Эпизод {release.latestEpisode.number}</span>}
                 <span className={cl.status}>{STATUS_LABEL[release.status] ?? release.status}</span>
               </span>
               <span className={cl.cardTitle}>{release.title}</span>
               <span className={cl.cardMeta}>{releaseMeta(release)}</span>
               <span className={cl.cardGenres}>
                 {release.genres.length > 0
-                  ? release.genres.slice(0, 3).map((genre) => genre.name).join(' • ')
+                  ? release.genres
+                      .slice(0, 3)
+                      .map((genre) => genre.name)
+                      .join(' • ')
                   : 'Жанры не указаны'}
                 {release.episodesCount > 0 ? ` • ${release.episodesCount} эп.` : ''}
               </span>

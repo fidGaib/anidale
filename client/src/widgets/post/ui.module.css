@@ -24,7 +24,7 @@
 
 @media (min-width: 1600px) and (max-width: 3000px) {
   .wrapper {
-    width: 70%;
+    width: var(--feed-post-width, 70%);
   }
 }
 
@@ -79,7 +79,7 @@
 .scrollToTop img {
   width: 40px;
   height: 40px;
-  background: #fff;
+  background: var(--surface);
   border-radius: 50%;
   cursor: pointer;
   box-shadow: 0px 0px 5px 0.1px rgb(200, 200, 200);

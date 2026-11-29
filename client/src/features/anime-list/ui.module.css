@@ -1,0 +1,130 @@
+/* Цвета берутся из переменных страницы релиза: --accent, --text, --muted, --chip, --line */
+
+.box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px 28px;
+  padding: 14px 18px;
+  border: 1px solid var(--line, rgba(0, 0, 0, 0.08));
+  border-radius: 14px;
+}
+
+.rating {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 72px;
+}
+
+.average {
+  color: var(--accent, #a52a2a);
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.votes {
+  margin-top: 4px;
+  color: var(--muted, #6b7280);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.controls {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.statuses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.status {
+  padding: 7px 14px;
+  border: 1px solid var(--line, rgba(0, 0, 0, 0.08));
+  border-radius: 999px;
+  background: var(--chip, rgba(0, 0, 0, 0.05));
+  color: var(--text, inherit);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+
+.status:hover:not(:disabled) {
+  border-color: var(--accent, #a52a2a);
+}
+
+.statusActive {
+  border-color: var(--accent, #a52a2a);
+  background: var(--accent, #a52a2a);
+  color: #fff;
+}
+
+.stars {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.star {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line, rgba(0, 0, 0, 0.08));
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted, #6b7280);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.starOn {
+  border-color: transparent;
+  background: rgba(165, 42, 42, 0.16);
+  color: var(--accent, #a52a2a);
+}
+
+.myScore {
+  margin-left: 8px;
+  color: var(--muted, #6b7280);
+  font-size: 13px;
+}
+
+.guest {
+  margin: 0;
+  color: var(--muted, #6b7280);
+  font-size: 14px;
+}
+
+.guest a {
+  color: var(--accent, #a52a2a);
+  font-weight: 700;
+}
+
+.error {
+  color: #dc2626;
+  font-size: 13px;
+}
+
+@media (max-width: 600px) {
+  .box {
+    padding: 12px;
+  }
+  .star {
+    width: 26px;
+    height: 26px;
+  }
+}

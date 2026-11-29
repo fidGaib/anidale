@@ -1,7 +1,7 @@
 // hooks/useSocket.ts
 import { useContext } from 'react'
 
-import { SocketContext } from '@/app/providers/socket-context'
+import { SocketContext } from '@/shared/lib/socket-context'
 
 export const useSocket = () => {
   const context = useContext(SocketContext)

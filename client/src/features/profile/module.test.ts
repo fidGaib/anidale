@@ -4,8 +4,8 @@ import { MAX_POST_TRACKS, usePostStore } from './module'
 import type { CreatePostFn } from './types'
 
 // Сеть и вход заменены заглушками: проверяется только логика черновика записи
-vi.mock('@/app/providers/apollo-client', () => ({ client: { query: vi.fn(), mutate: vi.fn() } }))
-vi.mock('@/app/providers/routes/model', () => {
+vi.mock('@/shared/api/apollo-client', () => ({ client: { query: vi.fn(), mutate: vi.fn() } }))
+vi.mock('@/entities/session', () => {
   const state = { refreshData: { id: 1, login: 'me', avatar: '' } }
   return { RefreshStore: { getState: () => state, subscribe: () => () => undefined } }
 })
@@ -42,7 +42,7 @@ describe('треки в черновике записи', () => {
   it('не аудио и слишком большой файл отклоняются с понятной ошибкой', () => {
     store.getState().setMusicFiles([new File(['x'], 'a.txt', { type: 'text/plain' })])
     expect(store.getState().error_create).toContain('не аудио')
-    store.getState().setMusicFiles([audio('big.mp3', 16 * 1024 * 1024)])
+    store.getState().setMusicFiles([audio('big.mp3', 3 * 1024 ** 3)])
     expect(store.getState().error_create).toContain('больше')
     expect(store.getState().music).toEqual([])
   })

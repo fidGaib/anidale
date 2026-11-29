@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { client } from '@/app/providers/apollo-client'
+import { client } from '@/shared/api/apollo-client'
 import { Track, toTrack } from '@/features/music/module'
 import { GET_POST, SET_LIKE } from '@/shared/graphql/schema'
 import { useSocket } from '@/shared/hooks/useSocket'
+import { OriginalFields, originalFields } from '@/shared/lib/original-image'
 import { toTimestamp } from '@/shared/lib/time'
 
 import { usePostSync } from './sync'
@@ -14,11 +15,13 @@ export interface ViewedPost {
   /** Миллисекунды. */
   date: number
   user: { id: number; login: string; avatar: string }
-  images: { id: number; high: string; small: string; medium: string; type: string; saved: boolean }[]
+  images: ({ id: number; high: string; small: string; medium: string; type: string; saved: boolean } & OriginalFields)[]
   videos: {
     id: number
     title: string
     file: string
+    fileAv1: string
+    hls: string
     size: number
     type: string
     postId: number | null
@@ -42,8 +45,17 @@ export interface ViewedPost {
     description: string
     date: number
     user: { id: number; login: string; avatar: string }
-    images: { id: number; high: string; small: string; medium: string }[]
-    videos: { id: number; title: string; file: string; size: number; type: string; postId: number | null }[]
+    images: ({ id: number; high: string; small: string; medium: string } & OriginalFields)[]
+    videos: {
+      id: number
+      title: string
+      file: string
+      fileAv1: string
+      hls: string
+      size: number
+      type: string
+      postId: number | null
+    }[]
   } | null
 }
 
@@ -87,6 +99,7 @@ export const usePost = (postId: number) => {
                     medium: i.medium ?? '',
                     type: i.type ?? '',
                     saved: !!i.saved,
+                    ...originalFields(i),
                   },
                 ]
               : [],
@@ -98,6 +111,8 @@ export const usePost = (postId: number) => {
                     id: v.id,
                     title: v.title,
                     file: v.file,
+                    fileAv1: v.fileAv1,
+                    hls: v.hls,
                     size: v.size,
                     type: v.type,
                     postId: v.postId ?? null,
@@ -130,11 +145,24 @@ export const usePost = (postId: number) => {
                   avatar: p.repostOf.user?.avatar ?? '',
                 },
                 images: (p.repostOf.images ?? []).flatMap((i) =>
-                  i ? [{ id: i.id ?? 0, high: i.high ?? '', small: i.small ?? '', medium: i.medium ?? '' }] : [],
+                  i
+                    ? [{ id: i.id ?? 0, high: i.high ?? '', small: i.small ?? '', medium: i.medium ?? '', ...originalFields(i) }]
+                    : [],
                 ),
                 videos: (p.repostOf.videos ?? []).flatMap((v) =>
                   v
-                    ? [{ id: v.id, title: v.title, file: v.file, size: v.size, type: v.type, postId: v.postId ?? null }]
+                    ? [
+                        {
+                          id: v.id,
+                          title: v.title,
+                          file: v.file,
+                          fileAv1: v.fileAv1,
+                          hls: v.hls,
+                          size: v.size,
+                          type: v.type,
+                          postId: v.postId ?? null,
+                        },
+                      ]
                     : [],
                 ),
               }
