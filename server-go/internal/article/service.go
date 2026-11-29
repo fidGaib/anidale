@@ -70,17 +70,24 @@ func NewService(pool *pgxpool.Pool, users *user.Service, communities *community.
 // saved — картинки, сохранённые для одной правки: при ошибке их файлы удаляются.
 type saved []media.SavedImage
 
-func (s *Service) discard(list saved) {
+func (s *Service) discard(ctx context.Context, list saved) {
 	for _, img := range list {
-		s.removeImage(img.Medium, img.Small)
+		s.removeImage(ctx, img.Medium, img.Small)
 	}
 }
 
-func (s *Service) removeImage(paths ...string) {
+// removeImage удаляет файлы картинки, если она не нужна другой статье: одинаковые картинки — общие файлы.
+// Если проверить не удалось, файл остаётся: лишний файл лучше пропавшей картинки.
+func (s *Service) removeImage(ctx context.Context, paths ...string) {
+	ctx = context.WithoutCancel(ctx)
 	for _, p := range paths {
-		if p != "" {
-			s.files.Remove(p, ".webp")
+		if p == "" {
+			continue
 		}
+		if used, err := s.q.ArticleImageUsed(ctx, p); err != nil || used {
+			continue
+		}
+		s.files.Remove(p, ".webp")
 	}
 }
 
@@ -99,7 +106,7 @@ func (s *Service) saveFiles(ctx context.Context, in Input, blocks []Block) (cove
 		}
 		img, err := s.images.SaveImage(ctx, in.Images[*blocks[i].File], dir, false)
 		if err != nil {
-			s.discard(out)
+			s.discard(ctx, out)
 			return nil, nil, err
 		}
 		out = append(out, img)
@@ -142,7 +149,7 @@ func (s *Service) Create(ctx context.Context, in Input) (*post.Post, error) {
 	}
 	stored, err := json.Marshal(blocks)
 	if err != nil {
-		s.discard(fresh)
+		s.discard(ctx, fresh)
 		return nil, err
 	}
 	params := articledb.InsertArticleParams{Title: title, Excerpt: makeExcerpt(blocks), Content: string(stored)}
@@ -159,7 +166,7 @@ func (s *Service) Create(ctx context.Context, in Input) (*post.Post, error) {
 		return q.InsertArticle(ctx, params)
 	})
 	if err != nil {
-		s.discard(fresh)
+		s.discard(ctx, fresh)
 		return nil, err
 	}
 	return s.posts.Load(ctx, postID, sess.ID)
@@ -204,7 +211,7 @@ func (s *Service) Edit(ctx context.Context, id int, in Input) (*post.Post, error
 	}
 	stored, err := json.Marshal(blocks)
 	if err != nil {
-		s.discard(fresh)
+		s.discard(ctx, fresh)
 		return nil, err
 	}
 	now := time.Now().UTC()
@@ -222,7 +229,7 @@ func (s *Service) Edit(ctx context.Context, id int, in Input) (*post.Post, error
 		return q.UpdateArticlePost(ctx, articledb.UpdateArticlePostParams{ID: a.PostId, Description: title, EditedAt: &now})
 	})
 	if err != nil {
-		s.discard(fresh)
+		s.discard(ctx, fresh)
 		return nil, err
 	}
 	kept := map[string]bool{}
@@ -233,11 +240,11 @@ func (s *Service) Edit(ctx context.Context, id int, in Input) (*post.Post, error
 	}
 	for _, img := range previous {
 		if !kept[img.Src] {
-			s.removeImage(img.Src, img.Small)
+			s.removeImage(ctx, img.Src, img.Small)
 		}
 	}
 	if dropCover && a.Cover != "" && (cover == nil || cover.Medium != a.Cover) {
-		s.removeImage(a.Cover, a.CoverSmall)
+		s.removeImage(ctx, a.Cover, a.CoverSmall)
 	}
 	return s.posts.Load(ctx, a.PostId, sess.ID)
 }

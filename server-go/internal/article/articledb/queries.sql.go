@@ -39,6 +39,19 @@ func (q *Queries) ArticleForEdit(ctx context.Context, id int) (ArticleForEditRow
 	return i, err
 }
 
+const articleImageUsed = `-- name: ArticleImageUsed :one
+SELECT EXISTS (SELECT 1 FROM "Article" WHERE cover = $1::text OR "coverSmall" = $1::text
+    OR content LIKE '%"' || $1::text || '"%')
+`
+
+// Картинка ещё нужна другой статье: одинаковые картинки — общие файлы. В содержимом путь — строка JSON.
+func (q *Queries) ArticleImageUsed(ctx context.Context, path string) (bool, error) {
+	row := q.db.QueryRow(ctx, articleImageUsed, path)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const articleView = `-- name: ArticleView :one
 
 SELECT a.id, a.title, a.cover, a.content, a.date, a."editedAt", a."postId",

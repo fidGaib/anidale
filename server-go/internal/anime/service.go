@@ -778,17 +778,18 @@ func (s *Service) DeleteRelease(ctx context.Context, id int) (bool, error) {
 		s.files.removeVideo(e.Video)
 		s.files.removeVideo(e.VideoAv1)
 		s.files.removeHLS(e.Hls)
-		s.files.removeImage(e.Preview)
+		s.removeImageIfUnused(ctx, e.Preview)
 	}
 	return true, nil
 }
 
-// removeImageIfUnused — картинка удаляется, только если её больше не использует другой релиз.
+// removeImageIfUnused — картинка удаляется, только если её больше не использует другой релиз или серия:
+// одинаковые картинки — общие файлы (имя — хеш содержимого).
 func (s *Service) removeImageIfUnused(ctx context.Context, image string) {
 	if image == "" {
 		return
 	}
-	if used, err := s.q.ReleaseUsesImage(ctx, image); err != nil || used {
+	if used, err := s.q.ReleaseUsesImage(context.WithoutCancel(ctx), image); err != nil || used {
 		return
 	}
 	s.files.removeImage(image)
@@ -920,7 +921,7 @@ func (s *Service) SaveEpisode(ctx context.Context, in EpisodeInput) (*Episode, e
 			s.files.removeVideo(video.File)
 		}
 		if preview != nil {
-			s.files.removeImage(*preview)
+			s.removeImageIfUnused(ctx, *preview)
 		}
 		return nil, err
 	}
@@ -935,7 +936,7 @@ func (s *Service) SaveEpisode(ctx context.Context, in EpisodeInput) (*Episode, e
 		s.files.removeHLS(existing.Hls)
 	}
 	if preview != nil && existing != nil && existing.Preview != "" && existing.Preview != *preview {
-		s.files.removeImage(existing.Preview)
+		s.removeImageIfUnused(ctx, existing.Preview)
 	}
 	if video != nil {
 		s.transcoder.Nudge()
@@ -974,7 +975,7 @@ func (s *Service) DeleteEpisode(ctx context.Context, id int) (bool, error) {
 	s.files.removeVideo(e.Video)
 	s.files.removeVideo(e.VideoAv1)
 	s.files.removeHLS(e.Hls)
-	s.files.removeImage(e.Preview)
+	s.removeImageIfUnused(ctx, e.Preview)
 	return true, nil
 }
 

@@ -249,3 +249,14 @@ DELETE FROM "DiscussionTopic" WHERE id = $1;
 -- name: SetTopicFlags :exec
 UPDATE "DiscussionTopic" SET pinned = COALESCE(sqlc.narg(pinned), pinned), closed = COALESCE(sqlc.narg(closed), closed)
 WHERE id = sqlc.arg(id)::int;
+
+-- Картинка ещё нужна: одинаковые картинки — общие файлы (имя — хеш содержимого).
+-- Сообщество удаляет свои аватар и обложку, а при удалении — истории и фото альбома.
+-- name: ImageUsed :one
+SELECT EXISTS (
+    SELECT 1 FROM "Community" WHERE avatar = sqlc.arg(path)::text OR cover = sqlc.arg(path)::text
+    UNION ALL
+    SELECT 1 FROM "Story" WHERE high = sqlc.arg(path)::text OR medium = sqlc.arg(path)::text OR small = sqlc.arg(path)::text
+    UNION ALL
+    SELECT 1 FROM "Photo" WHERE medium = sqlc.arg(path)::text OR small = sqlc.arg(path)::text
+);

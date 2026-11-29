@@ -227,6 +227,18 @@ func (q *Queries) InsertStory(ctx context.Context, arg InsertStoryParams) (Inser
 	return i, err
 }
 
+const storyFileUsed = `-- name: StoryFileUsed :one
+SELECT EXISTS (SELECT 1 FROM "Story" WHERE high = $1::text OR medium = $1::text OR small = $1::text)
+`
+
+// Файл истории ещё нужен другой истории: одинаковые картинки — общие файлы.
+func (q *Queries) StoryFileUsed(ctx context.Context, path string) (bool, error) {
+	row := q.db.QueryRow(ctx, storyFileUsed, path)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const storyRow = `-- name: StoryRow :one
 SELECT "userId", "communityId", "expiresAt", high, medium, small FROM "Story" WHERE id = $1
 `

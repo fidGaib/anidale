@@ -41,3 +41,7 @@ INSERT INTO "Story" ("userId", "communityId", high, medium, small, vertical, typ
 VALUES (sqlc.arg(user_id)::int, sqlc.narg(community_id), '', sqlc.arg(medium)::text, sqlc.arg(small)::text,
         sqlc.arg(vertical)::boolean, sqlc.arg(type)::text, sqlc.arg(text)::text, sqlc.arg(expires_at)::timestamp)
 RETURNING id, date;
+
+-- Файл истории ещё нужен другой истории: одинаковые картинки — общие файлы.
+-- name: StoryFileUsed :one
+SELECT EXISTS (SELECT 1 FROM "Story" WHERE high = sqlc.arg(path)::text OR medium = sqlc.arg(path)::text OR small = sqlc.arg(path)::text);

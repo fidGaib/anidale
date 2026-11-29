@@ -1406,11 +1406,16 @@ func (q *Queries) ReleaseSchedule(ctx context.Context, releaseid int) ([]AnimeSc
 }
 
 const releaseUsesImage = `-- name: ReleaseUsesImage :one
-SELECT EXISTS (SELECT 1 FROM "AnimeRelease" WHERE poster = $1 OR preview = $1)
+SELECT EXISTS (
+    SELECT 1 FROM "AnimeRelease" WHERE poster = $1::text OR preview = $1::text
+    UNION ALL
+    SELECT 1 FROM "AnimeEpisode" WHERE preview = $1::text
+)
 `
 
-func (q *Queries) ReleaseUsesImage(ctx context.Context, poster string) (bool, error) {
-	row := q.db.QueryRow(ctx, releaseUsesImage, poster)
+// Превью серий лежат в той же папке, что превью релизов: одинаковая картинка — один файл.
+func (q *Queries) ReleaseUsesImage(ctx context.Context, image string) (bool, error) {
+	row := q.db.QueryRow(ctx, releaseUsesImage, image)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err

@@ -270,7 +270,7 @@ func (s *Service) Create(ctx context.Context, name string, description *string, 
 		return q.AddMember(ctx, communitydb.AddMemberParams{CommunityId: id, UserId: sess.ID, Role: RoleAdmin, Rank: roleRank(RoleAdmin)})
 	})
 	if err != nil {
-		s.removeImages(avatarPath)
+		s.removeImages(ctx, avatarPath)
 		return nil, err
 	}
 	// Как и раньше, новое сообщество отдаётся карточкой: без ссылок, контактов и счётчиков заявок
@@ -372,7 +372,7 @@ func (s *Service) Update(ctx context.Context, id int, in UpdateInput) (*Communit
 	if in.Cover != nil {
 		cover, err := s.saveImage(ctx, in.Cover)
 		if err != nil {
-			s.removeImages(fresh...)
+			s.removeImages(ctx, fresh...)
 			return nil, err
 		}
 		p.Cover, fresh = &cover, append(fresh, cover)
@@ -392,14 +392,14 @@ func (s *Service) Update(ctx context.Context, id int, in UpdateInput) (*Communit
 		return nil
 	})
 	if err != nil {
-		s.removeImages(fresh...)
+		s.removeImages(ctx, fresh...)
 		return nil, err
 	}
 	if p.Avatar != nil && current.Avatar != "" && current.Avatar != *p.Avatar {
-		s.files.Remove(current.Avatar, ".webp")
+		s.removeImages(ctx, current.Avatar)
 	}
 	if p.Cover != nil && current.Cover != "" && current.Cover != *p.Cover {
-		s.files.Remove(current.Cover, ".webp")
+		s.removeImages(ctx, current.Cover)
 	}
 	return s.mustFind(ctx, id, sess.ID)
 }
@@ -767,25 +767,33 @@ func (s *Service) Remove(ctx context.Context, id int) (bool, error) {
 		return false, err
 	}
 	for _, st := range stories {
-		s.removeImages(st.High, st.Medium, st.Small)
+		s.removeImages(ctx, st.High, st.Medium, st.Small)
 	}
 	for _, ph := range photos {
-		s.removeImages(ph.Medium, ph.Small)
+		s.removeImages(ctx, ph.Medium, ph.Small)
 	}
 	var files []string
 	for _, v := range videos {
 		files = append(files, v.File, v.FileAv1, v.Hls)
 	}
 	s.cleanup.Videos.RemoveFilesIfUnused(ctx, files...)
-	s.removeImages(c.Avatar, c.Cover)
+	s.removeImages(ctx, c.Avatar, c.Cover)
 	return true, nil
 }
 
-func (s *Service) removeImages(paths ...string) {
+// removeImages удаляет файлы картинок, которые больше нигде не нужны: одинаковые картинки
+// (одна аватарка у двух сообществ, одна картинка в двух историях) — общие файлы, имя — хеш содержимого.
+// Если проверить не удалось, файл остаётся: лишний файл лучше пропавшей картинки.
+func (s *Service) removeImages(ctx context.Context, paths ...string) {
+	ctx = context.WithoutCancel(ctx)
 	for _, p := range paths {
-		if p != "" {
-			s.files.Remove(p, ".webp")
+		if p == "" {
+			continue
 		}
+		if used, err := s.q.ImageUsed(ctx, p); err != nil || used {
+			continue
+		}
+		s.files.Remove(p, ".webp")
 	}
 }
 

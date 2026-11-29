@@ -604,7 +604,14 @@ func (s *Service) remove(ctx context.Context, id int) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	// Одинаковая картинка в двух статьях — один файл: удаляем, только если другим статьям она не нужна
 	for _, f := range articleFiles {
+		if f == "" {
+			continue
+		}
+		if used, err := s.q.ArticleImageUsed(context.WithoutCancel(ctx), f); err != nil || used {
+			continue
+		}
 		s.removeStorageFile(f, ".webp")
 	}
 	for _, files := range orphanImages {

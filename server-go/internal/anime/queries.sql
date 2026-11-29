@@ -188,7 +188,12 @@ DELETE FROM "_AnimeReleaseGenres" WHERE "B" = $1;
 INSERT INTO "_AnimeReleaseGenres" ("A", "B") VALUES (sqlc.arg(genre_id), sqlc.arg(release_id)) ON CONFLICT DO NOTHING;
 
 -- name: ReleaseUsesImage :one
-SELECT EXISTS (SELECT 1 FROM "AnimeRelease" WHERE poster = $1 OR preview = $1);
+-- Превью серий лежат в той же папке, что превью релизов: одинаковая картинка — один файл.
+SELECT EXISTS (
+    SELECT 1 FROM "AnimeRelease" WHERE poster = sqlc.arg(image)::text OR preview = sqlc.arg(image)::text
+    UNION ALL
+    SELECT 1 FROM "AnimeEpisode" WHERE preview = sqlc.arg(image)::text
+);
 
 -- name: DeleteRelease :exec
 DELETE FROM "AnimeRelease" WHERE id = $1;

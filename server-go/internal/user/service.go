@@ -402,7 +402,14 @@ func (s *Service) Update(ctx context.Context, u Update) (Profile, error) {
 	// Картинки сохраняются до записи в базу; если запись не удалась, новые файлы удаляются
 	var fresh []string
 	discard := func() {
+		// Такая же картинка может уже стоять у другого пользователя — тогда файл общий и остаётся
+		dctx := context.WithoutCancel(ctx)
 		for _, f := range fresh {
+			avatar, err1 := s.q.AvatarUsedByOthers(dctx, userdb.AvatarUsedByOthersParams{Avatar: f, ID: sess.ID})
+			cover, err2 := s.q.CoverUsedByOthers(dctx, userdb.CoverUsedByOthersParams{Cover: f, ID: sess.ID})
+			if err1 != nil || err2 != nil || avatar || cover {
+				continue
+			}
 			s.files.Remove(f, ".webp")
 		}
 	}

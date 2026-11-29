@@ -580,6 +580,25 @@ func (q *Queries) HasRequested(ctx context.Context, arg HasRequestedParams) (boo
 	return exists, err
 }
 
+const imageUsed = `-- name: ImageUsed :one
+SELECT EXISTS (
+    SELECT 1 FROM "Community" WHERE avatar = $1::text OR cover = $1::text
+    UNION ALL
+    SELECT 1 FROM "Story" WHERE high = $1::text OR medium = $1::text OR small = $1::text
+    UNION ALL
+    SELECT 1 FROM "Photo" WHERE medium = $1::text OR small = $1::text
+)
+`
+
+// Картинка ещё нужна: одинаковые картинки — общие файлы (имя — хеш содержимого).
+// Сообщество удаляет свои аватар и обложку, а при удалении — истории и фото альбома.
+func (q *Queries) ImageUsed(ctx context.Context, path string) (bool, error) {
+	row := q.db.QueryRow(ctx, imageUsed, path)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const insertCommunity = `-- name: InsertCommunity :one
 
 INSERT INTO "Community" (name, description, "isClosed", avatar, "ownerId") VALUES ($1, $2, $3, $4, $5) RETURNING id

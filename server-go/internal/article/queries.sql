@@ -26,3 +26,8 @@ WHERE id = sqlc.arg(id)::int;
 
 -- name: UpdateArticlePost :exec
 UPDATE "Post" SET description = $2, "editedAt" = $3 WHERE id = $1;
+
+-- Картинка ещё нужна другой статье: одинаковые картинки — общие файлы. В содержимом путь — строка JSON.
+-- name: ArticleImageUsed :one
+SELECT EXISTS (SELECT 1 FROM "Article" WHERE cover = sqlc.arg(path)::text OR "coverSmall" = sqlc.arg(path)::text
+    OR content LIKE '%"' || sqlc.arg(path)::text || '"%');

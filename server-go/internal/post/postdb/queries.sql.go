@@ -57,6 +57,19 @@ func (q *Queries) ArticleFilesOfPost(ctx context.Context, postid int) (ArticleFi
 	return i, err
 }
 
+const articleImageUsed = `-- name: ArticleImageUsed :one
+SELECT EXISTS (SELECT 1 FROM "Article" WHERE cover = $1::text OR "coverSmall" = $1::text
+    OR content LIKE '%"' || $1::text || '"%')
+`
+
+// Картинка статьи ещё нужна другой статье (см. article/queries.sql).
+func (q *Queries) ArticleImageUsed(ctx context.Context, path string) (bool, error) {
+	row := q.db.QueryRow(ctx, articleImageUsed, path)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const bookmarkIDs = `-- name: BookmarkIDs :many
 SELECT p.id FROM "Bookmark" b
 JOIN "Post" p ON p.id = b."postId"

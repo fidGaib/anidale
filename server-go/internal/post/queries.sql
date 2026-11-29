@@ -268,3 +268,8 @@ SELECT EXISTS (SELECT 1 FROM "PostImage" WHERE medium = $1);
 -- Файлы статьи записи: обложка и картинки из содержимого (JSON блоков).
 -- name: ArticleFilesOfPost :one
 SELECT cover, "coverSmall", content FROM "Article" WHERE "postId" = $1;
+
+-- Картинка статьи ещё нужна другой статье (см. article/queries.sql).
+-- name: ArticleImageUsed :one
+SELECT EXISTS (SELECT 1 FROM "Article" WHERE cover = sqlc.arg(path)::text OR "coverSmall" = sqlc.arg(path)::text
+    OR content LIKE '%"' || sqlc.arg(path)::text || '"%');

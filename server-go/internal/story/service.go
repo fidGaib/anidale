@@ -85,15 +85,22 @@ func (s *Service) cleanup(ctx context.Context) {
 		return
 	}
 	for _, st := range expired {
-		s.removeFiles(st.High, st.Medium, st.Small)
+		s.removeFiles(ctx, st.High, st.Medium, st.Small)
 	}
 }
 
-func (s *Service) removeFiles(paths ...string) {
+// removeFiles удаляет файлы истории, если они не нужны другой истории: одинаковые картинки — общие файлы.
+// Если проверить не удалось, файл остаётся: лишний файл лучше пропавшей картинки.
+func (s *Service) removeFiles(ctx context.Context, paths ...string) {
+	ctx = context.WithoutCancel(ctx)
 	for _, p := range paths {
-		if p != "" {
-			s.files.Remove(p, ".webp")
+		if p == "" {
+			continue
 		}
+		if used, err := s.q.StoryFileUsed(ctx, p); err != nil || used {
+			continue
+		}
+		s.files.Remove(p, ".webp")
 	}
 }
 
@@ -223,7 +230,7 @@ func (s *Service) Create(ctx context.Context, image io.Reader, contentType strin
 	row, err := s.q.InsertStory(ctx, storydb.InsertStoryParams{UserID: sess.ID, CommunityID: communityID, Medium: img.Medium,
 		Small: img.Small, Vertical: img.Vertical, Type: img.Type, Text: clean, ExpiresAt: expires})
 	if err != nil {
-		s.removeFiles(img.Medium, img.Small)
+		s.removeFiles(ctx, img.Medium, img.Small)
 		return nil, err
 	}
 	if communityID == nil {
@@ -306,7 +313,7 @@ func (s *Service) Remove(ctx context.Context, id int) (bool, error) {
 	if err := s.q.DeleteStory(ctx, id); err != nil {
 		return false, err
 	}
-	s.removeFiles(st.High, st.Medium, st.Small)
+	s.removeFiles(ctx, st.High, st.Medium, st.Small)
 	if st.CommunityId == nil {
 		s.hub.ToAll(ctx, "storyRemoved", map[string]any{"userId": userID, "storyId": id})
 	}
