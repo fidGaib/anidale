@@ -114,7 +114,8 @@ const mockGraphql = async (page: Page, m: Mock) => {
       UPDATE_PRIVACY: () => {
         const input = (body.variables?.input ?? {}) as Record<string, unknown>
         m.privacy = { ...m.privacy, ...input }
-        return payloads.PRIVACY_SETTINGS()
+        const settings = payloads.PRIVACY_SETTINGS() as { data: { getPrivacy: unknown } }
+        return { data: { updatePrivacy: settings.data.getPrivacy } }
       },
       BLACKLIST: () => ({ data: { getBlacklist: m.blacklist ?? [] } }),
     }

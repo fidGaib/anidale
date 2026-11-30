@@ -381,6 +381,10 @@ func (a *app) value(s seeds, op, path, name string, typ *ast.Type, files map[str
 			return "https://example.com"
 		case "content":
 			return `[{"type":"p","text":"текст статьи"}]`
+		case "profile", "friends", "messages", "comments":
+			if op == "UPDATE_PRIVACY" {
+				return "all" // приватность: all | friends | nobody
+			}
 		}
 		return "Проверка " + name
 	}
@@ -406,7 +410,8 @@ func (a *app) value(s seeds, op, path, name string, typ *ast.Type, files map[str
 
 // destructive — операции, после которых проверять остальные было бы не на чем; идут последними.
 func destructive(name string) bool {
-	for _, p := range []string{"REMOVE", "DELETE", "BAN_", "LEAVE", "SIGNOUT", "CHANGE_PASSWORD", "RESOLVE_POST_REPORTS"} {
+	for _, p := range []string{"REMOVE", "DELETE", "BAN_", "LEAVE", "SIGNOUT", "CHANGE_PASSWORD", "RESOLVE_POST_REPORTS",
+		"BLOCK_USER"} {
 		if strings.Contains(name, p) {
 			return true
 		}
