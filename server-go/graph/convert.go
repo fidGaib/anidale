@@ -32,6 +32,7 @@ func profileUser(p usersvc.Profile) *model.User {
 		IsActivated:     p.IsActivated,
 		CreatedAt:       &created,
 		BackgroundImage: &p.BackgroundImage,
+		IsDeleted:       p.Deleted,
 	}
 }
 
@@ -123,6 +124,7 @@ func postInput(in model.CreatePost) postsvc.CreateInput {
 		Music:        uploads(in.Music),
 		MusicIDs:     in.MusicIds,
 		VideoIDs:     in.VideoIds,
+		Poll:         pollInput(in.Poll),
 	}
 }
 

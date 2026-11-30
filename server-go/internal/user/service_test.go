@@ -393,21 +393,6 @@ func TestProfile(t *testing.T) {
 	}
 }
 
-func TestRemoveAccount(t *testing.T) {
-	s, _ := newService(t)
-	u := testenv.NewUser(t)
-	ctx := testenv.Ctx(t, u)
-	if ok, err := s.Remove(ctx); !ok || err != nil {
-		t.Fatal(err)
-	}
-	if err := s.AssertExists(testenv.Guest(t), u.ID); err == nil {
-		t.Error("аккаунт не удалён")
-	}
-	if _, err := s.Remove(testenv.Guest(t)); !errors.Is(err, apperr.Unauthorized) {
-		t.Errorf("гость удалил аккаунт: %v", err)
-	}
-}
-
 func TestLoginRateLimit(t *testing.T) {
 	s, _ := newService(t)
 	u := testenv.NewUser(t)

@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"slices"
 	"sync"
 
 	"github.com/redis/go-redis/v9"
@@ -21,6 +22,7 @@ const channel = "anidale:go:events"
 type envelope struct {
 	Users    []int           `json:"users,omitempty"`
 	All      bool            `json:"all,omitempty"`
+	Except   []int           `json:"except,omitempty"`
 	Presence int             `json:"presence,omitempty"`
 	Type     string          `json:"type"`
 	Data     json.RawMessage `json:"data"`
@@ -42,7 +44,17 @@ type Hub struct {
 	watchers map[int]map[*client]struct{}
 
 	presence *presence
+	policy   Policy
 }
+
+// Policy — чёрный список и приватность: за чьим присутствием можно следить и кому слать «печатает…».
+type Policy interface {
+	CanWatch(ctx context.Context, viewer, target int) bool
+	CanType(ctx context.Context, from, to int) bool
+}
+
+// SetPolicy подключает правила приватности; без них ограничений нет.
+func (h *Hub) SetPolicy(p Policy) { h.policy = p }
 
 func NewHub(rdb *redis.Client, log *slog.Logger) *Hub {
 	return &Hub{
@@ -85,6 +97,12 @@ func (h *Hub) ToUsers(ctx context.Context, event string, data any, users ...int)
 // ToAll — событие всем подключённым (новые записи, счётчики лайков).
 func (h *Hub) ToAll(ctx context.Context, event string, data any) {
 	h.publish(ctx, envelope{All: true, Type: event}, data)
+}
+
+// ToAllExcept — событие всем подключённым, кроме вкладок перечисленных пользователей
+// (запись не рассылается тем, кто в чёрном списке у автора или занёс туда автора).
+func (h *Hub) ToAllExcept(ctx context.Context, event string, data any, except ...int) {
+	h.publish(ctx, envelope{All: true, Except: except, Type: event}, data)
 }
 
 // toWatchers — событие тем, кто открыл чат с userID и следит за его присутствием.
@@ -131,6 +149,9 @@ func (h *Hub) deliver(env envelope) {
 		}
 	}
 	for c := range targets {
+		if c.userID != 0 && slices.Contains(env.Except, c.userID) {
+			continue
+		}
 		c.push(out)
 	}
 }

@@ -121,7 +121,7 @@
   hyphens: auto;
 }
 
-/* Открытие поста по клику, как в ВК */
+/* Открытие поста по клику */
 .clickable {
   cursor: pointer;
 }
@@ -148,4 +148,9 @@
 .wrapper.fill {
   width: 100%;
   max-height: none;
+}
+
+/* Ссылки, @упоминания и #теги в тексте записи */
+.text a {
+  color: var(--accent);
 }

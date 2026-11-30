@@ -13,7 +13,9 @@ import (
 	"anidale/internal/message"
 	"anidale/internal/notify"
 	"anidale/internal/photo"
+	"anidale/internal/poll"
 	"anidale/internal/post"
+	"anidale/internal/privacy"
 	"anidale/internal/story"
 	"bytes"
 	"context"
@@ -204,11 +206,19 @@ type ComplexityRoot struct {
 	}
 
 	Comment struct {
-		Date   func(childComplexity int) int
-		ID     func(childComplexity int) int
-		PostID func(childComplexity int) int
-		Text   func(childComplexity int) int
-		User   func(childComplexity int) int
+		Date         func(childComplexity int) int
+		Deleted      func(childComplexity int) int
+		EditedAt     func(childComplexity int) int
+		ID           func(childComplexity int) int
+		Mentions     func(childComplexity int) int
+		ParentID     func(childComplexity int) int
+		PostID       func(childComplexity int) int
+		Replies      func(childComplexity int) int
+		RepliesCount func(childComplexity int) int
+		ReplyTo      func(childComplexity int) int
+		RootID       func(childComplexity int) int
+		Text         func(childComplexity int) int
+		User         func(childComplexity int) int
 	}
 
 	Community struct {
@@ -316,6 +326,11 @@ type ComplexityRoot struct {
 		LikesCount func(childComplexity int) int
 	}
 
+	Mention struct {
+		Login func(childComplexity int) int
+		User  func(childComplexity int) int
+	}
+
 	Message struct {
 		Attachments     func(childComplexity int) int
 		Date            func(childComplexity int) int
@@ -362,11 +377,12 @@ type ComplexityRoot struct {
 
 	Mutation struct {
 		AddAnimeEpisodeComment    func(childComplexity int, episodeID int, text string) int
-		AddComment                func(childComplexity int, postID int, text string) int
+		AddComment                func(childComplexity int, postID int, text string, replyTo *int) int
 		AddDiscussionMessage      func(childComplexity int, topicID int, text string) int
 		AddMusic                  func(childComplexity int, id int) int
 		ArchivePost               func(childComplexity int, id int, archived bool) int
 		BanCommunityMember        func(childComplexity int, id int, userID int, reason *string) int
+		BlockUser                 func(childComplexity int, userID int) int
 		BookmarkPost              func(childComplexity int, id int, bookmarked bool) int
 		ChangePassword            func(childComplexity int, oldPass string, pass string, pass2 string) int
 		CreateArticle             func(childComplexity int, article model.CreateArticle) int
@@ -378,6 +394,7 @@ type ComplexityRoot struct {
 		CreateStory               func(childComplexity int, image graphql.Upload, text *string, communityID *int) int
 		CreateVideo               func(childComplexity int, file graphql.Upload, title *string, communityID *int) int
 		CreateWatchParty          func(childComplexity int, releaseID int, episodeID int) int
+		DeleteAccount             func(childComplexity int, pass string) int
 		DeleteAnimeEpisode        func(childComplexity int, id int) int
 		DeleteAnimeEpisodeComment func(childComplexity int, id int) int
 		DeleteAnimeGenre          func(childComplexity int, id int) int
@@ -389,8 +406,11 @@ type ComplexityRoot struct {
 		DeleteStory               func(childComplexity int, id int) int
 		DetectAnimeMarks          func(childComplexity int, releaseID int) int
 		EditArticle               func(childComplexity int, article model.EditArticle) int
+		EditComment               func(childComplexity int, id int, text string) int
 		EditMessage               func(childComplexity int, id int, text string) int
 		EditPost                  func(childComplexity int, id int, description string) int
+		EndOtherSessions          func(childComplexity int) int
+		EndSession                func(childComplexity int, id int) int
 		ForwardMessage            func(childComplexity int, id int, to []int) int
 		ForwardMessages           func(childComplexity int, ids []int, to []int) int
 		InviteToCommunity         func(childComplexity int, id int, userID int) int
@@ -405,7 +425,6 @@ type ComplexityRoot struct {
 		PinPost                   func(childComplexity int, id int, pinned bool) int
 		ReactMessage              func(childComplexity int, id int, emoji *string) int
 		Registration              func(childComplexity int, user model.Registration) int
-		Remove                    func(childComplexity int) int
 		RemoveComment             func(childComplexity int, id int) int
 		RemoveCommunity           func(childComplexity int, id int) int
 		RemoveDiscussionMessage   func(childComplexity int, messageID int) int
@@ -422,6 +441,7 @@ type ComplexityRoot struct {
 		ResetPassword             func(childComplexity int, token string, pass string, pass2 string) int
 		ResolveCommunityRequest   func(childComplexity int, id int, userID int, accept bool) int
 		ResolvePostReports        func(childComplexity int, postID int, remove bool) int
+		RetractPollVote           func(childComplexity int, pollID int) int
 		ReviewSuggestedPost       func(childComplexity int, postID int, approve bool) int
 		SaveAnimeEpisode          func(childComplexity int, input model.AnimeEpisodeInput) int
 		SaveAnimeEpisodeMarks     func(childComplexity int, input model.AnimeEpisodeMarksInput) int
@@ -439,15 +459,19 @@ type ComplexityRoot struct {
 		SetConversationSettings   func(childComplexity int, userID int, muted *bool, archived *bool, pinned *bool) int
 		SetDiscussionTopicFlags   func(childComplexity int, topicID int, pinned *bool, closed *bool) int
 		SetLike                   func(childComplexity int, id int, liked bool) int
+		SetNotificationSetting    func(childComplexity int, typeArg string, enabled bool) int
 		Subscribe                 func(childComplexity int, userID int) int
 		SyncWatchParty            func(childComplexity int, code string, episodeID int, position float64, paused bool) int
 		UnbanCommunityMember      func(childComplexity int, id int, userID int) int
+		UnblockUser               func(childComplexity int, userID int) int
 		Unsubscribe               func(childComplexity int, userID int) int
 		UpdateCommunity           func(childComplexity int, id int, name *string, description *string, status *string, website *string, isClosed *bool, avatar *graphql.Upload, cover *graphql.Upload, removeCover *bool) int
+		UpdatePrivacy             func(childComplexity int, input model.PrivacyInput) int
 		UpdateUser                func(childComplexity int, user *model.UpdateUser) int
 		VerifyEmail               func(childComplexity int, token string) int
 		ViewPosts                 func(childComplexity int, ids []int) int
 		ViewStory                 func(childComplexity int, id int) int
+		VotePoll                  func(childComplexity int, pollID int, optionIds []int) int
 	}
 
 	Notification struct {
@@ -461,6 +485,11 @@ type ComplexityRoot struct {
 		ReleaseID   func(childComplexity int) int
 		Text        func(childComplexity int) int
 		Type        func(childComplexity int) int
+	}
+
+	NotificationSetting struct {
+		Enabled func(childComplexity int) int
+		Type    func(childComplexity int) int
 	}
 
 	Owner struct {
@@ -484,6 +513,25 @@ type ComplexityRoot struct {
 		Vertical func(childComplexity int) int
 	}
 
+	Poll struct {
+		Anonymous   func(childComplexity int) int
+		Closed      func(childComplexity int) int
+		EndsAt      func(childComplexity int) int
+		ID          func(childComplexity int) int
+		Multiple    func(childComplexity int) int
+		MyVotes     func(childComplexity int) int
+		Options     func(childComplexity int) int
+		PostID      func(childComplexity int) int
+		Question    func(childComplexity int) int
+		VotersCount func(childComplexity int) int
+	}
+
+	PollOption struct {
+		ID    func(childComplexity int) int
+		Text  func(childComplexity int) int
+		Votes func(childComplexity int) int
+	}
+
 	Post struct {
 		Archived      func(childComplexity int) int
 		Article       func(childComplexity int) int
@@ -497,8 +545,10 @@ type ComplexityRoot struct {
 		Images        func(childComplexity int) int
 		Liked         func(childComplexity int) int
 		LikesCount    func(childComplexity int) int
+		Mentions      func(childComplexity int) int
 		Music         func(childComplexity int) int
 		Pinned        func(childComplexity int) int
+		Poll          func(childComplexity int) int
 		RepostDeleted func(childComplexity int) int
 		RepostOf      func(childComplexity int) int
 		RepostsCount  func(childComplexity int) int
@@ -534,8 +584,29 @@ type ComplexityRoot struct {
 	}
 
 	Presence struct {
+		Hidden     func(childComplexity int) int
 		LastSeenAt func(childComplexity int) int
 		Online     func(childComplexity int) int
+	}
+
+	PrivacySettings struct {
+		Comments   func(childComplexity int) int
+		Friends    func(childComplexity int) int
+		Messages   func(childComplexity int) int
+		Profile    func(childComplexity int) int
+		ShowOnline func(childComplexity int) int
+	}
+
+	ProfileAccess struct {
+		Blocked       func(childComplexity int) int
+		BlockedByMe   func(childComplexity int) int
+		CanBefriend   func(childComplexity int) int
+		CanComment    func(childComplexity int) int
+		CanMessage    func(childComplexity int) int
+		CanSeeFriends func(childComplexity int) int
+		CanView       func(childComplexity int) int
+		ShowOnline    func(childComplexity int) int
+		UserID        func(childComplexity int) int
 	}
 
 	Query struct {
@@ -558,7 +629,9 @@ type ComplexityRoot struct {
 		GetAllMusic              func(childComplexity int, limit int, page int) int
 		GetAllVideos             func(childComplexity int, limit *int, offset *int) int
 		GetArticle               func(childComplexity int, id int) int
+		GetBlacklist             func(childComplexity int, limit *int, offset *int) int
 		GetBookmarks             func(childComplexity int, limit int, page int) int
+		GetCommentReplies        func(childComplexity int, commentID int, limit int, page int) int
 		GetComments              func(childComplexity int, postID int, limit int, page int) int
 		GetCommunities           func(childComplexity int, search *string, filter *string, limit int, offset int) int
 		GetCommunity             func(childComplexity int, id int) int
@@ -585,8 +658,11 @@ type ComplexityRoot struct {
 		GetPinnedMessages        func(childComplexity int, userID int) int
 		GetPost                  func(childComplexity int, id int) int
 		GetPosts                 func(childComplexity int, limit int, page int) int
+		GetPostsByTag            func(childComplexity int, tag string, limit int, page int) int
 		GetPostsByUser           func(childComplexity int, id int, limit int, page int, search *string, kind *string) int
 		GetPresence              func(childComplexity int, userID int) int
+		GetPrivacy               func(childComplexity int) int
+		GetProfileAccess         func(childComplexity int, id int) int
 		GetSavedPhotos           func(childComplexity int, limit *int, offset *int) int
 		GetSavedVideos           func(childComplexity int, limit *int, offset *int) int
 		GetStories               func(childComplexity int) int
@@ -598,13 +674,17 @@ type ComplexityRoot struct {
 		GetUsers                 func(childComplexity int, limit *int, offset *int, search *string) int
 		GetVideos                func(childComplexity int, id int, limit *int, offset *int) int
 		Logout                   func(childComplexity int) int
+		MentionSuggestions       func(childComplexity int, search string, limit *int) int
 		MyMusicFiles             func(childComplexity int) int
+		NotificationSettings     func(childComplexity int) int
 		OpenReportsCount         func(childComplexity int) int
 		PhotosCount              func(childComplexity int, id int) int
+		PollVoters               func(childComplexity int, optionID int, limit *int, offset *int) int
 		Refresh                  func(childComplexity int) int
 		ReportedPosts            func(childComplexity int, limit *int, offset *int) int
 		Search                   func(childComplexity int, query string, typeArg *string, limit int, page int) int
 		SearchMessages           func(childComplexity int, userID int, query string, beforeID *int, limit int) int
+		Sessions                 func(childComplexity int) int
 		StoryViewers             func(childComplexity int, id int) int
 		UnreadNotificationsCount func(childComplexity int) int
 		VideoUpload              func(childComplexity int) int
@@ -641,6 +721,8 @@ type ComplexityRoot struct {
 		Description func(childComplexity int) int
 		ID          func(childComplexity int) int
 		Images      func(childComplexity int) int
+		Mentions    func(childComplexity int) int
+		Poll        func(childComplexity int) int
 		User        func(childComplexity int) int
 		Videos      func(childComplexity int) int
 	}
@@ -692,6 +774,7 @@ type ComplexityRoot struct {
 		Feed            func(childComplexity int) int
 		ID              func(childComplexity int) int
 		IsActivated     func(childComplexity int) int
+		IsDeleted       func(childComplexity int) int
 		Login           func(childComplexity int) int
 		RefreshToken    func(childComplexity int) int
 		Status          func(childComplexity int) int
@@ -702,6 +785,17 @@ type ComplexityRoot struct {
 	UserCommunities struct {
 		Items func(childComplexity int) int
 		Total func(childComplexity int) int
+	}
+
+	UserSession struct {
+		Browser      func(childComplexity int) int
+		CreatedAt    func(childComplexity int) int
+		Current      func(childComplexity int) int
+		ID           func(childComplexity int) int
+		IP           func(childComplexity int) int
+		LastActiveAt func(childComplexity int) int
+		Mobile       func(childComplexity int) int
+		Os           func(childComplexity int) int
 	}
 
 	Video struct {
@@ -815,9 +909,12 @@ type MutationResolver interface {
 	RemoveMusic(ctx context.Context, id int) (bool, error)
 	RemoveMyMusic(ctx context.Context, file string) (bool, error)
 	MarkNotificationsRead(ctx context.Context) (bool, error)
+	SetNotificationSetting(ctx context.Context, typeArg string, enabled bool) (*notify.Setting, error)
 	CreatePhoto(ctx context.Context, image graphql.Upload, communityID *int) (*photo.Photo, error)
 	RemovePhoto(ctx context.Context, id int) (bool, error)
 	SavePhoto(ctx context.Context, source string, id int, saved bool) (bool, error)
+	VotePoll(ctx context.Context, pollID int, optionIds []int) (*poll.Poll, error)
+	RetractPollVote(ctx context.Context, pollID int) (*poll.Poll, error)
 	CreatePost(ctx context.Context, post model.CreatePost) (*post.Post, error)
 	RemovePost(ctx context.Context, id int) (*bool, error)
 	EditPost(ctx context.Context, id int, description string) (*post.Post, error)
@@ -828,8 +925,12 @@ type MutationResolver interface {
 	RepostPost(ctx context.Context, id int, comment *string) (*post.Post, error)
 	ViewPosts(ctx context.Context, ids []int) ([]post.Views, error)
 	ResolvePostReports(ctx context.Context, postID int, remove bool) (bool, error)
+	UpdatePrivacy(ctx context.Context, input model.PrivacyInput) (*privacy.Settings, error)
+	BlockUser(ctx context.Context, userID int) (*privacy.Access, error)
+	UnblockUser(ctx context.Context, userID int) (*privacy.Access, error)
 	SetLike(ctx context.Context, id int, liked bool) (*post.LikeState, error)
-	AddComment(ctx context.Context, postID int, text string) (*post.Comment, error)
+	AddComment(ctx context.Context, postID int, text string, replyTo *int) (*post.Comment, error)
+	EditComment(ctx context.Context, id int, text string) (*post.Comment, error)
 	RemoveComment(ctx context.Context, id int) (bool, error)
 	CreateStory(ctx context.Context, image graphql.Upload, text *string, communityID *int) (*story.Story, error)
 	ViewStory(ctx context.Context, id int) (bool, error)
@@ -837,12 +938,14 @@ type MutationResolver interface {
 	Registration(ctx context.Context, user model.Registration) (*model.User, error)
 	Login(ctx context.Context, user model.Login) (*model.User, error)
 	UpdateUser(ctx context.Context, user *model.UpdateUser) (*model.TypeUpdateUser, error)
-	Remove(ctx context.Context) (*bool, error)
 	VerifyEmail(ctx context.Context, token string) (bool, error)
 	ResendVerificationEmail(ctx context.Context) (bool, error)
 	RequestPasswordReset(ctx context.Context, email string) (bool, error)
 	ResetPassword(ctx context.Context, token string, pass string, pass2 string) (bool, error)
 	ChangePassword(ctx context.Context, oldPass string, pass string, pass2 string) (bool, error)
+	EndSession(ctx context.Context, id int) (bool, error)
+	EndOtherSessions(ctx context.Context) (int, error)
+	DeleteAccount(ctx context.Context, pass string) (*time.Time, error)
 	CreateVideo(ctx context.Context, file graphql.Upload, title *string, communityID *int) (*content.Video, error)
 	RemoveVideo(ctx context.Context, id int) (bool, error)
 	SaveVideo(ctx context.Context, id int, saved bool) (bool, error)
@@ -884,6 +987,8 @@ type QueryResolver interface {
 	GetSubscriptions(ctx context.Context, id int, limit *int, offset *int) ([]model.User, error)
 	GetSubscribers(ctx context.Context, id int, limit *int, offset *int) ([]model.User, error)
 	GetFriendState(ctx context.Context, id int) (*friend.State, error)
+	GetPostsByTag(ctx context.Context, tag string, limit int, page int) ([]post.Post, error)
+	MentionSuggestions(ctx context.Context, search string, limit *int) ([]content.Owner, error)
 	GetConversations(ctx context.Context) ([]message.ConversationItem, error)
 	GetMessages(ctx context.Context, userID int, beforeID *int, limit int) ([]message.Message, error)
 	GetPinnedMessages(ctx context.Context, userID int) ([]message.Message, error)
@@ -896,16 +1001,22 @@ type QueryResolver interface {
 	MyMusicFiles(ctx context.Context) ([]string, error)
 	GetNotifications(ctx context.Context, limit int, beforeID *int) ([]notify.Notification, error)
 	UnreadNotificationsCount(ctx context.Context) (int, error)
+	NotificationSettings(ctx context.Context) ([]notify.Setting, error)
 	GetPhotos(ctx context.Context, id int, limit *int, offset *int) ([]photo.Photo, error)
 	PhotosCount(ctx context.Context, id int) (int, error)
 	GetSavedPhotos(ctx context.Context, limit *int, offset *int) ([]photo.Photo, error)
+	PollVoters(ctx context.Context, optionID int, limit *int, offset *int) ([]content.Owner, error)
 	GetPosts(ctx context.Context, limit int, page int) ([]post.Post, error)
 	GetPostsByUser(ctx context.Context, id int, limit int, page int, search *string, kind *string) ([]post.Post, error)
 	GetPost(ctx context.Context, id int) (*post.Post, error)
 	GetBookmarks(ctx context.Context, limit int, page int) ([]post.Post, error)
 	ReportedPosts(ctx context.Context, limit *int, offset *int) ([]post.ReportedPost, error)
 	OpenReportsCount(ctx context.Context) (int, error)
+	GetPrivacy(ctx context.Context) (*privacy.Settings, error)
+	GetProfileAccess(ctx context.Context, id int) (*privacy.Access, error)
+	GetBlacklist(ctx context.Context, limit *int, offset *int) ([]model.User, error)
 	GetComments(ctx context.Context, postID int, limit int, page int) ([]post.Comment, error)
+	GetCommentReplies(ctx context.Context, commentID int, limit int, page int) ([]post.Comment, error)
 	Search(ctx context.Context, query string, typeArg *string, limit int, page int) (*model.SearchResult, error)
 	GetStories(ctx context.Context) ([]story.Group, error)
 	GetCommunityStories(ctx context.Context, id int) ([]story.Story, error)
@@ -914,6 +1025,7 @@ type QueryResolver interface {
 	GetUsers(ctx context.Context, limit *int, offset *int, search *string) ([]model.User, error)
 	Logout(ctx context.Context) (*bool, error)
 	Refresh(ctx context.Context) (*model.RefreshUser, error)
+	Sessions(ctx context.Context) ([]model.UserSession, error)
 	GetVideos(ctx context.Context, id int, limit *int, offset *int) ([]content.Video, error)
 	GetAllVideos(ctx context.Context, limit *int, offset *int) ([]content.Video, error)
 	VideosCount(ctx context.Context, id int) (int, error)
@@ -1596,18 +1708,66 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Comment.Date(childComplexity), true
+	case "Comment.deleted":
+		if e.ComplexityRoot.Comment.Deleted == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Comment.Deleted(childComplexity), true
+	case "Comment.editedAt":
+		if e.ComplexityRoot.Comment.EditedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Comment.EditedAt(childComplexity), true
 	case "Comment.id":
 		if e.ComplexityRoot.Comment.ID == nil {
 			break
 		}
 
 		return e.ComplexityRoot.Comment.ID(childComplexity), true
+	case "Comment.mentions":
+		if e.ComplexityRoot.Comment.Mentions == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Comment.Mentions(childComplexity), true
+	case "Comment.parentId":
+		if e.ComplexityRoot.Comment.ParentID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Comment.ParentID(childComplexity), true
 	case "Comment.postId":
 		if e.ComplexityRoot.Comment.PostID == nil {
 			break
 		}
 
 		return e.ComplexityRoot.Comment.PostID(childComplexity), true
+	case "Comment.replies":
+		if e.ComplexityRoot.Comment.Replies == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Comment.Replies(childComplexity), true
+	case "Comment.repliesCount":
+		if e.ComplexityRoot.Comment.RepliesCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Comment.RepliesCount(childComplexity), true
+	case "Comment.replyTo":
+		if e.ComplexityRoot.Comment.ReplyTo == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Comment.ReplyTo(childComplexity), true
+	case "Comment.rootId":
+		if e.ComplexityRoot.Comment.RootID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Comment.RootID(childComplexity), true
 	case "Comment.text":
 		if e.ComplexityRoot.Comment.Text == nil {
 			break
@@ -2047,6 +2207,19 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.LikeState.LikesCount(childComplexity), true
 
+	case "Mention.login":
+		if e.ComplexityRoot.Mention.Login == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Mention.Login(childComplexity), true
+	case "Mention.user":
+		if e.ComplexityRoot.Mention.User == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Mention.User(childComplexity), true
+
 	case "Message.attachments":
 		if e.ComplexityRoot.Message.Attachments == nil {
 			break
@@ -2264,7 +2437,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Mutation.AddComment(childComplexity, args["postId"].(int), args["text"].(string)), true
+		return e.ComplexityRoot.Mutation.AddComment(childComplexity, args["postId"].(int), args["text"].(string), args["replyTo"].(*int)), true
 	case "Mutation.addDiscussionMessage":
 		if e.ComplexityRoot.Mutation.AddDiscussionMessage == nil {
 			break
@@ -2309,6 +2482,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.BanCommunityMember(childComplexity, args["id"].(int), args["userId"].(int), args["reason"].(*string)), true
+	case "Mutation.blockUser":
+		if e.ComplexityRoot.Mutation.BlockUser == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_blockUser_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.BlockUser(childComplexity, args["userId"].(int)), true
 	case "Mutation.bookmarkPost":
 		if e.ComplexityRoot.Mutation.BookmarkPost == nil {
 			break
@@ -2430,6 +2614,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.CreateWatchParty(childComplexity, args["releaseId"].(int), args["episodeId"].(int)), true
+	case "Mutation.deleteAccount":
+		if e.ComplexityRoot.Mutation.DeleteAccount == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_deleteAccount_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.DeleteAccount(childComplexity, args["pass"].(string)), true
 	case "Mutation.deleteAnimeEpisode":
 		if e.ComplexityRoot.Mutation.DeleteAnimeEpisode == nil {
 			break
@@ -2551,6 +2746,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.EditArticle(childComplexity, args["article"].(model.EditArticle)), true
+	case "Mutation.editComment":
+		if e.ComplexityRoot.Mutation.EditComment == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_editComment_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.EditComment(childComplexity, args["id"].(int), args["text"].(string)), true
 	case "Mutation.editMessage":
 		if e.ComplexityRoot.Mutation.EditMessage == nil {
 			break
@@ -2573,6 +2779,23 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.EditPost(childComplexity, args["id"].(int), args["description"].(string)), true
+	case "Mutation.endOtherSessions":
+		if e.ComplexityRoot.Mutation.EndOtherSessions == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Mutation.EndOtherSessions(childComplexity), true
+	case "Mutation.endSession":
+		if e.ComplexityRoot.Mutation.EndSession == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_endSession_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.EndSession(childComplexity, args["id"].(int)), true
 	case "Mutation.forwardMessage":
 		if e.ComplexityRoot.Mutation.ForwardMessage == nil {
 			break
@@ -2722,12 +2945,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.Registration(childComplexity, args["user"].(model.Registration)), true
-	case "Mutation.remove":
-		if e.ComplexityRoot.Mutation.Remove == nil {
-			break
-		}
-
-		return e.ComplexityRoot.Mutation.Remove(childComplexity), true
 	case "Mutation.removeComment":
 		if e.ComplexityRoot.Mutation.RemoveComment == nil {
 			break
@@ -2899,6 +3116,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.ResolvePostReports(childComplexity, args["postId"].(int), args["remove"].(bool)), true
+	case "Mutation.retractPollVote":
+		if e.ComplexityRoot.Mutation.RetractPollVote == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_retractPollVote_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.RetractPollVote(childComplexity, args["pollId"].(int)), true
 	case "Mutation.reviewSuggestedPost":
 		if e.ComplexityRoot.Mutation.ReviewSuggestedPost == nil {
 			break
@@ -3086,6 +3314,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.SetLike(childComplexity, args["id"].(int), args["liked"].(bool)), true
+	case "Mutation.setNotificationSetting":
+		if e.ComplexityRoot.Mutation.SetNotificationSetting == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_setNotificationSetting_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.SetNotificationSetting(childComplexity, args["type"].(string), args["enabled"].(bool)), true
 	case "Mutation.subscribe":
 		if e.ComplexityRoot.Mutation.Subscribe == nil {
 			break
@@ -3119,6 +3358,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.UnbanCommunityMember(childComplexity, args["id"].(int), args["userId"].(int)), true
+	case "Mutation.unblockUser":
+		if e.ComplexityRoot.Mutation.UnblockUser == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_unblockUser_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.UnblockUser(childComplexity, args["userId"].(int)), true
 	case "Mutation.unsubscribe":
 		if e.ComplexityRoot.Mutation.Unsubscribe == nil {
 			break
@@ -3141,6 +3391,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.UpdateCommunity(childComplexity, args["id"].(int), args["name"].(*string), args["description"].(*string), args["status"].(*string), args["website"].(*string), args["isClosed"].(*bool), args["avatar"].(*graphql.Upload), args["cover"].(*graphql.Upload), args["removeCover"].(*bool)), true
+	case "Mutation.updatePrivacy":
+		if e.ComplexityRoot.Mutation.UpdatePrivacy == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_updatePrivacy_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.UpdatePrivacy(childComplexity, args["input"].(model.PrivacyInput)), true
 	case "Mutation.updateUser":
 		if e.ComplexityRoot.Mutation.UpdateUser == nil {
 			break
@@ -3185,6 +3446,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.ViewStory(childComplexity, args["id"].(int)), true
+	case "Mutation.votePoll":
+		if e.ComplexityRoot.Mutation.VotePoll == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_votePoll_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.VotePoll(childComplexity, args["pollId"].(int), args["optionIds"].([]int)), true
 
 	case "Notification.actor":
 		if e.ComplexityRoot.Notification.Actor == nil {
@@ -3246,6 +3518,19 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Notification.Type(childComplexity), true
+
+	case "NotificationSetting.enabled":
+		if e.ComplexityRoot.NotificationSetting.Enabled == nil {
+			break
+		}
+
+		return e.ComplexityRoot.NotificationSetting.Enabled(childComplexity), true
+	case "NotificationSetting.type":
+		if e.ComplexityRoot.NotificationSetting.Type == nil {
+			break
+		}
+
+		return e.ComplexityRoot.NotificationSetting.Type(childComplexity), true
 
 	case "Owner.avatar":
 		if e.ComplexityRoot.Owner.Avatar == nil {
@@ -3339,6 +3624,86 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.Photo.Vertical(childComplexity), true
 
+	case "Poll.anonymous":
+		if e.ComplexityRoot.Poll.Anonymous == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Poll.Anonymous(childComplexity), true
+	case "Poll.closed":
+		if e.ComplexityRoot.Poll.Closed == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Poll.Closed(childComplexity), true
+	case "Poll.endsAt":
+		if e.ComplexityRoot.Poll.EndsAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Poll.EndsAt(childComplexity), true
+	case "Poll.id":
+		if e.ComplexityRoot.Poll.ID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Poll.ID(childComplexity), true
+	case "Poll.multiple":
+		if e.ComplexityRoot.Poll.Multiple == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Poll.Multiple(childComplexity), true
+	case "Poll.myVotes":
+		if e.ComplexityRoot.Poll.MyVotes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Poll.MyVotes(childComplexity), true
+	case "Poll.options":
+		if e.ComplexityRoot.Poll.Options == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Poll.Options(childComplexity), true
+	case "Poll.postId":
+		if e.ComplexityRoot.Poll.PostID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Poll.PostID(childComplexity), true
+	case "Poll.question":
+		if e.ComplexityRoot.Poll.Question == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Poll.Question(childComplexity), true
+	case "Poll.votersCount":
+		if e.ComplexityRoot.Poll.VotersCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Poll.VotersCount(childComplexity), true
+
+	case "PollOption.id":
+		if e.ComplexityRoot.PollOption.ID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PollOption.ID(childComplexity), true
+	case "PollOption.text":
+		if e.ComplexityRoot.PollOption.Text == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PollOption.Text(childComplexity), true
+	case "PollOption.votes":
+		if e.ComplexityRoot.PollOption.Votes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PollOption.Votes(childComplexity), true
+
 	case "Post.archived":
 		if e.ComplexityRoot.Post.Archived == nil {
 			break
@@ -3411,6 +3776,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Post.LikesCount(childComplexity), true
+	case "Post.mentions":
+		if e.ComplexityRoot.Post.Mentions == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Post.Mentions(childComplexity), true
 	case "Post.music":
 		if e.ComplexityRoot.Post.Music == nil {
 			break
@@ -3423,6 +3794,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Post.Pinned(childComplexity), true
+	case "Post.poll":
+		if e.ComplexityRoot.Post.Poll == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Post.Poll(childComplexity), true
 	case "Post.repostDeleted":
 		if e.ComplexityRoot.Post.RepostDeleted == nil {
 			break
@@ -3565,6 +3942,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.PostViews.Views(childComplexity), true
 
+	case "Presence.hidden":
+		if e.ComplexityRoot.Presence.Hidden == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Presence.Hidden(childComplexity), true
 	case "Presence.lastSeenAt":
 		if e.ComplexityRoot.Presence.LastSeenAt == nil {
 			break
@@ -3577,6 +3960,92 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Presence.Online(childComplexity), true
+
+	case "PrivacySettings.comments":
+		if e.ComplexityRoot.PrivacySettings.Comments == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PrivacySettings.Comments(childComplexity), true
+	case "PrivacySettings.friends":
+		if e.ComplexityRoot.PrivacySettings.Friends == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PrivacySettings.Friends(childComplexity), true
+	case "PrivacySettings.messages":
+		if e.ComplexityRoot.PrivacySettings.Messages == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PrivacySettings.Messages(childComplexity), true
+	case "PrivacySettings.profile":
+		if e.ComplexityRoot.PrivacySettings.Profile == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PrivacySettings.Profile(childComplexity), true
+	case "PrivacySettings.showOnline":
+		if e.ComplexityRoot.PrivacySettings.ShowOnline == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PrivacySettings.ShowOnline(childComplexity), true
+
+	case "ProfileAccess.blocked":
+		if e.ComplexityRoot.ProfileAccess.Blocked == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ProfileAccess.Blocked(childComplexity), true
+	case "ProfileAccess.blockedByMe":
+		if e.ComplexityRoot.ProfileAccess.BlockedByMe == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ProfileAccess.BlockedByMe(childComplexity), true
+	case "ProfileAccess.canBefriend":
+		if e.ComplexityRoot.ProfileAccess.CanBefriend == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ProfileAccess.CanBefriend(childComplexity), true
+	case "ProfileAccess.canComment":
+		if e.ComplexityRoot.ProfileAccess.CanComment == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ProfileAccess.CanComment(childComplexity), true
+	case "ProfileAccess.canMessage":
+		if e.ComplexityRoot.ProfileAccess.CanMessage == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ProfileAccess.CanMessage(childComplexity), true
+	case "ProfileAccess.canSeeFriends":
+		if e.ComplexityRoot.ProfileAccess.CanSeeFriends == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ProfileAccess.CanSeeFriends(childComplexity), true
+	case "ProfileAccess.canView":
+		if e.ComplexityRoot.ProfileAccess.CanView == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ProfileAccess.CanView(childComplexity), true
+	case "ProfileAccess.showOnline":
+		if e.ComplexityRoot.ProfileAccess.ShowOnline == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ProfileAccess.ShowOnline(childComplexity), true
+	case "ProfileAccess.userId":
+		if e.ComplexityRoot.ProfileAccess.UserID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ProfileAccess.UserID(childComplexity), true
 
 	case "Query.adminAnimeEpisodes":
 		if e.ComplexityRoot.Query.AdminAnimeEpisodes == nil {
@@ -3772,6 +4241,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.GetArticle(childComplexity, args["id"].(int)), true
+	case "Query.getBlacklist":
+		if e.ComplexityRoot.Query.GetBlacklist == nil {
+			break
+		}
+
+		args, err := ec.field_Query_getBlacklist_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.GetBlacklist(childComplexity, args["limit"].(*int), args["offset"].(*int)), true
 	case "Query.getBookmarks":
 		if e.ComplexityRoot.Query.GetBookmarks == nil {
 			break
@@ -3783,6 +4263,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.GetBookmarks(childComplexity, args["limit"].(int), args["page"].(int)), true
+	case "Query.getCommentReplies":
+		if e.ComplexityRoot.Query.GetCommentReplies == nil {
+			break
+		}
+
+		args, err := ec.field_Query_getCommentReplies_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.GetCommentReplies(childComplexity, args["commentId"].(int), args["limit"].(int), args["page"].(int)), true
 	case "Query.getComments":
 		if e.ComplexityRoot.Query.GetComments == nil {
 			break
@@ -4064,6 +4555,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.GetPosts(childComplexity, args["limit"].(int), args["page"].(int)), true
+	case "Query.getPostsByTag":
+		if e.ComplexityRoot.Query.GetPostsByTag == nil {
+			break
+		}
+
+		args, err := ec.field_Query_getPostsByTag_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.GetPostsByTag(childComplexity, args["tag"].(string), args["limit"].(int), args["page"].(int)), true
 	case "Query.getPostsByUser":
 		if e.ComplexityRoot.Query.GetPostsByUser == nil {
 			break
@@ -4086,6 +4588,23 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.GetPresence(childComplexity, args["userId"].(int)), true
+	case "Query.getPrivacy":
+		if e.ComplexityRoot.Query.GetPrivacy == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.GetPrivacy(childComplexity), true
+	case "Query.getProfileAccess":
+		if e.ComplexityRoot.Query.GetProfileAccess == nil {
+			break
+		}
+
+		args, err := ec.field_Query_getProfileAccess_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.GetProfileAccess(childComplexity, args["id"].(int)), true
 	case "Query.getSavedPhotos":
 		if e.ComplexityRoot.Query.GetSavedPhotos == nil {
 			break
@@ -4198,12 +4717,29 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.Logout(childComplexity), true
+	case "Query.mentionSuggestions":
+		if e.ComplexityRoot.Query.MentionSuggestions == nil {
+			break
+		}
+
+		args, err := ec.field_Query_mentionSuggestions_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.MentionSuggestions(childComplexity, args["search"].(string), args["limit"].(*int)), true
 	case "Query.myMusicFiles":
 		if e.ComplexityRoot.Query.MyMusicFiles == nil {
 			break
 		}
 
 		return e.ComplexityRoot.Query.MyMusicFiles(childComplexity), true
+	case "Query.notificationSettings":
+		if e.ComplexityRoot.Query.NotificationSettings == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.NotificationSettings(childComplexity), true
 	case "Query.openReportsCount":
 		if e.ComplexityRoot.Query.OpenReportsCount == nil {
 			break
@@ -4221,6 +4757,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.PhotosCount(childComplexity, args["id"].(int)), true
+	case "Query.pollVoters":
+		if e.ComplexityRoot.Query.PollVoters == nil {
+			break
+		}
+
+		args, err := ec.field_Query_pollVoters_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.PollVoters(childComplexity, args["optionId"].(int), args["limit"].(*int), args["offset"].(*int)), true
 	case "Query.refresh":
 		if e.ComplexityRoot.Query.Refresh == nil {
 			break
@@ -4260,6 +4807,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.SearchMessages(childComplexity, args["userId"].(int), args["query"].(string), args["beforeId"].(*int), args["limit"].(int)), true
+	case "Query.sessions":
+		if e.ComplexityRoot.Query.Sessions == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.Sessions(childComplexity), true
 	case "Query.storyViewers":
 		if e.ComplexityRoot.Query.StoryViewers == nil {
 			break
@@ -4423,6 +4976,18 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.RepostSource.Images(childComplexity), true
+	case "RepostSource.mentions":
+		if e.ComplexityRoot.RepostSource.Mentions == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RepostSource.Mentions(childComplexity), true
+	case "RepostSource.poll":
+		if e.ComplexityRoot.RepostSource.Poll == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RepostSource.Poll(childComplexity), true
 	case "RepostSource.user":
 		if e.ComplexityRoot.RepostSource.User == nil {
 			break
@@ -4644,6 +5209,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.User.IsActivated(childComplexity), true
+	case "User.isDeleted":
+		if e.ComplexityRoot.User.IsDeleted == nil {
+			break
+		}
+
+		return e.ComplexityRoot.User.IsDeleted(childComplexity), true
 	case "User.login":
 		if e.ComplexityRoot.User.Login == nil {
 			break
@@ -4687,6 +5258,55 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.UserCommunities.Total(childComplexity), true
+
+	case "UserSession.browser":
+		if e.ComplexityRoot.UserSession.Browser == nil {
+			break
+		}
+
+		return e.ComplexityRoot.UserSession.Browser(childComplexity), true
+	case "UserSession.createdAt":
+		if e.ComplexityRoot.UserSession.CreatedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.UserSession.CreatedAt(childComplexity), true
+	case "UserSession.current":
+		if e.ComplexityRoot.UserSession.Current == nil {
+			break
+		}
+
+		return e.ComplexityRoot.UserSession.Current(childComplexity), true
+	case "UserSession.id":
+		if e.ComplexityRoot.UserSession.ID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.UserSession.ID(childComplexity), true
+	case "UserSession.ip":
+		if e.ComplexityRoot.UserSession.IP == nil {
+			break
+		}
+
+		return e.ComplexityRoot.UserSession.IP(childComplexity), true
+	case "UserSession.lastActiveAt":
+		if e.ComplexityRoot.UserSession.LastActiveAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.UserSession.LastActiveAt(childComplexity), true
+	case "UserSession.mobile":
+		if e.ComplexityRoot.UserSession.Mobile == nil {
+			break
+		}
+
+		return e.ComplexityRoot.UserSession.Mobile(childComplexity), true
+	case "UserSession.os":
+		if e.ComplexityRoot.UserSession.Os == nil {
+			break
+		}
+
+		return e.ComplexityRoot.UserSession.Os(childComplexity), true
 
 	case "Video.date":
 		if e.ComplexityRoot.Video.Date == nil {
@@ -4906,6 +5526,8 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 			graphql.NewInputUnmarshaler("CreatePost", ec.unmarshalInputCreatePost),
 			graphql.NewInputUnmarshaler("EditArticle", ec.unmarshalInputEditArticle),
 			graphql.NewInputUnmarshaler("Login", ec.unmarshalInputLogin),
+			graphql.NewInputUnmarshaler("PollInput", ec.unmarshalInputPollInput),
+			graphql.NewInputUnmarshaler("PrivacyInput", ec.unmarshalInputPrivacyInput),
 			graphql.NewInputUnmarshaler("Registration", ec.unmarshalInputRegistration),
 			graphql.NewInputUnmarshaler("UpdateUser", ec.unmarshalInputUpdateUser),
 		)
@@ -5594,6 +6216,31 @@ extend type Mutation {
   unsubscribe(userId: Int!): FriendState!
 }
 `, BuiltIn: false},
+	{Name: "../schema/mention.graphqls", Input: `# Упоминания @логин и хэштеги #тег (internal/post/marks.go, mentions.go).
+
+"Упоминание в тексте: логин, как он написан (в нижнем регистре), и кто это. Ссылкой в тексте становятся только эти @логины"
+type Mention {
+  login: String!
+  user: Owner!
+}
+
+extend type Post {
+  mentions: [Mention!]!
+}
+extend type RepostSource {
+  mentions: [Mention!]!
+}
+extend type Comment {
+  mentions: [Mention!]!
+}
+
+extend type Query {
+  "Записи с хэштегом (без #, регистр не важен), новые сверху. Права — как в общей ленте: без архива и предложенных, записи закрытых сообществ — только участникам"
+  getPostsByTag(tag: String!, limit: Int!, page: Int!): [Post!]!
+  "Подсказка при наборе @: люди, чей логин начинается с search, друзья первыми; пустой search — друзья"
+  mentionSuggestions(search: String!, limit: Int): [Owner!]!
+}
+`, BuiltIn: false},
 	{Name: "../schema/message.graphqls", Input: `extend type Query {
   "Диалоги текущего пользователя, свежие сверху"
   getConversations: [ConversationItem!]!
@@ -5634,6 +6281,8 @@ extend type Mutation {
 type Presence {
   online: Boolean!
   lastSeenAt: Date
+  "Человек скрыл, когда бывает в сети: показывать «был недавно»"
+  hidden: Boolean!
 }
 type MessageReaction {
   userId: Int!
@@ -5732,12 +6381,16 @@ type Owner {
   "Уведомления текущего пользователя, новые сверху; beforeId — подгрузка более старых"
   getNotifications(limit: Int!, beforeId: Int): [Notification!]!
   unreadNotificationsCount: Int!
+  "Настройки уведомлений: включён ли каждый вид (по умолчанию все включены)"
+  notificationSettings: [NotificationSetting!]!
 }
 extend type Mutation {
   "Отметить все уведомления прочитанными"
   markNotificationsRead: Boolean!
+  "Включить или выключить вид уведомлений; выключенный не создаётся и не приходит по сокету"
+  setNotificationSetting(type: String!, enabled: Boolean!): NotificationSetting!
 }
-"type: like | comment | track | repost | episode. text: фрагмент комментария или название трека"
+"type: like | comment | reply | track | repost | episode | mention | community_request | community_suggest | community_accept | community_invite. text: фрагмент комментария или название трека (для mention — фрагмент записи или комментария)"
 type Notification {
   id: Int!
   type: String!
@@ -5751,6 +6404,11 @@ type Notification {
   releaseId: Int
   episodeId: Int
   actor: Owner!
+}
+"Вид уведомлений (type как у Notification) и включён ли он"
+type NotificationSetting {
+  type: String!
+  enabled: Boolean!
 }
 `, BuiltIn: false},
 	{Name: "../schema/photo.graphqls", Input: `# Фотография профиля: из поста или из отдельного альбома. Пути без расширения, клиент добавляет .webp
@@ -5790,6 +6448,70 @@ extend type Mutation {
   removePhoto(id: Int!): Boolean!
   "Сохранить чужое фото (source: POST | ALBUM) или убрать его из сохранённых"
   savePhoto(source: String!, id: Int!, saved: Boolean!): Boolean!
+}
+`, BuiltIn: false},
+	{Name: "../schema/poll.graphqls", Input: `# Опросы в записях (модуль poll)
+
+"Опрос записи: до голосования — варианты, после — итоги"
+type Poll {
+  id: Int!
+  postId: Int!
+  question: String!
+  "Голоса скрыты: список проголосовавших за вариант недоступен"
+  anonymous: Boolean!
+  "Можно выбрать несколько вариантов"
+  multiple: Boolean!
+  "Когда опрос закрывается; null — бессрочный"
+  endsAt: Date
+  "Опрос завершён: голосовать и отменять голос нельзя"
+  closed: Boolean!
+  "Сколько человек проголосовало"
+  votersCount: Int!
+  "Варианты, выбранные текущим пользователем; пусто — не голосовал"
+  myVotes: [Int!]!
+  options: [PollOption!]!
+}
+
+type PollOption {
+  id: Int!
+  text: String!
+  votes: Int!
+}
+
+input PollInput {
+  question: String!
+  "От 2 до 10 вариантов; пустые отбрасываются"
+  options: [String!]!
+  anonymous: Boolean
+  multiple: Boolean
+  "Дата окончания (мс); null — бессрочный"
+  endsAt: Date
+}
+
+extend input CreatePost {
+  "Опрос в записи"
+  poll: PollInput
+}
+
+extend type Post {
+  "Опрос записи; null, если его нет"
+  poll: Poll
+}
+
+extend type RepostSource {
+  poll: Poll
+}
+
+extend type Query {
+  "Кто голосовал за вариант (только в открытом опросе)"
+  pollVoters(optionId: Int!, limit: Int, offset: Int): [Owner!]!
+}
+
+extend type Mutation {
+  "Голос: в опросе с одним ответом — ровно один вариант. Переголосовать — сначала отменить голос"
+  votePoll(pollId: Int!, optionIds: [Int!]!): Poll!
+  "Отменить свой голос, пока опрос не закрыт"
+  retractPollVote(pollId: Int!): Poll!
 }
 `, BuiltIn: false},
 	{Name: "../schema/post.graphqls", Input: `extend type Query {
@@ -5923,13 +6645,72 @@ extend type Mutation {
   resolvePostReports(postId: Int!, remove: Boolean!): Boolean!
 }
 `, BuiltIn: false},
+	{Name: "../schema/privacy.graphqls", Input: `# Чёрный список и приватность. Значения правил: all — все, friends — друзья, nobody — никто.
+type PrivacySettings {
+  "Кто видит страницу и записи: all | friends"
+  profile: String!
+  "Кто видит списки друзей и подписок: all | friends | nobody"
+  friends: String!
+  "Кто может писать в личку: all | friends | nobody"
+  messages: String!
+  "Кто может комментировать записи: all | friends | nobody"
+  comments: String!
+  "Показывать «в сети» и время визита; если нет — другие видят «был недавно»"
+  showOnline: Boolean!
+}
+
+input PrivacyInput {
+  profile: String
+  friends: String
+  messages: String
+  comments: String
+  showOnline: Boolean
+}
+
+"Что текущий зритель может на странице человека"
+type ProfileAccess {
+  userId: Int!
+  "Владелец добавил зрителя в чёрный список: вместо страницы — «Пользователь ограничил доступ»"
+  blocked: Boolean!
+  "Зритель добавил владельца в чёрный список"
+  blockedByMe: Boolean!
+  "Видны страница и записи (иначе — закрытый профиль)"
+  canView: Boolean!
+  canSeeFriends: Boolean!
+  canMessage: Boolean!
+  canComment: Boolean!
+  canBefriend: Boolean!
+  showOnline: Boolean!
+}
+
+extend type Query {
+  "Свои настройки приватности"
+  getPrivacy: PrivacySettings!
+  getProfileAccess(id: Int!): ProfileAccess!
+  "Свой чёрный список, недавно добавленные первыми"
+  getBlacklist(limit: Int, offset: Int): [User!]!
+}
+
+extend type Mutation {
+  updatePrivacy(input: PrivacyInput!): PrivacySettings!
+  "Заблокировать: разрывает дружбу и подписки в обе стороны"
+  blockUser(userId: Int!): ProfileAccess!
+  unblockUser(userId: Int!): ProfileAccess!
+}
+`, BuiltIn: false},
 	{Name: "../schema/reaction.graphqls", Input: `extend type Query {
+  "Корневые комментарии записи, новые сверху; у каждого — первые ответы ветки (replies) и их число"
   getComments(postId: Int!, limit: Int!, page: Int!): [Comment!]
+  "Ответы ветки корневого комментария, старые первыми"
+  getCommentReplies(commentId: Int!, limit: Int!, page: Int!): [Comment!]
 }
 extend type Mutation {
   "Поставить (liked: true) или снять (false) лайк. Повторный вызов безопасен"
   setLike(id: Int!, liked: Boolean!): LikeState!
-  addComment(postId: Int!, text: String!): Comment!
+  "replyTo — комментарий, на который отвечают: ответ встаёт в его ветку, автор получает уведомление"
+  addComment(postId: Int!, text: String!, replyTo: Int): Comment!
+  "Правка своего комментария (только автор)"
+  editComment(id: Int!, text: String!): Comment!
   removeComment(id: Int!): Boolean!
 }
 type LikeState {
@@ -5941,7 +6722,21 @@ type Comment {
   text: String
   date: Date
   postId: Int
+  "Автор; null у удалённого комментария"
   user: Owner
+  "Корневой комментарий ветки; null у корневых"
+  rootId: Int
+  "Комментарий, на который ответили"
+  parentId: Int
+  "Кому ответили («имя → имя»)"
+  replyTo: Owner
+  editedAt: Date
+  "Удалён, но в ветке остались ответы: показывается «Комментарий удалён»"
+  deleted: Boolean!
+  "Число ответов в ветке (у корневых)"
+  repliesCount: Int!
+  "Первые ответы ветки (у корневых в getComments)"
+  replies: [Comment!]
 }
 `, BuiltIn: false},
 	{Name: "../schema/scalars.graphqls", Input: `scalar Date
@@ -6006,12 +6801,13 @@ type Story {
   getUsers(limit: Int, offset: Int, search: String): [User!]!
   logout: Boolean
   refresh: RefreshUser
+  "Активные сеансы текущего пользователя: текущий первым"
+  sessions: [UserSession!]!
 }
 extend type Mutation {
   registration(user: Registration!): User
   login(user: Login!): User
   updateUser(user: UpdateUser): typeUpdateUser
-  remove: Boolean
   "Переход по одноразовой ссылке из письма (24 часа)"
   verifyEmail(token: String!): Boolean!
   "Отправить письмо с подтверждением ещё раз (с лимитом)"
@@ -6022,6 +6818,29 @@ extend type Mutation {
   resetPassword(token: String!, pass: String!, pass2: String!): Boolean!
   "Смена пароля из настроек; завершает все сессии, кроме текущей"
   changePassword(oldPass: String!, pass: String!, pass2: String!): Boolean!
+  "Завершить один из своих сеансов (кроме текущего)"
+  endSession(id: Int!): Boolean!
+  "Завершить все сеансы, кроме текущего; ответ — сколько завершено"
+  endOtherSessions: Int!
+  """
+  Удалить свой аккаунт (нужен пароль). Все сеансы завершаются, страница сразу скрыта.
+  7 дней удаление можно отменить, войдя снова; потом данные стираются. Ответ — когда сотрутся данные
+  """
+  deleteAccount(pass: String!): Date!
+}
+"Вход в аккаунт с одного устройства"
+type UserSession {
+  id: Int!
+  "Браузер с версией, например «Chrome 120»"
+  browser: String!
+  "Система или устройство, например «Windows» или «iPhone, iOS 17»"
+  os: String!
+  mobile: Boolean!
+  "Адрес с замаскированным концом: 93.184.*.*"
+  ip: String!
+  createdAt: Date!
+  lastActiveAt: Date!
+  current: Boolean!
 }
 type RefreshUser {
   id: Int!
@@ -6050,6 +6869,8 @@ type User {
   refreshToken: String
   feed: Feed
   backgroundImage: String
+  "Страница удалена: вместо имени — «Удалённый пользователь», данных нет"
+  isDeleted: Boolean!
 }
 
 type Feed {
@@ -6466,6 +7287,22 @@ func (ec *executionContext) childFields_Comment(ctx context.Context, field graph
 		return ec.fieldContext_Comment_postId(ctx, field)
 	case "user":
 		return ec.fieldContext_Comment_user(ctx, field)
+	case "rootId":
+		return ec.fieldContext_Comment_rootId(ctx, field)
+	case "parentId":
+		return ec.fieldContext_Comment_parentId(ctx, field)
+	case "replyTo":
+		return ec.fieldContext_Comment_replyTo(ctx, field)
+	case "editedAt":
+		return ec.fieldContext_Comment_editedAt(ctx, field)
+	case "deleted":
+		return ec.fieldContext_Comment_deleted(ctx, field)
+	case "repliesCount":
+		return ec.fieldContext_Comment_repliesCount(ctx, field)
+	case "replies":
+		return ec.fieldContext_Comment_replies(ctx, field)
+	case "mentions":
+		return ec.fieldContext_Comment_mentions(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type Comment", field.Name)
 }
@@ -6680,6 +7517,16 @@ func (ec *executionContext) childFields_LikeState(ctx context.Context, field gra
 	return nil, fmt.Errorf("no field named %q was found under type LikeState", field.Name)
 }
 
+func (ec *executionContext) childFields_Mention(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "login":
+		return ec.fieldContext_Mention_login(ctx, field)
+	case "user":
+		return ec.fieldContext_Mention_user(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type Mention", field.Name)
+}
+
 func (ec *executionContext) childFields_Message(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "id":
@@ -6794,6 +7641,16 @@ func (ec *executionContext) childFields_Notification(ctx context.Context, field 
 	return nil, fmt.Errorf("no field named %q was found under type Notification", field.Name)
 }
 
+func (ec *executionContext) childFields_NotificationSetting(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "type":
+		return ec.fieldContext_NotificationSetting_type(ctx, field)
+	case "enabled":
+		return ec.fieldContext_NotificationSetting_enabled(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type NotificationSetting", field.Name)
+}
+
 func (ec *executionContext) childFields_Owner(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "id":
@@ -6834,6 +7691,44 @@ func (ec *executionContext) childFields_Photo(ctx context.Context, field graphql
 		return ec.fieldContext_Photo_savedAt(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type Photo", field.Name)
+}
+
+func (ec *executionContext) childFields_Poll(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "id":
+		return ec.fieldContext_Poll_id(ctx, field)
+	case "postId":
+		return ec.fieldContext_Poll_postId(ctx, field)
+	case "question":
+		return ec.fieldContext_Poll_question(ctx, field)
+	case "anonymous":
+		return ec.fieldContext_Poll_anonymous(ctx, field)
+	case "multiple":
+		return ec.fieldContext_Poll_multiple(ctx, field)
+	case "endsAt":
+		return ec.fieldContext_Poll_endsAt(ctx, field)
+	case "closed":
+		return ec.fieldContext_Poll_closed(ctx, field)
+	case "votersCount":
+		return ec.fieldContext_Poll_votersCount(ctx, field)
+	case "myVotes":
+		return ec.fieldContext_Poll_myVotes(ctx, field)
+	case "options":
+		return ec.fieldContext_Poll_options(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type Poll", field.Name)
+}
+
+func (ec *executionContext) childFields_PollOption(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "id":
+		return ec.fieldContext_PollOption_id(ctx, field)
+	case "text":
+		return ec.fieldContext_PollOption_text(ctx, field)
+	case "votes":
+		return ec.fieldContext_PollOption_votes(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type PollOption", field.Name)
 }
 
 func (ec *executionContext) childFields_Post(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -6878,6 +7773,10 @@ func (ec *executionContext) childFields_Post(ctx context.Context, field graphql.
 		return ec.fieldContext_Post_music(ctx, field)
 	case "community":
 		return ec.fieldContext_Post_community(ctx, field)
+	case "mentions":
+		return ec.fieldContext_Post_mentions(ctx, field)
+	case "poll":
+		return ec.fieldContext_Post_poll(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type Post", field.Name)
 }
@@ -6940,8 +7839,50 @@ func (ec *executionContext) childFields_Presence(ctx context.Context, field grap
 		return ec.fieldContext_Presence_online(ctx, field)
 	case "lastSeenAt":
 		return ec.fieldContext_Presence_lastSeenAt(ctx, field)
+	case "hidden":
+		return ec.fieldContext_Presence_hidden(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type Presence", field.Name)
+}
+
+func (ec *executionContext) childFields_PrivacySettings(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "profile":
+		return ec.fieldContext_PrivacySettings_profile(ctx, field)
+	case "friends":
+		return ec.fieldContext_PrivacySettings_friends(ctx, field)
+	case "messages":
+		return ec.fieldContext_PrivacySettings_messages(ctx, field)
+	case "comments":
+		return ec.fieldContext_PrivacySettings_comments(ctx, field)
+	case "showOnline":
+		return ec.fieldContext_PrivacySettings_showOnline(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type PrivacySettings", field.Name)
+}
+
+func (ec *executionContext) childFields_ProfileAccess(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "userId":
+		return ec.fieldContext_ProfileAccess_userId(ctx, field)
+	case "blocked":
+		return ec.fieldContext_ProfileAccess_blocked(ctx, field)
+	case "blockedByMe":
+		return ec.fieldContext_ProfileAccess_blockedByMe(ctx, field)
+	case "canView":
+		return ec.fieldContext_ProfileAccess_canView(ctx, field)
+	case "canSeeFriends":
+		return ec.fieldContext_ProfileAccess_canSeeFriends(ctx, field)
+	case "canMessage":
+		return ec.fieldContext_ProfileAccess_canMessage(ctx, field)
+	case "canComment":
+		return ec.fieldContext_ProfileAccess_canComment(ctx, field)
+	case "canBefriend":
+		return ec.fieldContext_ProfileAccess_canBefriend(ctx, field)
+	case "showOnline":
+		return ec.fieldContext_ProfileAccess_showOnline(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type ProfileAccess", field.Name)
 }
 
 func (ec *executionContext) childFields_RefreshUser(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -7006,6 +7947,10 @@ func (ec *executionContext) childFields_RepostSource(ctx context.Context, field 
 		return ec.fieldContext_RepostSource_images(ctx, field)
 	case "videos":
 		return ec.fieldContext_RepostSource_videos(ctx, field)
+	case "mentions":
+		return ec.fieldContext_RepostSource_mentions(ctx, field)
+	case "poll":
+		return ec.fieldContext_RepostSource_poll(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type RepostSource", field.Name)
 }
@@ -7114,6 +8059,8 @@ func (ec *executionContext) childFields_User(ctx context.Context, field graphql.
 		return ec.fieldContext_User_feed(ctx, field)
 	case "backgroundImage":
 		return ec.fieldContext_User_backgroundImage(ctx, field)
+	case "isDeleted":
+		return ec.fieldContext_User_isDeleted(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type User", field.Name)
 }
@@ -7126,6 +8073,28 @@ func (ec *executionContext) childFields_UserCommunities(ctx context.Context, fie
 		return ec.fieldContext_UserCommunities_items(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type UserCommunities", field.Name)
+}
+
+func (ec *executionContext) childFields_UserSession(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "id":
+		return ec.fieldContext_UserSession_id(ctx, field)
+	case "browser":
+		return ec.fieldContext_UserSession_browser(ctx, field)
+	case "os":
+		return ec.fieldContext_UserSession_os(ctx, field)
+	case "mobile":
+		return ec.fieldContext_UserSession_mobile(ctx, field)
+	case "ip":
+		return ec.fieldContext_UserSession_ip(ctx, field)
+	case "createdAt":
+		return ec.fieldContext_UserSession_createdAt(ctx, field)
+	case "lastActiveAt":
+		return ec.fieldContext_UserSession_lastActiveAt(ctx, field)
+	case "current":
+		return ec.fieldContext_UserSession_current(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type UserSession", field.Name)
 }
 
 func (ec *executionContext) childFields_Video(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -7381,6 +8350,14 @@ func (ec *executionContext) field_Mutation_addComment_args(ctx context.Context, 
 		return nil, err
 	}
 	args["text"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "replyTo",
+		func(ctx context.Context, v any) (*int, error) {
+			return ec.unmarshalOInt2ᚖint(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["replyTo"] = arg2
 	return args, nil
 }
 
@@ -7469,6 +8446,20 @@ func (ec *executionContext) field_Mutation_banCommunityMember_args(ctx context.C
 		return nil, err
 	}
 	args["reason"] = arg2
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_blockUser_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "userId",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["userId"] = arg0
 	return args, nil
 }
 
@@ -7738,6 +8729,20 @@ func (ec *executionContext) field_Mutation_createWatchParty_args(ctx context.Con
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_deleteAccount_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "pass",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["pass"] = arg0
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_deleteAnimeEpisodeComment_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -7916,6 +8921,28 @@ func (ec *executionContext) field_Mutation_editArticle_args(ctx context.Context,
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_editComment_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "text",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["text"] = arg1
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_editMessage_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -7957,6 +8984,20 @@ func (ec *executionContext) field_Mutation_editPost_args(ctx context.Context, ra
 		return nil, err
 	}
 	args["description"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_endSession_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
 	return args, nil
 }
 
@@ -8456,6 +9497,20 @@ func (ec *executionContext) field_Mutation_resolvePostReports_args(ctx context.C
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_retractPollVote_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "pollId",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["pollId"] = arg0
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_reviewSuggestedPost_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -8862,6 +9917,28 @@ func (ec *executionContext) field_Mutation_setLike_args(ctx context.Context, raw
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_setNotificationSetting_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "type",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["type"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "enabled",
+		func(ctx context.Context, v any) (bool, error) {
+			return ec.unmarshalNBoolean2bool(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["enabled"] = arg1
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_subscribe_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -8933,6 +10010,20 @@ func (ec *executionContext) field_Mutation_unbanCommunityMember_args(ctx context
 		return nil, err
 	}
 	args["userId"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_unblockUser_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "userId",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["userId"] = arg0
 	return args, nil
 }
 
@@ -9028,6 +10119,20 @@ func (ec *executionContext) field_Mutation_updateCommunity_args(ctx context.Cont
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_updatePrivacy_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
+		func(ctx context.Context, v any) (model.PrivacyInput, error) {
+			return ec.unmarshalNPrivacyInput2anidaleᚋgraphᚋmodelᚐPrivacyInput(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["input"] = arg0
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_updateUser_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -9081,6 +10186,28 @@ func (ec *executionContext) field_Mutation_viewStory_args(ctx context.Context, r
 		return nil, err
 	}
 	args["id"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_votePoll_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "pollId",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["pollId"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "optionIds",
+		func(ctx context.Context, v any) ([]int, error) {
+			return ec.unmarshalNInt2ᚕintᚄ(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["optionIds"] = arg1
 	return args, nil
 }
 
@@ -9434,6 +10561,28 @@ func (ec *executionContext) field_Query_getArticle_args(ctx context.Context, raw
 	return args, nil
 }
 
+func (ec *executionContext) field_Query_getBlacklist_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "limit",
+		func(ctx context.Context, v any) (*int, error) {
+			return ec.unmarshalOInt2ᚖint(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["limit"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "offset",
+		func(ctx context.Context, v any) (*int, error) {
+			return ec.unmarshalOInt2ᚖint(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["offset"] = arg1
+	return args, nil
+}
+
 func (ec *executionContext) field_Query_getBookmarks_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -9453,6 +10602,36 @@ func (ec *executionContext) field_Query_getBookmarks_args(ctx context.Context, r
 		return nil, err
 	}
 	args["page"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_getCommentReplies_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "commentId",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["commentId"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "limit",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["limit"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "page",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["page"] = arg2
 	return args, nil
 }
 
@@ -10056,6 +11235,36 @@ func (ec *executionContext) field_Query_getPost_args(ctx context.Context, rawArg
 	return args, nil
 }
 
+func (ec *executionContext) field_Query_getPostsByTag_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "tag",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["tag"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "limit",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["limit"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "page",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["page"] = arg2
+	return args, nil
+}
+
 func (ec *executionContext) field_Query_getPostsByUser_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -10135,6 +11344,20 @@ func (ec *executionContext) field_Query_getPresence_args(ctx context.Context, ra
 		return nil, err
 	}
 	args["userId"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_getProfileAccess_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
 	return args, nil
 }
 
@@ -10368,6 +11591,28 @@ func (ec *executionContext) field_Query_getVideos_args(ctx context.Context, rawA
 	return args, nil
 }
 
+func (ec *executionContext) field_Query_mentionSuggestions_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "search",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["search"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "limit",
+		func(ctx context.Context, v any) (*int, error) {
+			return ec.unmarshalOInt2ᚖint(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["limit"] = arg1
+	return args, nil
+}
+
 func (ec *executionContext) field_Query_photosCount_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -10379,6 +11624,36 @@ func (ec *executionContext) field_Query_photosCount_args(ctx context.Context, ra
 		return nil, err
 	}
 	args["id"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_pollVoters_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "optionId",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["optionId"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "limit",
+		func(ctx context.Context, v any) (*int, error) {
+			return ec.unmarshalOInt2ᚖint(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["limit"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "offset",
+		func(ctx context.Context, v any) (*int, error) {
+			return ec.unmarshalOInt2ᚖint(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["offset"] = arg2
 	return args, nil
 }
 
@@ -13345,6 +14620,217 @@ func (ec *executionContext) fieldContext_Comment_user(_ context.Context, field g
 	return fc, nil
 }
 
+func (ec *executionContext) _Comment_rootId(ctx context.Context, field graphql.CollectedField, obj *post.Comment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Comment_rootId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RootID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *int) graphql.Marshaler {
+			return ec.marshalOInt2ᚖint(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Comment_rootId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Comment", field, false, false, "Int")
+}
+
+func (ec *executionContext) _Comment_parentId(ctx context.Context, field graphql.CollectedField, obj *post.Comment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Comment_parentId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ParentID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *int) graphql.Marshaler {
+			return ec.marshalOInt2ᚖint(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Comment_parentId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Comment", field, false, false, "Int")
+}
+
+func (ec *executionContext) _Comment_replyTo(ctx context.Context, field graphql.CollectedField, obj *post.Comment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Comment_replyTo(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ReplyTo, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *content.Owner) graphql.Marshaler {
+			return ec.marshalOOwner2ᚖanidaleᚋinternalᚋcontentᚐOwner(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Comment_replyTo(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Comment",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Owner(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Comment_editedAt(ctx context.Context, field graphql.CollectedField, obj *post.Comment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Comment_editedAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.EditedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalODate2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Comment_editedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Comment", field, false, false, "Date")
+}
+
+func (ec *executionContext) _Comment_deleted(ctx context.Context, field graphql.CollectedField, obj *post.Comment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Comment_deleted(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Deleted, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Comment_deleted(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Comment", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _Comment_repliesCount(ctx context.Context, field graphql.CollectedField, obj *post.Comment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Comment_repliesCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RepliesCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Comment_repliesCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Comment", field, false, false, "Int")
+}
+
+func (ec *executionContext) _Comment_replies(ctx context.Context, field graphql.CollectedField, obj *post.Comment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Comment_replies(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Replies, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []post.Comment) graphql.Marshaler {
+			return ec.marshalOComment2ᚕanidaleᚋinternalᚋpostᚐCommentᚄ(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Comment_replies(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Comment",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Comment(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Comment_mentions(ctx context.Context, field graphql.CollectedField, obj *post.Comment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Comment_mentions(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Mentions, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []post.Mention) graphql.Marshaler {
+			return ec.marshalNMention2ᚕanidaleᚋinternalᚋpostᚐMentionᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Comment_mentions(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Comment",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Mention(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Community_id(ctx context.Context, field graphql.CollectedField, obj *community.Community) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -15020,6 +16506,61 @@ func (ec *executionContext) _LikeState_likesCount(ctx context.Context, field gra
 }
 func (ec *executionContext) fieldContext_LikeState_likesCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("LikeState", field, false, false, "Int")
+}
+
+func (ec *executionContext) _Mention_login(ctx context.Context, field graphql.CollectedField, obj *post.Mention) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mention_login(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Login, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mention_login(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Mention", field, false, false, "String")
+}
+
+func (ec *executionContext) _Mention_user(ctx context.Context, field graphql.CollectedField, obj *post.Mention) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mention_user(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.User, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v content.Owner) graphql.Marshaler {
+			return ec.marshalNOwner2anidaleᚋinternalᚋcontentᚐOwner(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mention_user(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mention",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Owner(ctx, field)
+		},
+	}
+	return fc, nil
 }
 
 func (ec *executionContext) _Message_id(ctx context.Context, field graphql.CollectedField, obj *message.Message) (ret graphql.Marshaler) {
@@ -18237,6 +19778,50 @@ func (ec *executionContext) fieldContext_Mutation_markNotificationsRead(_ contex
 	return graphql.NewScalarFieldContext("Mutation", field, true, true, "Boolean")
 }
 
+func (ec *executionContext) _Mutation_setNotificationSetting(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_setNotificationSetting(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().SetNotificationSetting(ctx, fc.Args["type"].(string), fc.Args["enabled"].(bool))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *notify.Setting) graphql.Marshaler {
+			return ec.marshalNNotificationSetting2ᚖanidaleᚋinternalᚋnotifyᚐSetting(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_setNotificationSetting(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_NotificationSetting(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_setNotificationSetting_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Mutation_createPhoto(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -18363,6 +19948,94 @@ func (ec *executionContext) fieldContext_Mutation_savePhoto(ctx context.Context,
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Mutation_savePhoto_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_votePoll(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_votePoll(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().VotePoll(ctx, fc.Args["pollId"].(int), fc.Args["optionIds"].([]int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *poll.Poll) graphql.Marshaler {
+			return ec.marshalNPoll2ᚖanidaleᚋinternalᚋpollᚐPoll(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_votePoll(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Poll(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_votePoll_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_retractPollVote(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_retractPollVote(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().RetractPollVote(ctx, fc.Args["pollId"].(int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *poll.Poll) graphql.Marshaler {
+			return ec.marshalNPoll2ᚖanidaleᚋinternalᚋpollᚐPoll(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_retractPollVote(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Poll(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_retractPollVote_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -18809,6 +20482,138 @@ func (ec *executionContext) fieldContext_Mutation_resolvePostReports(ctx context
 	return fc, nil
 }
 
+func (ec *executionContext) _Mutation_updatePrivacy(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_updatePrivacy(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().UpdatePrivacy(ctx, fc.Args["input"].(model.PrivacyInput))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *privacy.Settings) graphql.Marshaler {
+			return ec.marshalNPrivacySettings2ᚖanidaleᚋinternalᚋprivacyᚐSettings(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_updatePrivacy(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_PrivacySettings(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_updatePrivacy_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_blockUser(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_blockUser(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().BlockUser(ctx, fc.Args["userId"].(int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *privacy.Access) graphql.Marshaler {
+			return ec.marshalNProfileAccess2ᚖanidaleᚋinternalᚋprivacyᚐAccess(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_blockUser(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ProfileAccess(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_blockUser_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_unblockUser(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_unblockUser(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().UnblockUser(ctx, fc.Args["userId"].(int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *privacy.Access) graphql.Marshaler {
+			return ec.marshalNProfileAccess2ᚖanidaleᚋinternalᚋprivacyᚐAccess(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_unblockUser(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ProfileAccess(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_unblockUser_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Mutation_setLike(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -18863,7 +20668,7 @@ func (ec *executionContext) _Mutation_addComment(ctx context.Context, field grap
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Mutation().AddComment(ctx, fc.Args["postId"].(int), fc.Args["text"].(string))
+			return ec.Resolvers.Mutation().AddComment(ctx, fc.Args["postId"].(int), fc.Args["text"].(string), fc.Args["replyTo"].(*int))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *post.Comment) graphql.Marshaler {
@@ -18891,6 +20696,50 @@ func (ec *executionContext) fieldContext_Mutation_addComment(ctx context.Context
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Mutation_addComment_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_editComment(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_editComment(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().EditComment(ctx, fc.Args["id"].(int), fc.Args["text"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *post.Comment) graphql.Marshaler {
+			return ec.marshalNComment2ᚖanidaleᚋinternalᚋpostᚐComment(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_editComment(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Comment(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_editComment_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -19205,29 +21054,6 @@ func (ec *executionContext) fieldContext_Mutation_updateUser(ctx context.Context
 	return fc, nil
 }
 
-func (ec *executionContext) _Mutation_remove(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Mutation_remove(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return ec.Resolvers.Mutation().Remove(ctx)
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v *bool) graphql.Marshaler {
-			return ec.marshalOBoolean2ᚖbool(ctx, selections, v)
-		},
-		true,
-		false,
-	)
-}
-func (ec *executionContext) fieldContext_Mutation_remove(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("Mutation", field, true, true, "Boolean")
-}
-
 func (ec *executionContext) _Mutation_verifyEmail(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -19421,6 +21247,117 @@ func (ec *executionContext) fieldContext_Mutation_changePassword(ctx context.Con
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Mutation_changePassword_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_endSession(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_endSession(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().EndSession(ctx, fc.Args["id"].(int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_endSession(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_endSession_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_endOtherSessions(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_endOtherSessions(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Mutation().EndOtherSessions(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_endOtherSessions(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Mutation", field, true, true, "Int")
+}
+
+func (ec *executionContext) _Mutation_deleteAccount(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_deleteAccount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().DeleteAccount(ctx, fc.Args["pass"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalNDate2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_deleteAccount(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Date does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_deleteAccount_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -19798,6 +21735,52 @@ func (ec *executionContext) fieldContext_Notification_actor(_ context.Context, f
 	return fc, nil
 }
 
+func (ec *executionContext) _NotificationSetting_type(ctx context.Context, field graphql.CollectedField, obj *notify.Setting) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_NotificationSetting_type(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Type, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_NotificationSetting_type(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("NotificationSetting", field, false, false, "String")
+}
+
+func (ec *executionContext) _NotificationSetting_enabled(ctx context.Context, field graphql.CollectedField, obj *notify.Setting) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_NotificationSetting_enabled(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Enabled, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_NotificationSetting_enabled(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("NotificationSetting", field, false, false, "Boolean")
+}
+
 func (ec *executionContext) _Owner_id(ctx context.Context, field graphql.CollectedField, obj *content.Owner) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -20141,6 +22124,314 @@ func (ec *executionContext) _Photo_savedAt(ctx context.Context, field graphql.Co
 }
 func (ec *executionContext) fieldContext_Photo_savedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("Photo", field, false, false, "Date")
+}
+
+func (ec *executionContext) _Poll_id(ctx context.Context, field graphql.CollectedField, obj *poll.Poll) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Poll_id(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Poll_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Poll", field, false, false, "Int")
+}
+
+func (ec *executionContext) _Poll_postId(ctx context.Context, field graphql.CollectedField, obj *poll.Poll) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Poll_postId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.PostID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Poll_postId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Poll", field, false, false, "Int")
+}
+
+func (ec *executionContext) _Poll_question(ctx context.Context, field graphql.CollectedField, obj *poll.Poll) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Poll_question(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Question, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Poll_question(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Poll", field, false, false, "String")
+}
+
+func (ec *executionContext) _Poll_anonymous(ctx context.Context, field graphql.CollectedField, obj *poll.Poll) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Poll_anonymous(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Anonymous, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Poll_anonymous(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Poll", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _Poll_multiple(ctx context.Context, field graphql.CollectedField, obj *poll.Poll) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Poll_multiple(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Multiple, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Poll_multiple(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Poll", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _Poll_endsAt(ctx context.Context, field graphql.CollectedField, obj *poll.Poll) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Poll_endsAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.EndsAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalODate2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Poll_endsAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Poll", field, false, false, "Date")
+}
+
+func (ec *executionContext) _Poll_closed(ctx context.Context, field graphql.CollectedField, obj *poll.Poll) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Poll_closed(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Closed, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Poll_closed(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Poll", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _Poll_votersCount(ctx context.Context, field graphql.CollectedField, obj *poll.Poll) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Poll_votersCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.VotersCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Poll_votersCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Poll", field, false, false, "Int")
+}
+
+func (ec *executionContext) _Poll_myVotes(ctx context.Context, field graphql.CollectedField, obj *poll.Poll) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Poll_myVotes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.MyVotes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []int) graphql.Marshaler {
+			return ec.marshalNInt2ᚕintᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Poll_myVotes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Poll", field, false, false, "Int")
+}
+
+func (ec *executionContext) _Poll_options(ctx context.Context, field graphql.CollectedField, obj *poll.Poll) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Poll_options(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Options, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []poll.Option) graphql.Marshaler {
+			return ec.marshalNPollOption2ᚕanidaleᚋinternalᚋpollᚐOptionᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Poll_options(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Poll",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_PollOption(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _PollOption_id(ctx context.Context, field graphql.CollectedField, obj *poll.Option) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PollOption_id(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PollOption_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PollOption", field, false, false, "Int")
+}
+
+func (ec *executionContext) _PollOption_text(ctx context.Context, field graphql.CollectedField, obj *poll.Option) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PollOption_text(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Text, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PollOption_text(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PollOption", field, false, false, "String")
+}
+
+func (ec *executionContext) _PollOption_votes(ctx context.Context, field graphql.CollectedField, obj *poll.Option) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PollOption_votes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Votes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PollOption_votes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PollOption", field, false, false, "Int")
 }
 
 func (ec *executionContext) _Post_id(ctx context.Context, field graphql.CollectedField, obj *post.Post) (ret graphql.Marshaler) {
@@ -20666,6 +22957,70 @@ func (ec *executionContext) fieldContext_Post_community(_ context.Context, field
 	return fc, nil
 }
 
+func (ec *executionContext) _Post_mentions(ctx context.Context, field graphql.CollectedField, obj *post.Post) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Post_mentions(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Mentions, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []post.Mention) graphql.Marshaler {
+			return ec.marshalNMention2ᚕanidaleᚋinternalᚋpostᚐMentionᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Post_mentions(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Post",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Mention(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Post_poll(ctx context.Context, field graphql.CollectedField, obj *post.Post) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Post_poll(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Poll, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *poll.Poll) graphql.Marshaler {
+			return ec.marshalOPoll2ᚖanidaleᚋinternalᚋpollᚐPoll(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Post_poll(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Post",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Poll(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _PostImages_id(ctx context.Context, field graphql.CollectedField, obj *content.Image) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -21101,6 +23456,351 @@ func (ec *executionContext) _Presence_lastSeenAt(ctx context.Context, field grap
 }
 func (ec *executionContext) fieldContext_Presence_lastSeenAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("Presence", field, false, false, "Date")
+}
+
+func (ec *executionContext) _Presence_hidden(ctx context.Context, field graphql.CollectedField, obj *message.Presence) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Presence_hidden(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Hidden, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Presence_hidden(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Presence", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _PrivacySettings_profile(ctx context.Context, field graphql.CollectedField, obj *privacy.Settings) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PrivacySettings_profile(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Profile, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PrivacySettings_profile(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PrivacySettings", field, false, false, "String")
+}
+
+func (ec *executionContext) _PrivacySettings_friends(ctx context.Context, field graphql.CollectedField, obj *privacy.Settings) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PrivacySettings_friends(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Friends, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PrivacySettings_friends(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PrivacySettings", field, false, false, "String")
+}
+
+func (ec *executionContext) _PrivacySettings_messages(ctx context.Context, field graphql.CollectedField, obj *privacy.Settings) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PrivacySettings_messages(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Messages, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PrivacySettings_messages(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PrivacySettings", field, false, false, "String")
+}
+
+func (ec *executionContext) _PrivacySettings_comments(ctx context.Context, field graphql.CollectedField, obj *privacy.Settings) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PrivacySettings_comments(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Comments, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PrivacySettings_comments(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PrivacySettings", field, false, false, "String")
+}
+
+func (ec *executionContext) _PrivacySettings_showOnline(ctx context.Context, field graphql.CollectedField, obj *privacy.Settings) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PrivacySettings_showOnline(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ShowOnline, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PrivacySettings_showOnline(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PrivacySettings", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _ProfileAccess_userId(ctx context.Context, field graphql.CollectedField, obj *privacy.Access) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ProfileAccess_userId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.UserID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ProfileAccess_userId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ProfileAccess", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ProfileAccess_blocked(ctx context.Context, field graphql.CollectedField, obj *privacy.Access) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ProfileAccess_blocked(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Blocked, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ProfileAccess_blocked(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ProfileAccess", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _ProfileAccess_blockedByMe(ctx context.Context, field graphql.CollectedField, obj *privacy.Access) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ProfileAccess_blockedByMe(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.BlockedByMe, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ProfileAccess_blockedByMe(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ProfileAccess", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _ProfileAccess_canView(ctx context.Context, field graphql.CollectedField, obj *privacy.Access) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ProfileAccess_canView(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CanView, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ProfileAccess_canView(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ProfileAccess", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _ProfileAccess_canSeeFriends(ctx context.Context, field graphql.CollectedField, obj *privacy.Access) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ProfileAccess_canSeeFriends(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CanSeeFriends, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ProfileAccess_canSeeFriends(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ProfileAccess", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _ProfileAccess_canMessage(ctx context.Context, field graphql.CollectedField, obj *privacy.Access) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ProfileAccess_canMessage(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CanMessage, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ProfileAccess_canMessage(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ProfileAccess", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _ProfileAccess_canComment(ctx context.Context, field graphql.CollectedField, obj *privacy.Access) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ProfileAccess_canComment(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CanComment, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ProfileAccess_canComment(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ProfileAccess", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _ProfileAccess_canBefriend(ctx context.Context, field graphql.CollectedField, obj *privacy.Access) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ProfileAccess_canBefriend(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CanBefriend, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ProfileAccess_canBefriend(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ProfileAccess", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _ProfileAccess_showOnline(ctx context.Context, field graphql.CollectedField, obj *privacy.Access) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ProfileAccess_showOnline(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ShowOnline, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ProfileAccess_showOnline(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ProfileAccess", field, false, false, "Boolean")
 }
 
 func (ec *executionContext) _Query_getArticle(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
@@ -22642,6 +25342,94 @@ func (ec *executionContext) fieldContext_Query_getFriendState(ctx context.Contex
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_getPostsByTag(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_getPostsByTag(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().GetPostsByTag(ctx, fc.Args["tag"].(string), fc.Args["limit"].(int), fc.Args["page"].(int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []post.Post) graphql.Marshaler {
+			return ec.marshalNPost2ᚕanidaleᚋinternalᚋpostᚐPostᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_getPostsByTag(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Post(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_getPostsByTag_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_mentionSuggestions(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_mentionSuggestions(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().MentionSuggestions(ctx, fc.Args["search"].(string), fc.Args["limit"].(*int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []content.Owner) graphql.Marshaler {
+			return ec.marshalNOwner2ᚕanidaleᚋinternalᚋcontentᚐOwnerᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_mentionSuggestions(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Owner(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_mentionSuggestions_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query_getConversations(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -23116,6 +25904,38 @@ func (ec *executionContext) fieldContext_Query_unreadNotificationsCount(_ contex
 	return graphql.NewScalarFieldContext("Query", field, true, true, "Int")
 }
 
+func (ec *executionContext) _Query_notificationSettings(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_notificationSettings(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().NotificationSettings(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []notify.Setting) graphql.Marshaler {
+			return ec.marshalNNotificationSetting2ᚕanidaleᚋinternalᚋnotifyᚐSettingᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_notificationSettings(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_NotificationSetting(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query_getPhotos(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -23242,6 +26062,50 @@ func (ec *executionContext) fieldContext_Query_getSavedPhotos(ctx context.Contex
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Query_getSavedPhotos_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_pollVoters(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_pollVoters(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().PollVoters(ctx, fc.Args["optionId"].(int), fc.Args["limit"].(*int), fc.Args["offset"].(*int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []content.Owner) graphql.Marshaler {
+			return ec.marshalNOwner2ᚕanidaleᚋinternalᚋcontentᚐOwnerᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_pollVoters(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Owner(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_pollVoters_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -23491,6 +26355,126 @@ func (ec *executionContext) fieldContext_Query_openReportsCount(_ context.Contex
 	return graphql.NewScalarFieldContext("Query", field, true, true, "Int")
 }
 
+func (ec *executionContext) _Query_getPrivacy(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_getPrivacy(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().GetPrivacy(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *privacy.Settings) graphql.Marshaler {
+			return ec.marshalNPrivacySettings2ᚖanidaleᚋinternalᚋprivacyᚐSettings(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_getPrivacy(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_PrivacySettings(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_getProfileAccess(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_getProfileAccess(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().GetProfileAccess(ctx, fc.Args["id"].(int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *privacy.Access) graphql.Marshaler {
+			return ec.marshalNProfileAccess2ᚖanidaleᚋinternalᚋprivacyᚐAccess(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_getProfileAccess(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ProfileAccess(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_getProfileAccess_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_getBlacklist(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_getBlacklist(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().GetBlacklist(ctx, fc.Args["limit"].(*int), fc.Args["offset"].(*int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []model.User) graphql.Marshaler {
+			return ec.marshalNUser2ᚕanidaleᚋgraphᚋmodelᚐUserᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_getBlacklist(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_User(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_getBlacklist_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query_getComments(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -23529,6 +26513,50 @@ func (ec *executionContext) fieldContext_Query_getComments(ctx context.Context, 
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Query_getComments_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_getCommentReplies(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_getCommentReplies(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().GetCommentReplies(ctx, fc.Args["commentId"].(int), fc.Args["limit"].(int), fc.Args["page"].(int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []post.Comment) graphql.Marshaler {
+			return ec.marshalOComment2ᚕanidaleᚋinternalᚋpostᚐCommentᚄ(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Query_getCommentReplies(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Comment(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_getCommentReplies_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -23837,6 +26865,38 @@ func (ec *executionContext) fieldContext_Query_refresh(_ context.Context, field 
 		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return ec.childFields_RefreshUser(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_sessions(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_sessions(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().Sessions(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []model.UserSession) graphql.Marshaler {
+			return ec.marshalNUserSession2ᚕanidaleᚋgraphᚋmodelᚐUserSessionᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_sessions(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_UserSession(ctx, field)
 		},
 	}
 	return fc, nil
@@ -24640,6 +27700,70 @@ func (ec *executionContext) fieldContext_RepostSource_videos(_ context.Context, 
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return ec.childFields_Video(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RepostSource_mentions(ctx context.Context, field graphql.CollectedField, obj *post.RepostSource) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RepostSource_mentions(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Mentions, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []post.Mention) graphql.Marshaler {
+			return ec.marshalNMention2ᚕanidaleᚋinternalᚋpostᚐMentionᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RepostSource_mentions(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RepostSource",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Mention(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RepostSource_poll(ctx context.Context, field graphql.CollectedField, obj *post.RepostSource) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RepostSource_poll(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Poll, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *poll.Poll) graphql.Marshaler {
+			return ec.marshalOPoll2ᚖanidaleᚋinternalᚋpollᚐPoll(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_RepostSource_poll(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RepostSource",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Poll(ctx, field)
 		},
 	}
 	return fc, nil
@@ -25614,6 +28738,29 @@ func (ec *executionContext) fieldContext_User_backgroundImage(_ context.Context,
 	return graphql.NewScalarFieldContext("User", field, false, false, "String")
 }
 
+func (ec *executionContext) _User_isDeleted(ctx context.Context, field graphql.CollectedField, obj *model.User) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_User_isDeleted(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.IsDeleted, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_User_isDeleted(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("User", field, false, false, "Boolean")
+}
+
 func (ec *executionContext) _UserCommunities_total(ctx context.Context, field graphql.CollectedField, obj *community.UserCommunities) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -25667,6 +28814,190 @@ func (ec *executionContext) fieldContext_UserCommunities_items(_ context.Context
 		},
 	}
 	return fc, nil
+}
+
+func (ec *executionContext) _UserSession_id(ctx context.Context, field graphql.CollectedField, obj *model.UserSession) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_UserSession_id(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_UserSession_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("UserSession", field, false, false, "Int")
+}
+
+func (ec *executionContext) _UserSession_browser(ctx context.Context, field graphql.CollectedField, obj *model.UserSession) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_UserSession_browser(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Browser, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_UserSession_browser(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("UserSession", field, false, false, "String")
+}
+
+func (ec *executionContext) _UserSession_os(ctx context.Context, field graphql.CollectedField, obj *model.UserSession) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_UserSession_os(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Os, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_UserSession_os(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("UserSession", field, false, false, "String")
+}
+
+func (ec *executionContext) _UserSession_mobile(ctx context.Context, field graphql.CollectedField, obj *model.UserSession) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_UserSession_mobile(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Mobile, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_UserSession_mobile(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("UserSession", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _UserSession_ip(ctx context.Context, field graphql.CollectedField, obj *model.UserSession) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_UserSession_ip(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.IP, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_UserSession_ip(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("UserSession", field, false, false, "String")
+}
+
+func (ec *executionContext) _UserSession_createdAt(ctx context.Context, field graphql.CollectedField, obj *model.UserSession) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_UserSession_createdAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CreatedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNDate2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_UserSession_createdAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("UserSession", field, false, false, "Date")
+}
+
+func (ec *executionContext) _UserSession_lastActiveAt(ctx context.Context, field graphql.CollectedField, obj *model.UserSession) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_UserSession_lastActiveAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.LastActiveAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNDate2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_UserSession_lastActiveAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("UserSession", field, false, false, "Date")
+}
+
+func (ec *executionContext) _UserSession_current(ctx context.Context, field graphql.CollectedField, obj *model.UserSession) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_UserSession_current(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Current, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_UserSession_current(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("UserSession", field, false, false, "Boolean")
 }
 
 func (ec *executionContext) _Video_id(ctx context.Context, field graphql.CollectedField, obj *content.Video) (ret graphql.Marshaler) {
@@ -28300,7 +31631,7 @@ func (ec *executionContext) unmarshalInputCreatePost(ctx context.Context, obj an
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"owner", "description", "images", "uncompressed", "videos", "communityId", "music", "musicIds", "videoIds"}
+	fieldsInOrder := [...]string{"owner", "description", "images", "uncompressed", "videos", "communityId", "music", "musicIds", "videoIds", "poll"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -28370,6 +31701,13 @@ func (ec *executionContext) unmarshalInputCreatePost(ctx context.Context, obj an
 				return it, err
 			}
 			it.VideoIds = data
+		case "poll":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("poll"))
+			data, err := ec.unmarshalOPollInput2ᚖanidaleᚋgraphᚋmodelᚐPollInput(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Poll = data
 		}
 	}
 	return it, nil
@@ -28510,6 +31848,146 @@ func (ec *executionContext) unmarshalInputLogin(ctx context.Context, obj any) (m
 func UnmarshalLogin(ctx context.Context, raw any) (model.Login, error) {
 	var out model.Login
 	err := graphql.UnmarshalNamedInputFromContext(ctx, "Login", raw, &out)
+	return out, err
+}
+
+func (ec *executionContext) unmarshalInputPollInput(ctx context.Context, obj any) (model.PollInput, error) {
+	var it model.PollInput
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"question", "options", "anonymous", "multiple", "endsAt"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "question":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("question"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Question = data
+		case "options":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("options"))
+			data, err := ec.unmarshalNString2ᚕstringᚄ(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Options = data
+		case "anonymous":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("anonymous"))
+			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Anonymous = data
+		case "multiple":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("multiple"))
+			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Multiple = data
+		case "endsAt":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("endsAt"))
+			data, err := ec.unmarshalODate2ᚖtimeᚐTime(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.EndsAt = data
+		}
+	}
+	return it, nil
+}
+
+// UnmarshalPollInput unmarshals raw into the PollInput input type, using the
+// unmarshaler bound to ctx's request. Call it from a resolver to decode an input
+// object that was not passed as a field argument.
+//
+// ctx must come from a gqlgen request; outside one there is no unmarshaler to use
+// and the returned error says so.
+func UnmarshalPollInput(ctx context.Context, raw any) (model.PollInput, error) {
+	var out model.PollInput
+	err := graphql.UnmarshalNamedInputFromContext(ctx, "PollInput", raw, &out)
+	return out, err
+}
+
+func (ec *executionContext) unmarshalInputPrivacyInput(ctx context.Context, obj any) (model.PrivacyInput, error) {
+	var it model.PrivacyInput
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"profile", "friends", "messages", "comments", "showOnline"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "profile":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("profile"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Profile = data
+		case "friends":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("friends"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Friends = data
+		case "messages":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("messages"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Messages = data
+		case "comments":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("comments"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Comments = data
+		case "showOnline":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("showOnline"))
+			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ShowOnline = data
+		}
+	}
+	return it, nil
+}
+
+// UnmarshalPrivacyInput unmarshals raw into the PrivacyInput input type, using the
+// unmarshaler bound to ctx's request. Call it from a resolver to decode an input
+// object that was not passed as a field argument.
+//
+// ctx must come from a gqlgen request; outside one there is no unmarshaler to use
+// and the returned error says so.
+func UnmarshalPrivacyInput(ctx context.Context, raw any) (model.PrivacyInput, error) {
+	var out model.PrivacyInput
+	err := graphql.UnmarshalNamedInputFromContext(ctx, "PrivacyInput", raw, &out)
 	return out, err
 }
 
@@ -29709,6 +33187,46 @@ func (ec *executionContext) _Comment(ctx context.Context, sel ast.SelectionSet, 
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
+		case "rootId":
+			out.Values[i] = ec._Comment_rootId(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "parentId":
+			out.Values[i] = ec._Comment_parentId(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "replyTo":
+			out.Values[i] = ec._Comment_replyTo(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "editedAt":
+			out.Values[i] = ec._Comment_editedAt(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "deleted":
+			out.Values[i] = ec._Comment_deleted(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "repliesCount":
+			out.Values[i] = ec._Comment_repliesCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "replies":
+			out.Values[i] = ec._Comment_replies(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "mentions":
+			out.Values[i] = ec._Comment_mentions(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -30387,6 +33905,44 @@ func (ec *executionContext) _LikeState(ctx context.Context, sel ast.SelectionSet
 			}
 		case "likesCount":
 			out.Values[i] = ec._LikeState_likesCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var mentionImplementors = []string{"Mention"}
+
+func (ec *executionContext) _Mention(ctx context.Context, sel ast.SelectionSet, obj *post.Mention) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, mentionImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("Mention")
+		case "login":
+			out.Values[i] = ec._Mention_login(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "user":
+			out.Values[i] = ec._Mention_user(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -31090,6 +34646,13 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "setNotificationSetting":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_setNotificationSetting(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "createPhoto":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_createPhoto(ctx, field)
@@ -31107,6 +34670,20 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 		case "savePhoto":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_savePhoto(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "votePoll":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_votePoll(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "retractPollVote":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_retractPollVote(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
@@ -31181,6 +34758,27 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "updatePrivacy":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_updatePrivacy(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "blockUser":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_blockUser(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "unblockUser":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_unblockUser(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "setLike":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_setLike(ctx, field)
@@ -31191,6 +34789,13 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 		case "addComment":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_addComment(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "editComment":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_editComment(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
@@ -31244,13 +34849,6 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
-		case "remove":
-			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
-				return ec._Mutation_remove(ctx, field)
-			})
-			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
-			}
 		case "verifyEmail":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_verifyEmail(ctx, field)
@@ -31282,6 +34880,27 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 		case "changePassword":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_changePassword(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "endSession":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_endSession(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "endOtherSessions":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_endOtherSessions(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "deleteAccount":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_deleteAccount(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
@@ -31382,6 +35001,44 @@ func (ec *executionContext) _Notification(ctx context.Context, sel ast.Selection
 			}
 		case "actor":
 			out.Values[i] = ec._Notification_actor(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var notificationSettingImplementors = []string{"NotificationSetting"}
+
+func (ec *executionContext) _NotificationSetting(ctx context.Context, sel ast.SelectionSet, obj *notify.Setting) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, notificationSettingImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("NotificationSetting")
+		case "type":
+			out.Values[i] = ec._NotificationSetting_type(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "enabled":
+			out.Values[i] = ec._NotificationSetting_enabled(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -31533,6 +35190,127 @@ func (ec *executionContext) _Photo(ctx context.Context, sel ast.SelectionSet, ob
 	return out
 }
 
+var pollImplementors = []string{"Poll"}
+
+func (ec *executionContext) _Poll(ctx context.Context, sel ast.SelectionSet, obj *poll.Poll) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, pollImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("Poll")
+		case "id":
+			out.Values[i] = ec._Poll_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "postId":
+			out.Values[i] = ec._Poll_postId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "question":
+			out.Values[i] = ec._Poll_question(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "anonymous":
+			out.Values[i] = ec._Poll_anonymous(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "multiple":
+			out.Values[i] = ec._Poll_multiple(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "endsAt":
+			out.Values[i] = ec._Poll_endsAt(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "closed":
+			out.Values[i] = ec._Poll_closed(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "votersCount":
+			out.Values[i] = ec._Poll_votersCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "myVotes":
+			out.Values[i] = ec._Poll_myVotes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "options":
+			out.Values[i] = ec._Poll_options(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var pollOptionImplementors = []string{"PollOption"}
+
+func (ec *executionContext) _PollOption(ctx context.Context, sel ast.SelectionSet, obj *poll.Option) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, pollOptionImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("PollOption")
+		case "id":
+			out.Values[i] = ec._PollOption_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "text":
+			out.Values[i] = ec._PollOption_text(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "votes":
+			out.Values[i] = ec._PollOption_votes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var postImplementors = []string{"Post"}
 
 func (ec *executionContext) _Post(ctx context.Context, sel ast.SelectionSet, obj *post.Post) graphql.Marshaler {
@@ -31641,6 +35419,16 @@ func (ec *executionContext) _Post(ctx context.Context, sel ast.SelectionSet, obj
 			}
 		case "community":
 			out.Values[i] = ec._Post_community(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "mentions":
+			out.Values[i] = ec._Post_mentions(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "poll":
+			out.Values[i] = ec._Post_poll(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
@@ -31849,6 +35637,137 @@ func (ec *executionContext) _Presence(ctx context.Context, sel ast.SelectionSet,
 		case "lastSeenAt":
 			out.Values[i] = ec._Presence_lastSeenAt(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "hidden":
+			out.Values[i] = ec._Presence_hidden(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var privacySettingsImplementors = []string{"PrivacySettings"}
+
+func (ec *executionContext) _PrivacySettings(ctx context.Context, sel ast.SelectionSet, obj *privacy.Settings) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, privacySettingsImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("PrivacySettings")
+		case "profile":
+			out.Values[i] = ec._PrivacySettings_profile(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "friends":
+			out.Values[i] = ec._PrivacySettings_friends(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "messages":
+			out.Values[i] = ec._PrivacySettings_messages(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "comments":
+			out.Values[i] = ec._PrivacySettings_comments(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "showOnline":
+			out.Values[i] = ec._PrivacySettings_showOnline(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var profileAccessImplementors = []string{"ProfileAccess"}
+
+func (ec *executionContext) _ProfileAccess(ctx context.Context, sel ast.SelectionSet, obj *privacy.Access) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, profileAccessImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ProfileAccess")
+		case "userId":
+			out.Values[i] = ec._ProfileAccess_userId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "blocked":
+			out.Values[i] = ec._ProfileAccess_blocked(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "blockedByMe":
+			out.Values[i] = ec._ProfileAccess_blockedByMe(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "canView":
+			out.Values[i] = ec._ProfileAccess_canView(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "canSeeFriends":
+			out.Values[i] = ec._ProfileAccess_canSeeFriends(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "canMessage":
+			out.Values[i] = ec._ProfileAccess_canMessage(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "canComment":
+			out.Values[i] = ec._ProfileAccess_canComment(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "canBefriend":
+			out.Values[i] = ec._ProfileAccess_canBefriend(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "showOnline":
+			out.Values[i] = ec._ProfileAccess_showOnline(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
 		default:
@@ -32103,6 +36022,18 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_getFriendState(ctx, field)
 				})
+		case "getPostsByTag":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_getPostsByTag(ctx, field)
+				})
+		case "mentionSuggestions":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_mentionSuggestions(ctx, field)
+				})
 		case "getConversations":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
 				true, true,
@@ -32175,6 +36106,12 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_unreadNotificationsCount(ctx, field)
 				})
+		case "notificationSettings":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_notificationSettings(ctx, field)
+				})
 		case "getPhotos":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
 				true, true,
@@ -32192,6 +36129,12 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				true, true,
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_getSavedPhotos(ctx, field)
+				})
+		case "pollVoters":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_pollVoters(ctx, field)
 				})
 		case "getPosts":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
@@ -32229,11 +36172,35 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_openReportsCount(ctx, field)
 				})
+		case "getPrivacy":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_getPrivacy(ctx, field)
+				})
+		case "getProfileAccess":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_getProfileAccess(ctx, field)
+				})
+		case "getBlacklist":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_getBlacklist(ctx, field)
+				})
 		case "getComments":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
 				true, false,
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_getComments(ctx, field)
+				})
+		case "getCommentReplies":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, false,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_getCommentReplies(ctx, field)
 				})
 		case "search":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
@@ -32282,6 +36249,12 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				true, false,
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_refresh(ctx, field)
+				})
+		case "sessions":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_sessions(ctx, field)
 				})
 		case "getVideos":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
@@ -32541,6 +36514,16 @@ func (ec *executionContext) _RepostSource(ctx context.Context, sel ast.Selection
 			}
 		case "videos":
 			out.Values[i] = ec._RepostSource_videos(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "mentions":
+			out.Values[i] = ec._RepostSource_mentions(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "poll":
+			out.Values[i] = ec._RepostSource_poll(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
@@ -32879,6 +36862,11 @@ func (ec *executionContext) _User(ctx context.Context, sel ast.SelectionSet, obj
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
+		case "isDeleted":
+			out.Values[i] = ec._User_isDeleted(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -32914,6 +36902,74 @@ func (ec *executionContext) _UserCommunities(ctx context.Context, sel ast.Select
 			}
 		case "items":
 			out.Values[i] = ec._UserCommunities_items(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var userSessionImplementors = []string{"UserSession"}
+
+func (ec *executionContext) _UserSession(ctx context.Context, sel ast.SelectionSet, obj *model.UserSession) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, userSessionImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("UserSession")
+		case "id":
+			out.Values[i] = ec._UserSession_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "browser":
+			out.Values[i] = ec._UserSession_browser(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "os":
+			out.Values[i] = ec._UserSession_os(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "mobile":
+			out.Values[i] = ec._UserSession_mobile(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "ip":
+			out.Values[i] = ec._UserSession_ip(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "createdAt":
+			out.Values[i] = ec._UserSession_createdAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "lastActiveAt":
+			out.Values[i] = ec._UserSession_lastActiveAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "current":
+			out.Values[i] = ec._UserSession_current(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -34065,6 +38121,24 @@ func (ec *executionContext) marshalNDate2timeᚐTime(ctx context.Context, sel as
 	return res
 }
 
+func (ec *executionContext) unmarshalNDate2ᚖtimeᚐTime(ctx context.Context, v any) (*time.Time, error) {
+	res, err := scalar.UnmarshalDate(v)
+	return &res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNDate2ᚖtimeᚐTime(ctx context.Context, sel ast.SelectionSet, v *time.Time) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "Date!")
+		return graphql.Null
+	}
+	_ = sel
+	res := scalar.MarshalDate(*v)
+	if res == graphql.Null {
+		graphql.AddInvalidNullFromMarshaler(ctx, "Date!")
+	}
+	return res
+}
+
 func (ec *executionContext) marshalNDiscussionMessage2anidaleᚋinternalᚋcommunityᚐDiscussionMessage(ctx context.Context, sel ast.SelectionSet, v community.DiscussionMessage) graphql.Marshaler {
 	return ec._DiscussionMessage(ctx, sel, &v)
 }
@@ -34218,6 +38292,26 @@ func (ec *executionContext) unmarshalNLogin2anidaleᚋgraphᚋmodelᚐLogin(ctx 
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
+func (ec *executionContext) marshalNMention2anidaleᚋinternalᚋpostᚐMention(ctx context.Context, sel ast.SelectionSet, v post.Mention) graphql.Marshaler {
+	return ec._Mention(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNMention2ᚕanidaleᚋinternalᚋpostᚐMentionᚄ(ctx context.Context, sel ast.SelectionSet, v []post.Mention) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNMention2anidaleᚋinternalᚋpostᚐMention(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
 func (ec *executionContext) marshalNMessage2anidaleᚋinternalᚋmessageᚐMessage(ctx context.Context, sel ast.SelectionSet, v message.Message) graphql.Marshaler {
 	return ec._Message(ctx, sel, &v)
 }
@@ -34334,6 +38428,34 @@ func (ec *executionContext) marshalNNotification2ᚕanidaleᚋinternalᚋnotify�
 	return ret
 }
 
+func (ec *executionContext) marshalNNotificationSetting2anidaleᚋinternalᚋnotifyᚐSetting(ctx context.Context, sel ast.SelectionSet, v notify.Setting) graphql.Marshaler {
+	return ec._NotificationSetting(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNNotificationSetting2ᚕanidaleᚋinternalᚋnotifyᚐSettingᚄ(ctx context.Context, sel ast.SelectionSet, v []notify.Setting) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNNotificationSetting2anidaleᚋinternalᚋnotifyᚐSetting(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNNotificationSetting2ᚖanidaleᚋinternalᚋnotifyᚐSetting(ctx context.Context, sel ast.SelectionSet, v *notify.Setting) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "NotificationSetting!")
+		return graphql.Null
+	}
+	return ec._NotificationSetting(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNOwner2anidaleᚋinternalᚋcontentᚐOwner(ctx context.Context, sel ast.SelectionSet, v content.Owner) graphql.Marshaler {
 	return ec._Owner(ctx, sel, &v)
 }
@@ -34380,6 +38502,34 @@ func (ec *executionContext) marshalNPhoto2ᚖanidaleᚋinternalᚋphotoᚐPhoto(
 		return graphql.Null
 	}
 	return ec._Photo(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNPoll2ᚖanidaleᚋinternalᚋpollᚐPoll(ctx context.Context, sel ast.SelectionSet, v *poll.Poll) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "Poll!")
+		return graphql.Null
+	}
+	return ec._Poll(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNPollOption2anidaleᚋinternalᚋpollᚐOption(ctx context.Context, sel ast.SelectionSet, v poll.Option) graphql.Marshaler {
+	return ec._PollOption(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNPollOption2ᚕanidaleᚋinternalᚋpollᚐOptionᚄ(ctx context.Context, sel ast.SelectionSet, v []poll.Option) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNPollOption2anidaleᚋinternalᚋpollᚐOption(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
 }
 
 func (ec *executionContext) marshalNPost2anidaleᚋinternalᚋpostᚐPost(ctx context.Context, sel ast.SelectionSet, v post.Post) graphql.Marshaler {
@@ -34456,6 +38606,27 @@ func (ec *executionContext) marshalNPresence2ᚖanidaleᚋinternalᚋmessageᚐP
 		return graphql.Null
 	}
 	return ec._Presence(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNPrivacyInput2anidaleᚋgraphᚋmodelᚐPrivacyInput(ctx context.Context, v any) (model.PrivacyInput, error) {
+	res, err := ec.unmarshalInputPrivacyInput(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNPrivacySettings2ᚖanidaleᚋinternalᚋprivacyᚐSettings(ctx context.Context, sel ast.SelectionSet, v *privacy.Settings) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "PrivacySettings!")
+		return graphql.Null
+	}
+	return ec._PrivacySettings(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNProfileAccess2ᚖanidaleᚋinternalᚋprivacyᚐAccess(ctx context.Context, sel ast.SelectionSet, v *privacy.Access) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "ProfileAccess!")
+		return graphql.Null
+	}
+	return ec._ProfileAccess(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalNRegistration2anidaleᚋgraphᚋmodelᚐRegistration(ctx context.Context, v any) (model.Registration, error) {
@@ -34628,6 +38799,26 @@ func (ec *executionContext) marshalNUserCommunities2ᚖanidaleᚋinternalᚋcomm
 		return graphql.Null
 	}
 	return ec._UserCommunities(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNUserSession2anidaleᚋgraphᚋmodelᚐUserSession(ctx context.Context, sel ast.SelectionSet, v model.UserSession) graphql.Marshaler {
+	return ec._UserSession(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNUserSession2ᚕanidaleᚋgraphᚋmodelᚐUserSessionᚄ(ctx context.Context, sel ast.SelectionSet, v []model.UserSession) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNUserSession2anidaleᚋgraphᚋmodelᚐUserSession(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
 }
 
 func (ec *executionContext) marshalNVideo2anidaleᚋinternalᚋcontentᚐVideo(ctx context.Context, sel ast.SelectionSet, v content.Video) graphql.Marshaler {
@@ -35150,6 +39341,21 @@ func (ec *executionContext) marshalOOwner2ᚖanidaleᚋinternalᚋcontentᚐOwne
 		return graphql.Null
 	}
 	return ec._Owner(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalOPoll2ᚖanidaleᚋinternalᚋpollᚐPoll(ctx context.Context, sel ast.SelectionSet, v *poll.Poll) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._Poll(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalOPollInput2ᚖanidaleᚋgraphᚋmodelᚐPollInput(ctx context.Context, v any) (*model.PollInput, error) {
+	if v == nil {
+		return nil, nil
+	}
+	res, err := ec.unmarshalInputPollInput(ctx, v)
+	return &res, graphql.ErrorOnPath(ctx, err)
 }
 
 func (ec *executionContext) marshalOPost2ᚕanidaleᚋinternalᚋpostᚐPostᚄ(ctx context.Context, sel ast.SelectionSet, v []post.Post) graphql.Marshaler {

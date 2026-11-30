@@ -250,3 +250,53 @@ func TestWithoutRedis(t *testing.T) {
 	s.conn.Close(websocket.StatusNormalClosure, "")
 	waitFor(t, "отключение", func() bool { return !hub.IsOnline(context.Background(), 5) })
 }
+
+// policy — 2 скрыл «в сети», 3 в чёрном списке у 1.
+type policy struct{}
+
+func (policy) CanWatch(_ context.Context, _, target int) bool { return target != 2 }
+func (policy) CanType(_ context.Context, from, to int) bool   { return !(from == 3 && to == 1) }
+
+// Приватность на сервере: за скрытым присутствием не следят, «печатает…» от заблокированного
+// не доходит, событие «всем, кроме» обходит перечисленных.
+func TestPolicy(t *testing.T) {
+	rdb, _ := testenv.Redis(t)
+	u := &users{seen: map[int]time.Time{}}
+	hub := NewHub(rdb, testenv.Log())
+	hub.SetPolicy(policy{})
+	url := server(t, hub, u)
+
+	watcher := dial(t, url, 1)
+	waitFor(t, "наблюдатель", func() bool { return hub.IsOnline(context.Background(), 1) })
+	watcher.send(map[string]any{"type": "watch", "data": map[string]int{"userId": 2}})
+	hidden := dial(t, url, 2)
+	blocked := dial(t, url, 3)
+	waitFor(t, "подключения", func() bool { return hub.IsOnline(context.Background(), 2) && hub.IsOnline(context.Background(), 3) })
+	watcher.silent("presence")
+	hub.mu.RLock()
+	watching := len(hub.watchers[2])
+	hub.mu.RUnlock()
+	if watching != 0 {
+		t.Error("слежение за скрытым присутствием принято")
+	}
+
+	blocked.send(map[string]any{"type": "typing", "data": map[string]int{"to": 1}})
+	watcher.silent("typing")
+	hidden.send(map[string]any{"type": "typing", "data": map[string]int{"to": 1}})
+	watcher.expect("typing")
+
+	// Подписка Run на Redis асинхронна: ждём первое событие
+	waitFor(t, "подписки", func() bool {
+		hub.ToUsers(context.Background(), "ping", map[string]int{}, 1)
+		select {
+		case m := <-watcher.in:
+			return m.Type == "ping"
+		case <-time.After(50 * time.Millisecond):
+			return false
+		}
+	})
+	hub.ToAllExcept(context.Background(), "newPost", map[string]int{"id": 1}, 3)
+	watcher.expect("newPost")
+	hidden.expect("newPost")
+	blocked.silent("newPost")
+}

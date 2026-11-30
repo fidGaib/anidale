@@ -31,7 +31,9 @@ import (
 	"anidale/internal/platform/filehash"
 	"anidale/internal/platform/httpx"
 	"anidale/internal/platform/seal"
+	"anidale/internal/poll"
 	"anidale/internal/post"
+	"anidale/internal/privacy"
 	"anidale/internal/story"
 	"anidale/internal/testenv"
 	"anidale/internal/testenv/testsvc"
@@ -97,6 +99,10 @@ func newApp(t *testing.T) *app {
 	posts := post.NewService(pool, d.Users, d.Access, d.Notify, d.Limiter, d.Files,
 		post.Attachments{Videos: videos, Music: tracks, Images: images}, log)
 	posts.SetRealtime(d.Hub)
+	polls := poll.NewService(pool, d.Users, d.Limiter)
+	polls.SetRealtime(d.Hub)
+	polls.SetPosts(posts)
+	posts.SetPolls(polls)
 	tracks.SetRealtime(d.Hub)
 	hashes := filehash.New(pool, d.Files, log)
 	tracks.SetHashes(hashes)
@@ -107,13 +113,20 @@ func newApp(t *testing.T) *app {
 	communities := community.NewService(pool, d.Access, d.Users, d.Notify, d.Limiter, d.Files, log)
 	communities.SetImages(images)
 	communities.SetCleanup(community.Cleanup{Posts: posts, Tracks: tracks, Videos: videos})
+	friends := friend.NewService(pool, d.Redis, d.Users)
+	priv := privacy.NewService(pool, d.Users, friends)
+	friends.SetGuard(priv)
+	posts.SetPrivacy(priv)
+	messages := message.NewService(pool, d.Users, d.Hub, d.Limiter, d.Files, images, keys, log)
+	messages.SetPrivacy(priv)
 	r := &Resolver{
-		Users: d.Users, Anime: animeService, Friends: friend.NewService(pool, d.Redis, d.Users), Posts: posts,
-		Photos: photos, Videos: videos, Music: tracks,
-		Messages:      message.NewService(pool, d.Users, d.Hub, d.Limiter, d.Files, images, keys, log),
+		Users: d.Users, Anime: animeService, Friends: friends, Posts: posts,
+		Photos: photos, Videos: videos, Music: tracks, Privacy: priv,
+		Messages:      messages,
 		Notifications: d.Notify, Communities: communities,
 		Articles: article.NewService(pool, d.Users, d.Access, posts, d.Limiter, d.Files, images, log),
 		Stories:  story.NewService(pool, d.Users, d.Access, d.Hub, d.Files, images, d.Limiter, log),
+		Polls:    polls,
 	}
 	h := httpx.WithRequest(false, false)(NewHandler(r, false, log))
 	return &app{t: t, handler: h, log: logs, r: r,
@@ -205,7 +218,11 @@ func (a *app) seed() seeds {
 	must(err)
 	s.ids["post"] = p.ID
 	s.ids["postImage"] = p.Images[0].ID
-	c, err := a.r.Posts.AddComment(actx, p.ID, "комментарий")
+	pp, err := a.r.Posts.Create(octx, post.CreateInput{Poll: &poll.Input{Question: "Опрос для проверки", Options: []string{"Да", "Нет"}}})
+	must(err)
+	s.ids["poll"] = pp.Poll.ID
+	s.ids["pollOption"] = pp.Poll.Options[0].ID
+	c, err := a.r.Posts.AddComment(actx, p.ID, "комментарий", nil)
 	must(err)
 	s.ids["comment"] = c.ID
 	cm, err := a.r.Communities.Create(actx, "Сообщество для проверки", nil, nil, nil)
@@ -265,6 +282,10 @@ func (s seeds) idFor(op, name string) int {
 		return s.other.ID
 	case "postId":
 		return s.ids["post"]
+	case "pollId":
+		return s.ids["poll"]
+	case "optionId", "optionIds":
+		return s.ids["pollOption"]
 	case "communityId":
 		return s.ids["community"]
 	case "releaseId":
@@ -296,6 +317,9 @@ func (s seeds) idFor(op, name string) int {
 // value — правдоподобное значение переменной по имени и типу; файлы — в files по пути variables.*.
 func (a *app) value(s seeds, op, path, name string, typ *ast.Type, files map[string][]byte) any {
 	if typ.Elem != nil {
+		if name == "options" {
+			return []any{"Да", "Нет"} // варианты опроса: меньше двух сервер не примет
+		}
 		item := a.value(s, op, path+".0", name, typ.Elem, files)
 		if item == nil && typ.Elem.NamedType != "File" {
 			return []any{}
@@ -348,6 +372,9 @@ func (a *app) value(s seeds, op, path, name string, typ *ast.Type, files map[str
 			if strings.Contains(path, "input.") {
 				return "ТВ"
 			}
+			if strings.Contains(op, "NOTIFICATION") {
+				return "like" // вид уведомлений
+			}
 			return nil
 		case "ageRating":
 			return "16+"
@@ -371,6 +398,10 @@ func (a *app) value(s seeds, op, path, name string, typ *ast.Type, files map[str
 			return "https://example.com"
 		case "content":
 			return `[{"type":"p","text":"текст статьи"}]`
+		case "profile", "friends", "messages", "comments":
+			if op == "UPDATE_PRIVACY" {
+				return "all" // приватность: all | friends | nobody
+			}
 		}
 		return "Проверка " + name
 	}
@@ -396,7 +427,8 @@ func (a *app) value(s seeds, op, path, name string, typ *ast.Type, files map[str
 
 // destructive — операции, после которых проверять остальные было бы не на чем; идут последними.
 func destructive(name string) bool {
-	for _, p := range []string{"REMOVE", "DELETE", "BAN_", "LEAVE", "SIGNOUT", "CHANGE_PASSWORD", "RESOLVE_POST_REPORTS"} {
+	for _, p := range []string{"REMOVE", "DELETE", "BAN_", "LEAVE", "SIGNOUT", "CHANGE_PASSWORD", "RESOLVE_POST_REPORTS",
+		"BLOCK_USER"} {
 		if strings.Contains(name, p) {
 			return true
 		}

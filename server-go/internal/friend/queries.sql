@@ -41,3 +41,21 @@ INSERT INTO "Subscription" ("followerId", "followingId") VALUES ($1, $2) ON CONF
 
 -- name: Unsubscribe :exec
 DELETE FROM "Subscription" WHERE "followerId" = $1 AND "followingId" = $2;
+
+-- Кто из списка — друг человека (встречная подписка).
+-- name: FriendsAmong :many
+SELECT s."followingId" FROM "Subscription" s
+WHERE s."followerId" = sqlc.arg(user_id)::int AND s."followingId" = ANY(sqlc.arg(ids)::int[])
+  AND EXISTS (SELECT 1 FROM "Subscription" b WHERE b."followerId" = s."followingId" AND b."followingId" = sqlc.arg(user_id)::int);
+
+-- Все друзья (для адресатов событий о новых записях закрытой страницы).
+-- name: AllFriends :many
+SELECT s."followingId" FROM "Subscription" s
+WHERE s."followerId" = $1
+  AND EXISTS (SELECT 1 FROM "Subscription" b WHERE b."followerId" = s."followingId" AND b."followingId" = $1);
+
+-- Разрыв связей в обе стороны (блокировка).
+-- name: Unlink :exec
+DELETE FROM "Subscription"
+WHERE ("followerId" = sqlc.arg(a)::int AND "followingId" = sqlc.arg(b)::int)
+   OR ("followerId" = sqlc.arg(b)::int AND "followingId" = sqlc.arg(a)::int);

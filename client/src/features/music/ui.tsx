@@ -40,7 +40,7 @@ export const GlobalPlayer = () => {
   }, [isAuthPage, reset])
 
   if (isAuthPage) return null
-  // На странице музыки свой нижний плеер в стиле VK
+  // На странице музыки свой нижний плеер
   if (pathname === '/music') return null
   return <Player />
 }

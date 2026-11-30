@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { useRefreshStore } from '@/entities/session'
+import { MentionTextarea } from '@/features/mentions'
 import { assetUrl } from '@/shared/config'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import { copyText } from '@/shared/lib/clipboard'
@@ -42,13 +43,14 @@ const EditDialog = ({ post, onClose }: { post: MenuPost; onClose: () => void }) 
   }
   return (
     <Dialog title='Редактирование поста' onClose={onClose}>
-      <textarea
+      <MentionTextarea
         autoFocus
         className={cl.dialogText}
         value={text}
         maxLength={MAX_DESCRIPTION}
         rows={6}
         onChange={(e) => setText(e.target.value)}
+        onValueChange={setText}
       />
       {error && <p className={cl.dialogError}>{error}</p>}
       <div className={cl.dialogButtons}>
@@ -107,7 +109,7 @@ const ReportDialog = ({ post, onClose }: { post: MenuPost; onClose: () => void }
   )
 }
 
-/** Меню «⋯» поста, как в ВК: свои посты — править, закрепить, архив, удалить; чужие — закладки и жалоба. */
+/** Меню «⋯» поста: свои посты — править, закрепить, архив, удалить; чужие — закладки и жалоба. */
 export const PostMenu = ({ post, onRemoved }: { post: MenuPost; onRemoved?: () => void }) => {
   const myId = useRefreshStore((s) => s.refreshData.id) ?? 0
   const navigate = useNavigate()

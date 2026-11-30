@@ -118,6 +118,8 @@ type CreatePost struct {
 	MusicIds []int `json:"musicIds,omitempty"`
 	// Видео из своей коллекции: к записи прикрепляются их копии
 	VideoIds []int `json:"videoIds,omitempty"`
+	// Опрос в записи
+	Poll *PollInput `json:"poll,omitempty"`
 }
 
 // В content старая картинка передаётся как {type: image, src}, новая — как {type: image, file}
@@ -141,6 +143,24 @@ type Login struct {
 }
 
 type Mutation struct {
+}
+
+type PollInput struct {
+	Question string `json:"question"`
+	// От 2 до 10 вариантов; пустые отбрасываются
+	Options   []string `json:"options"`
+	Anonymous *bool    `json:"anonymous,omitempty"`
+	Multiple  *bool    `json:"multiple,omitempty"`
+	// Дата окончания (мс); null — бессрочный
+	EndsAt *time.Time `json:"endsAt,omitempty"`
+}
+
+type PrivacyInput struct {
+	Profile    *string `json:"profile,omitempty"`
+	Friends    *string `json:"friends,omitempty"`
+	Messages   *string `json:"messages,omitempty"`
+	Comments   *string `json:"comments,omitempty"`
+	ShowOnline *bool   `json:"showOnline,omitempty"`
 }
 
 type Query struct {
@@ -208,6 +228,23 @@ type User struct {
 	RefreshToken    *string    `json:"refreshToken,omitempty"`
 	Feed            *Feed      `json:"feed,omitempty"`
 	BackgroundImage *string    `json:"backgroundImage,omitempty"`
+	// Страница удалена: вместо имени — «Удалённый пользователь», данных нет
+	IsDeleted bool `json:"isDeleted"`
+}
+
+// Вход в аккаунт с одного устройства
+type UserSession struct {
+	ID int `json:"id"`
+	// Браузер с версией, например «Chrome 120»
+	Browser string `json:"browser"`
+	// Система или устройство, например «Windows» или «iPhone, iOS 17»
+	Os     string `json:"os"`
+	Mobile bool   `json:"mobile"`
+	// Адрес с замаскированным концом: 93.184.*.*
+	IP           string    `json:"ip"`
+	CreatedAt    time.Time `json:"createdAt"`
+	LastActiveAt time.Time `json:"lastActiveAt"`
+	Current      bool      `json:"current"`
 }
 
 type TypeUpdateUser struct {

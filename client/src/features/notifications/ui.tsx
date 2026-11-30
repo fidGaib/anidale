@@ -16,6 +16,7 @@ import cl from './ui.module.css'
 const ICONS: Record<AppNotification['type'], string> = {
   like: '❤️',
   comment: '💬',
+  reply: '↩️',
   track: '🎵',
   repost: '↪',
   community_request: '👥',
@@ -23,6 +24,7 @@ const ICONS: Record<AppNotification['type'], string> = {
   community_suggest: '📝',
   community_invite: '✉️',
   episode: '🎬',
+  mention: '@',
 }
 
 const Item = ({ n, onOpen }: { n: AppNotification; onOpen: (n: AppNotification) => void }) => (
@@ -79,7 +81,7 @@ export const NotificationBell = () => {
 
   const openItem = (n: AppNotification) => {
     setOpen(false)
-    // Лайк или комментарий: пост открывается окном поверх текущей страницы, как в ВК; трек ведёт в музыку
+    // Лайк или комментарий: пост открывается окном поверх текущей страницы; трек ведёт в музыку
     if (n.type === 'episode') navigate(episodeLink(n))
     else if (n.communityId) navigate(`/community/${n.communityId}`)
     else if (n.type !== 'track' && n.postId) openPost(n.postId)

@@ -1,0 +1,25 @@
+/* Лента по хэштегу: одна колонка шириной как лента */
+.layout {
+  --feed-post-width: 100%;
+  width: min(640px, 100% - 16px);
+  margin: 0 auto;
+}
+
+.head {
+  margin-bottom: 8px;
+  padding: 12px 16px;
+  border-radius: var(--playground-border);
+}
+
+.title {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--accent);
+  font-size: 22px;
+}
+
+.hint {
+  margin: 4px 0 0;
+  opacity: 0.7;
+  font-size: 13px;
+}

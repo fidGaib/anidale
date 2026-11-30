@@ -11,6 +11,7 @@ const TOAST_MS = 5000
 export type NotificationKind =
   | 'like'
   | 'comment'
+  | 'reply'
   | 'track'
   | 'repost'
   | 'community_request'
@@ -18,9 +19,11 @@ export type NotificationKind =
   | 'community_suggest'
   | 'community_invite'
   | 'episode'
+  | 'mention'
 
 const KINDS: NotificationKind[] = [
   'comment',
+  'reply',
   'track',
   'repost',
   'community_request',
@@ -28,6 +31,7 @@ const KINDS: NotificationKind[] = [
   'community_suggest',
   'community_invite',
   'episode',
+  'mention',
 ]
 
 /** Уведомления о сообществах: ведут на страницу сообщества. */

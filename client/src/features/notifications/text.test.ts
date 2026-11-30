@@ -26,6 +26,11 @@ describe('notificationText: текст уведомления без имени 
     expect(n.type).toBe('episode')
     expect(episodeLink(n)).toBe('/watch/12?episode=34')
   })
+  it('упоминание', () => {
+    expect(notificationText(make('mention', 'смотрим с @anna'))).toBe('упомянул(а) вас: «смотрим с @anna»')
+    expect(notificationText(make('mention'))).toBe('упомянул(а) вас')
+    expect(toNotification({ id: 7, type: 'mention', postId: 3 }).type).toBe('mention')
+  })
   it('лайк', () => {
     expect(notificationText(make('like'))).toBe('оценил(а) ваш пост')
   })
@@ -33,6 +38,11 @@ describe('notificationText: текст уведомления без имени 
   it('комментарий с текстом и без', () => {
     expect(notificationText(make('comment', 'круто'))).toBe('прокомментировал(а) ваш пост: «круто»')
     expect(notificationText(make('comment'))).toBe('прокомментировал(а) ваш пост')
+  })
+
+  it('ответ на комментарий с текстом и без', () => {
+    expect(notificationText(make('reply', 'согласен'))).toBe('ответил(а) на ваш комментарий: «согласен»')
+    expect(notificationText(make('reply'))).toBe('ответил(а) на ваш комментарий')
   })
 
   it('трек с названием и без', () => {

@@ -3,6 +3,8 @@ import { AppNotification } from './module'
 /** Текст уведомления без имени автора (имя показывается отдельной строкой). */
 export const notificationText = (n: AppNotification) => {
   if (n.type === 'episode') return n.text ? `Вышла новая серия: ${n.text}` : 'Вышла новая серия'
+  if (n.type === 'reply') return n.text ? `ответил(а) на ваш комментарий: «${n.text}»` : 'ответил(а) на ваш комментарий'
+  if (n.type === 'mention') return n.text ? `упомянул(а) вас: «${n.text}»` : 'упомянул(а) вас'
   if (n.type === 'comment') return n.text ? `прокомментировал(а) ваш пост: «${n.text}»` : 'прокомментировал(а) ваш пост'
   const name = n.text ? `«${n.text}»` : 'сообщество'
   if (n.type === 'community_request') return `хочет вступить в ${name}`

@@ -2,10 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { client } from '@/shared/api/apollo-client'
 import { Track, toTrack } from '@/features/music/module'
+import { PostPoll, toPoll } from '@/features/poll/model'
 import { GET_POST, SET_LIKE } from '@/shared/graphql/schema'
 import { useSocket } from '@/shared/hooks/useSocket'
 import { OriginalFields, originalFields } from '@/shared/lib/original-image'
 import { toTimestamp } from '@/shared/lib/time'
+import { MentionLink, toMentions } from '@/shared/ui/rich-text'
 
 import { usePostSync } from './sync'
 
@@ -40,6 +42,9 @@ export interface ViewedPost {
   article: { id: number; title: string; cover: string; excerpt: string } | null
   community: { id: number; name: string; avatar: string } | null
   music: Track[]
+  /** Кто упомянут в тексте. */
+  mentions: MentionLink[]
+  poll: PostPoll | null
   repostOf: {
     id: number
     description: string
@@ -56,6 +61,8 @@ export interface ViewedPost {
       type: string
       postId: number | null
     }[]
+    mentions: MentionLink[]
+    poll: PostPoll | null
   } | null
 }
 
@@ -134,6 +141,8 @@ export const usePost = (postId: number) => {
           article: p.article ?? null,
           community: p.community ?? null,
           music: (p.music ?? []).map(toTrack),
+          mentions: toMentions(p.mentions),
+          poll: toPoll(p.poll),
           repostOf: p.repostOf
             ? {
                 id: p.repostOf.id ?? 0,
@@ -165,6 +174,8 @@ export const usePost = (postId: number) => {
                       ]
                     : [],
                 ),
+                mentions: toMentions(p.repostOf.mentions),
+                poll: toPoll(p.repostOf.poll),
               }
             : null,
         })

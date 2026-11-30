@@ -5,6 +5,12 @@ export const POST_BY_USER = graphql(`
     getPostsByUser(id: $id, limit: $limit, page: $page, search: $search, kind: $kind) {
       id
       description
+      mentions {
+        login
+        user {
+          id
+        }
+      }
       date
       images {
         id
@@ -67,9 +73,21 @@ export const POST_BY_USER = graphql(`
           login
         }
       }
+      poll {
+        ...PostPollFields
+      }
       repostOf {
         id
+        poll {
+          ...PostPollFields
+        }
         description
+        mentions {
+          login
+          user {
+            id
+          }
+        }
         date
         user {
           id
@@ -108,6 +126,12 @@ export const POSTS = graphql(`
     getPosts(limit: $limit, page: $page) {
       id
       description
+      mentions {
+        login
+        user {
+          id
+        }
+      }
       date
       images {
         id
@@ -170,9 +194,21 @@ export const POSTS = graphql(`
           login
         }
       }
+      poll {
+        ...PostPollFields
+      }
       repostOf {
         id
+        poll {
+          ...PostPollFields
+        }
         description
+        mentions {
+          login
+          user {
+            id
+          }
+        }
         date
         user {
           id
@@ -211,6 +247,12 @@ export const GET_POST = graphql(`
     getPost(id: $id) {
       id
       description
+      mentions {
+        login
+        user {
+          id
+        }
+      }
       date
       images {
         id
@@ -273,9 +315,21 @@ export const GET_POST = graphql(`
           login
         }
       }
+      poll {
+        ...PostPollFields
+      }
       repostOf {
         id
+        poll {
+          ...PostPollFields
+        }
         description
+        mentions {
+          login
+          user {
+            id
+          }
+        }
         date
         user {
           id
@@ -320,6 +374,7 @@ export const CREATE_POST = graphql(`
     $music: [File]
     $musicIds: [Int!]
     $videoIds: [Int!]
+    $poll: PollInput
   ) {
     createPost(
       post: {
@@ -332,10 +387,17 @@ export const CREATE_POST = graphql(`
         music: $music
         musicIds: $musicIds
         videoIds: $videoIds
+        poll: $poll
       }
     ) {
       id
       description
+      mentions {
+        login
+        user {
+          id
+        }
+      }
       date
       images {
         id
@@ -398,9 +460,21 @@ export const CREATE_POST = graphql(`
           login
         }
       }
+      poll {
+        ...PostPollFields
+      }
       repostOf {
         id
+        poll {
+          ...PostPollFields
+        }
         description
+        mentions {
+          login
+          user {
+            id
+          }
+        }
         date
         user {
           id
@@ -445,6 +519,12 @@ export const EDIT_POST = graphql(`
     editPost(id: $id, description: $description) {
       id
       description
+      mentions {
+        login
+        user {
+          id
+        }
+      }
       editedAt
     }
   }
@@ -479,6 +559,12 @@ export const BOOKMARKS = graphql(`
     getBookmarks(limit: $limit, page: $page) {
       id
       description
+      mentions {
+        login
+        user {
+          id
+        }
+      }
       date
       images {
         id
@@ -541,9 +627,21 @@ export const BOOKMARKS = graphql(`
           login
         }
       }
+      poll {
+        ...PostPollFields
+      }
       repostOf {
         id
+        poll {
+          ...PostPollFields
+        }
         description
+        mentions {
+          login
+          user {
+            id
+          }
+        }
         date
         user {
           id
@@ -582,6 +680,12 @@ export const REPOST_POST = graphql(`
     repostPost(id: $id, comment: $comment) {
       id
       description
+      mentions {
+        login
+        user {
+          id
+        }
+      }
       date
       images {
         id
@@ -644,9 +748,21 @@ export const REPOST_POST = graphql(`
           login
         }
       }
+      poll {
+        ...PostPollFields
+      }
       repostOf {
         id
+        poll {
+          ...PostPollFields
+        }
         description
+        mentions {
+          login
+          user {
+            id
+          }
+        }
         date
         user {
           id
@@ -698,34 +814,67 @@ export const SET_LIKE = graphql(`
   }
 `)
 
+export const COMMENT_FIELDS = graphql(`
+  fragment CommentFields on Comment {
+    id
+    text
+    date
+    postId
+    rootId
+    parentId
+    editedAt
+    deleted
+    repliesCount
+    mentions {
+      login
+      user {
+        id
+      }
+    }
+    user {
+      id
+      login
+      avatar
+    }
+    replyTo {
+      id
+      login
+      avatar
+    }
+  }
+`)
+
 export const COMMENTS = graphql(`
   query COMMENTS($postId: Int!, $limit: Int!, $page: Int!) {
     getComments(postId: $postId, limit: $limit, page: $page) {
-      id
-      text
-      date
-      postId
-      user {
-        id
-        login
-        avatar
+      ...CommentFields
+      replies {
+        ...CommentFields
       }
     }
   }
 `)
 
+export const COMMENT_REPLIES = graphql(`
+  query COMMENT_REPLIES($commentId: Int!, $limit: Int!, $page: Int!) {
+    getCommentReplies(commentId: $commentId, limit: $limit, page: $page) {
+      ...CommentFields
+    }
+  }
+`)
+
 export const ADD_COMMENT = graphql(`
-  mutation ADD_COMMENT($postId: Int!, $text: String!) {
-    addComment(postId: $postId, text: $text) {
-      id
-      text
-      date
-      postId
-      user {
-        id
-        login
-        avatar
-      }
+  mutation ADD_COMMENT($postId: Int!, $text: String!, $replyTo: Int) {
+    addComment(postId: $postId, text: $text, replyTo: $replyTo) {
+      ...CommentFields
+    }
+  }
+`)
+
+export const EDIT_COMMENT = graphql(`
+  mutation EDIT_COMMENT($id: Int!, $text: String!) {
+    editComment(id: $id, text: $text) {
+      ...CommentFields
     }
   }
 `)
@@ -741,6 +890,12 @@ export const POSTS_BY_COMMUNITY = graphql(`
     getCommunityPosts(id: $id, limit: $limit, page: $page) {
       id
       description
+      mentions {
+        login
+        user {
+          id
+        }
+      }
       date
       images {
         id
@@ -803,9 +958,21 @@ export const POSTS_BY_COMMUNITY = graphql(`
           login
         }
       }
+      poll {
+        ...PostPollFields
+      }
       repostOf {
         id
+        poll {
+          ...PostPollFields
+        }
         description
+        mentions {
+          login
+          user {
+            id
+          }
+        }
         date
         user {
           id
@@ -844,6 +1011,12 @@ export const SUGGESTED_POSTS = graphql(`
     getSuggestedPosts(id: $id, limit: $limit, page: $page) {
       id
       description
+      mentions {
+        login
+        user {
+          id
+        }
+      }
       date
       images {
         id
@@ -906,9 +1079,21 @@ export const SUGGESTED_POSTS = graphql(`
           login
         }
       }
+      poll {
+        ...PostPollFields
+      }
       repostOf {
         id
+        poll {
+          ...PostPollFields
+        }
         description
+        mentions {
+          login
+          user {
+            id
+          }
+        }
         date
         user {
           id
@@ -955,6 +1140,12 @@ export const REPORTED_POSTS = graphql(`
       post {
         id
         description
+        mentions {
+          login
+          user {
+            id
+          }
+        }
         date
         images {
           id

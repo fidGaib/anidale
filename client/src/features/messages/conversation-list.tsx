@@ -25,6 +25,8 @@ export const ConversationList = ({ activeId }: { activeId: number | null }) => {
     if (activeId === userId) navigate('/messages')
   })
   const [showArchive, setShowArchive] = useState(false)
+  // Поиск по списку: имя собеседника или текст последнего сообщения
+  const [query, setQuery] = useState('')
   const [menu, setMenu] = useState<{ x: number; y: number; item: ConversationItem } | null>(null)
   const closeMenu = useCallback(() => setMenu(null), [])
   // На телефоне правой кнопки нет: меню открывается долгим нажатием
@@ -42,7 +44,12 @@ export const ConversationList = ({ activeId }: { activeId: number | null }) => {
   useEffect(() => {
     if (showArchive && archivedCount === 0) setShowArchive(false)
   }, [showArchive, archivedCount])
-  const visible = conversations.filter((c) => c.archived === showArchive)
+  const needle = query.trim().toLowerCase()
+  const visible = conversations.filter((c) =>
+    needle
+      ? c.user.login.toLowerCase().includes(needle) || (c.lastMessage?.text ?? '').toLowerCase().includes(needle)
+      : c.archived === showArchive,
+  )
   const archivedUnread = conversations.reduce((sum, c) => sum + (c.archived && !c.muted ? c.unread : 0), 0)
 
   const menuItems: ContextMenuItem[] = menu
@@ -72,97 +79,117 @@ export const ConversationList = ({ activeId }: { activeId: number | null }) => {
     : []
 
   return (
-    <div className={`playground ${cl.listBox}`}>
+    <div className={cl.listBox}>
       {modal}
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menuItems} onClose={closeMenu} />}
       <div className={cl.listHead}>
-        {showArchive ? (
+        {showArchive && !needle ? (
           <>
-            <button type='button' className={cl.linkButton} onClick={() => setShowArchive(false)}>
-              ← Назад
+            <button type='button' className={cl.iconButton} title='Назад' onClick={() => setShowArchive(false)}>
+              ←
             </button>
-            <span> Архив</span>
+            <span className={cl.listTitle}>Архив</span>
           </>
         ) : (
-          'Сообщения'
+          <span className={cl.listTitle}>Сообщения</span>
         )}
       </div>
-      {!showArchive && archivedCount > 0 && (
-        <div className={cl.archiveRow} onClick={() => setShowArchive(true)}>
-          <span>🗄 Архив</span>
-          <span className={cl.previewText}>{archivedCount}</span>
-          {archivedUnread > 0 && <span className={cl.badge}>{archivedUnread > 99 ? '99+' : archivedUnread}</span>}
-        </div>
-      )}
-      {loading && conversations.length === 0 && <p className={cl.hint}>Загрузка…</p>}
-      {!loading && conversations.length === 0 && (
-        <p className={cl.hint}>Диалогов пока нет. Откройте профиль человека и нажмите «Написать»</p>
-      )}
-      {visible.map((c) => {
-        const draft = activeId === c.user.id ? '' : myDrafts[c.user.id] ?? ''
-        return (
-          <Link
-            key={c.user.id}
-            to={`/messages/${c.user.id}`}
-            className={`${cl.dialog} ${activeId === c.user.id ? cl.dialogActive : ''}`}
-            onContextMenu={(e) => {
-              e.preventDefault()
-              setMenu({ x: e.clientX, y: e.clientY, item: c })
-            }}
-            onTouchStart={(e) => {
-              const touch = e.touches[0]
-              pressTimer.current = window.setTimeout(
-                () => setMenu({ x: touch.clientX, y: touch.clientY, item: c }),
-                LONG_PRESS_MS,
-              )
-            }}
-            onTouchEnd={cancelPress}
-            onTouchMove={cancelPress}
-            onTouchCancel={cancelPress}
-          >
-            <Avatar src={c.user.avatar} />
-            <div className={cl.dialogBody}>
-              <div className={cl.dialogTop}>
-                <span className={cl.login}>
-                  {c.pinned ? '📌 ' : ''}
-                  {c.user.login}
-                  {c.muted ? ' 🔕' : ''}
-                </span>
-                <span className={cl.time}>{c.lastMessage ? formatShort(c.lastMessage.date) : ''}</span>
-              </div>
-              <div className={cl.dialogBottom}>
-                <span className={cl.previewText}>
-                  {draft ? (
-                    <>
-                      <span className={cl.draftLabel}>Черновик: </span>
-                      {draft}
-                    </>
-                  ) : (
-                    preview(c.lastMessage, myId)
-                  )}
-                </span>
-                {c.unread > 0 && (
-                  <span className={`${cl.badge} ${c.muted ? cl.badgeMuted : ''}`}>
-                    {c.unread > 99 ? '99+' : c.unread}
-                  </span>
-                )}
-              </div>
-            </div>
-            <img
-              className={cl.removeDialog}
-              src='/icons/delete.svg'
-              alt='Удалить диалог'
-              title='Удалить диалог'
-              onClick={(e) => {
-                // Крестик внутри ссылки: не переходим в чат
+      <div className={cl.listSearch}>
+        <img className={cl.listSearchIcon} src='/icons/search.svg' alt='' />
+        <input
+          type='search'
+          className={cl.listSearchInput}
+          placeholder='Поиск'
+          aria-label='Поиск по диалогам'
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => e.key === 'Escape' && setQuery('')}
+        />
+      </div>
+      <div className={cl.dialogs}>
+        {!showArchive && !needle && archivedCount > 0 && (
+          <div className={cl.archiveRow} onClick={() => setShowArchive(true)}>
+            <span className={cl.archiveIcon}>
+              <img src='/icons/archive.svg' alt='' />
+            </span>
+            <span className={cl.archiveLabel}>Архив</span>
+            <span className={cl.previewText}>{archivedCount}</span>
+            {archivedUnread > 0 && <span className={cl.badge}>{archivedUnread > 99 ? '99+' : archivedUnread}</span>}
+          </div>
+        )}
+        {loading && conversations.length === 0 && <p className={cl.hint}>Загрузка…</p>}
+        {!loading && conversations.length === 0 && (
+          <p className={cl.hint}>Диалогов пока нет. Откройте профиль человека и нажмите «Написать»</p>
+        )}
+        {needle && visible.length === 0 && <p className={cl.hint}>Ничего не найдено</p>}
+        {visible.map((c) => {
+          const draft = activeId === c.user.id ? '' : myDrafts[c.user.id] ?? ''
+          return (
+            <Link
+              key={c.user.id}
+              to={`/messages/${c.user.id}`}
+              data-testid='dialog'
+              className={`${cl.dialog} ${activeId === c.user.id ? cl.dialogActive : ''}`}
+              onContextMenu={(e) => {
                 e.preventDefault()
-                e.stopPropagation()
-                ask({ id: c.user.id, login: c.user.login })
+                setMenu({ x: e.clientX, y: e.clientY, item: c })
               }}
-            />
-          </Link>
-        )
-      })}
+              onTouchStart={(e) => {
+                const touch = e.touches[0]
+                pressTimer.current = window.setTimeout(
+                  () => setMenu({ x: touch.clientX, y: touch.clientY, item: c }),
+                  LONG_PRESS_MS,
+                )
+              }}
+              onTouchEnd={cancelPress}
+              onTouchMove={cancelPress}
+              onTouchCancel={cancelPress}
+            >
+              <Avatar src={c.user.avatar} name={c.user.login} size={48} />
+              <div className={cl.dialogBody}>
+                <div className={cl.dialogTop}>
+                  <span className={cl.dialogName}>
+                    <span className={cl.dialogLogin}>{c.user.login}</span>
+                    {c.muted && <img className={cl.dialogFlag} src='/icons/mute (2).svg' alt='Без звука' />}
+                  </span>
+                  <span className={cl.time}>{c.lastMessage ? formatShort(c.lastMessage.date) : ''}</span>
+                </div>
+                <div className={cl.dialogBottom}>
+                  <span className={cl.previewText}>
+                    {draft ? (
+                      <>
+                        <span className={cl.draftLabel}>Черновик: </span>
+                        {draft}
+                      </>
+                    ) : (
+                      preview(c.lastMessage, myId)
+                    )}
+                  </span>
+                  {c.unread > 0 ? (
+                    <span className={`${cl.badge} ${c.muted ? cl.badgeMuted : ''}`}>
+                      {c.unread > 99 ? '99+' : c.unread}
+                    </span>
+                  ) : (
+                    c.pinned && <img className={cl.dialogFlag} src='/icons/pin.svg' alt='Закреплён' />
+                  )}
+                </div>
+              </div>
+              <img
+                className={cl.removeDialog}
+                src='/icons/delete.svg'
+                alt='Удалить диалог'
+                title='Удалить диалог'
+                onClick={(e) => {
+                  // Крестик внутри ссылки: не переходим в чат
+                  e.preventDefault()
+                  e.stopPropagation()
+                  ask({ id: c.user.id, login: c.user.login })
+                }}
+              />
+            </Link>
+          )
+        })}
+      </div>
     </div>
   )
 }

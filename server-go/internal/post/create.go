@@ -13,6 +13,7 @@ import (
 	"anidale/internal/platform/db"
 	"anidale/internal/platform/media"
 	"anidale/internal/platform/ratelimit"
+	"anidale/internal/poll"
 	"anidale/internal/post/postdb"
 	"anidale/internal/video"
 )
@@ -40,6 +41,8 @@ type CreateInput struct {
 	Music        []Upload
 	MusicIDs     []int
 	VideoIDs     []int
+	// Poll — опрос записи; nil — без опроса.
+	Poll *poll.Input
 }
 
 // Attachments — модули видео и музыки и сервис media сохраняют файлы записи.
@@ -61,7 +64,11 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Post, error) {
 		return nil, err
 	}
 	description := strings.TrimSpace(in.Description)
-	if description == "" && len(in.Images) == 0 && len(in.Videos) == 0 && len(in.Music) == 0 && len(in.MusicIDs) == 0 && len(in.VideoIDs) == 0 {
+	pollIn, err := s.pollInput(in.Poll)
+	if err != nil {
+		return nil, err
+	}
+	if description == "" && pollIn == nil && len(in.Images) == 0 && len(in.Videos) == 0 && len(in.Music) == 0 && len(in.MusicIDs) == 0 && len(in.VideoIDs) == 0 {
 		return nil, apperr.New("У вас пустые поля")
 	}
 	if len(in.Music)+len(in.MusicIDs) > MaxTracks {
@@ -213,6 +220,12 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Post, error) {
 				return err
 			}
 		}
+		if err := s.saveMarks(ctx, q, id, sess.ID, description); err != nil {
+			return err
+		}
+		if pollIn != nil {
+			return s.polls.InsertTx(ctx, tx, id, *pollIn)
+		}
 		return nil
 	})
 	if err != nil {
@@ -231,6 +244,8 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Post, error) {
 	if suggested && communityID != nil {
 		s.communities.NotifyStaff(ctx, s.notify, *communityID, sess.ID, "community_suggest", &id)
 	}
+	// Предложенную запись упомянутые увидят только после одобрения — тогда и уведомление
+	s.notifyMentions(ctx, id)
 	if !suggested {
 		closed := false
 		if communityID != nil {
@@ -238,7 +253,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Post, error) {
 			closed = err != nil || !canView
 		}
 		if !closed {
-			s.hub.ToAll(ctx, "newPost", map[string]any{"post": posts[0]})
+			s.broadcast(ctx, sess.ID, communityID, "newPost", map[string]any{"post": forAll(posts[0])})
 		}
 	}
 	return &posts[0], nil

@@ -8,7 +8,7 @@ import { ADD_MUSIC, ALL_MUSIC, CREATE_MUSIC, MUSIC_BY_USER, REMOVE_MUSIC } from 
 import { UploadProgressEvent, toPercent } from '@/shared/lib/progress-fetch'
 
 /**
- * Страница музыки в духе VK: каталог и своя музыка приходят с сервера, а плейлисты,
+ * Страница музыки: каталог и своя музыка приходят с сервера, а плейлисты,
  * «мне нравится» и недавно прослушанное пока живут только в браузере (localStorage).
  * Когда появится серверная часть, хранилище заменится запросами без правки разметки.
  */

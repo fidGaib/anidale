@@ -1,0 +1,52 @@
+# Чёрный список и приватность. Значения правил: all — все, friends — друзья, nobody — никто.
+type PrivacySettings {
+  "Кто видит страницу и записи: all | friends"
+  profile: String!
+  "Кто видит списки друзей и подписок: all | friends | nobody"
+  friends: String!
+  "Кто может писать в личку: all | friends | nobody"
+  messages: String!
+  "Кто может комментировать записи: all | friends | nobody"
+  comments: String!
+  "Показывать «в сети» и время визита; если нет — другие видят «был недавно»"
+  showOnline: Boolean!
+}
+
+input PrivacyInput {
+  profile: String
+  friends: String
+  messages: String
+  comments: String
+  showOnline: Boolean
+}
+
+"Что текущий зритель может на странице человека"
+type ProfileAccess {
+  userId: Int!
+  "Владелец добавил зрителя в чёрный список: вместо страницы — «Пользователь ограничил доступ»"
+  blocked: Boolean!
+  "Зритель добавил владельца в чёрный список"
+  blockedByMe: Boolean!
+  "Видны страница и записи (иначе — закрытый профиль)"
+  canView: Boolean!
+  canSeeFriends: Boolean!
+  canMessage: Boolean!
+  canComment: Boolean!
+  canBefriend: Boolean!
+  showOnline: Boolean!
+}
+
+extend type Query {
+  "Свои настройки приватности"
+  getPrivacy: PrivacySettings!
+  getProfileAccess(id: Int!): ProfileAccess!
+  "Свой чёрный список, недавно добавленные первыми"
+  getBlacklist(limit: Int, offset: Int): [User!]!
+}
+
+extend type Mutation {
+  updatePrivacy(input: PrivacyInput!): PrivacySettings!
+  "Заблокировать: разрывает дружбу и подписки в обе стороны"
+  blockUser(userId: Int!): ProfileAccess!
+  unblockUser(userId: Int!): ProfileAccess!
+}

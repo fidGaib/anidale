@@ -315,7 +315,9 @@ export const useMessagesStore = create<MessagesStore>()((set, get) => {
           hasMore: fetched.length === PAGE_SIZE,
           pinnedList: pinnedMessages,
           firstUnreadId: firstUnread,
-          peerPresence: presence ? { online: presence.online, lastSeenAt: toTimestamp(presence.lastSeenAt) } : null,
+          peerPresence: presence
+            ? { online: presence.online, lastSeenAt: toTimestamp(presence.lastSeenAt), hidden: presence.hidden }
+            : null,
           activeUser: known ?? {
             id: userId,
             login: profile?.data.getUser?.login ?? '',

@@ -92,6 +92,13 @@ models:
     model: anidale/internal/post.LikeState
   Comment:
     model: anidale/internal/post.Comment
+  Mention:
+    model: anidale/internal/post.Mention
+  # Опросы в записях
+  Poll:
+    model: anidale/internal/poll.Poll
+  PollOption:
+    model: anidale/internal/poll.Option
   # Друзья
   FriendState:
     model: anidale/internal/friend.State
@@ -113,6 +120,8 @@ models:
     model: anidale/internal/message.Presence
   Notification:
     model: anidale/internal/notify.Notification
+  NotificationSetting:
+    model: anidale/internal/notify.Setting
   # Сообщества и обсуждения
   Community:
     model: anidale/internal/community.Community
@@ -143,3 +152,7 @@ models:
     model: anidale/internal/story.Group
   StoryViewer:
     model: anidale/internal/story.Viewer
+  PrivacySettings:
+    model: anidale/internal/privacy.Settings
+  ProfileAccess:
+    model: anidale/internal/privacy.Access

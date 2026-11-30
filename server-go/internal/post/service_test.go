@@ -216,17 +216,17 @@ func TestLikesCommentsNotifications(t *testing.T) {
 	}
 
 	// Комментарии
-	if _, err := f.s.AddComment(fctx, p.ID, "  "); msg(err) != "Комментарий пустой" {
+	if _, err := f.s.AddComment(fctx, p.ID, "  ", nil); msg(err) != "Комментарий пустой" {
 		t.Errorf("пустой комментарий: %v", err)
 	}
-	if _, err := f.s.AddComment(fctx, -1, "есть кто?"); err == nil {
+	if _, err := f.s.AddComment(fctx, -1, "есть кто?", nil); err == nil {
 		t.Error("комментарий к несуществующей записи")
 	}
-	c, err := f.s.AddComment(fctx, p.ID, "  отлично  ")
+	c, err := f.s.AddComment(fctx, p.ID, "  отлично  ", nil)
 	if err != nil || c.Text != "отлично" || c.User.ID != fan.ID {
 		t.Fatalf("комментарий: %+v, %v", c, err)
 	}
-	mine, _ := f.s.AddComment(actx, p.ID, "спасибо")
+	mine, _ := f.s.AddComment(actx, p.ID, "спасибо", nil)
 	if list, _ := f.s.Comments(testenv.Guest(t), p.ID, 10, 0); len(list) != 2 {
 		t.Errorf("комментарии: %d", len(list))
 	}

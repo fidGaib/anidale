@@ -1,0 +1,122 @@
+/* Активные сеансы и удаление аккаунта (раздел «Безопасность»). Общие строки и кнопки — из ui.module.css. */
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.session {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--hover);
+  color: var(--text);
+}
+
+.info {
+  min-width: 0;
+}
+
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.meta {
+  margin-top: 3px;
+  font-size: 12px;
+  opacity: 0.6;
+  overflow-wrap: anywhere;
+}
+
+.end {
+  color: var(--accent);
+  font-weight: bold;
+}
+
+.empty {
+  padding: 14px 20px;
+  font-size: 13px;
+  opacity: 0.6;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  font-size: 13px;
+}
+
+.warning {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(165, 42, 42, 0.14);
+  border: 1px solid rgba(224, 102, 102, 0.35);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.warning ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.warning li + li {
+  margin-top: 4px;
+}
+
+.deleted {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px 20px;
+  font-size: 14px;
+}
+
+.deleted p {
+  margin: 0;
+  opacity: 0.75;
+}
+
+@media (max-width: 640px) {
+  .session {
+    grid-template-columns: 36px minmax(0, 1fr);
+    padding: 12px 16px;
+  }
+
+  .end {
+    grid-column: 2;
+    justify-self: start;
+    padding-left: 0;
+  }
+
+  .footer {
+    padding: 14px 16px;
+  }
+}
+
+/* Карточки раздела одна под другой */
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}

@@ -294,6 +294,7 @@ export const PRESENCE = graphql(`
     getPresence(userId: $userId) {
       online
       lastSeenAt
+      hidden
     }
   }
 `)

@@ -19,6 +19,18 @@ import { MessageBubble } from './message-bubble'
 import { ChatMessage, useMessagesStore } from './module'
 import cl from './ui.module.css'
 
+/** Сообщения одного автора подряд с перерывом меньше этого склеиваются в группу. */
+const GROUP_GAP_MS = 5 * 60_000
+
+/** Можно ли приклеить сообщение b к предыдущему a в одну группу. */
+const sameGroup = (a: ChatMessage | undefined, b: ChatMessage | undefined, firstUnreadId: number) =>
+  !!a &&
+  !!b &&
+  a.senderId === b.senderId &&
+  dayKey(a.date) === dayKey(b.date) &&
+  b.date - a.date < GROUP_GAP_MS &&
+  b.id !== firstUnreadId
+
 /** Открытый диалог: шапка, история с подгрузкой и поле ввода. */
 export const Chat = ({ userId }: { userId: number }) => {
   const myId = useRefreshStore((s) => s.refreshData.id) ?? 0
@@ -237,7 +249,7 @@ export const Chat = ({ userId }: { userId: number }) => {
   }
 
   return (
-    <div className={`playground ${cl.chatBox}`}>
+    <div className={cl.chatBox}>
       {modal}
       {menu && (
         <ContextMenu
@@ -258,12 +270,12 @@ export const Chat = ({ userId }: { userId: number }) => {
       )}
       {forwardIds !== null && <ForwardModal messageIds={forwardIds} onClose={() => setForwardIds(null)} />}
       <div className={cl.chatHead}>
-        <Link to='/messages' className={cl.back} title='К диалогам'>
+        <Link to='/messages' className={cl.back} title='К диалогам' aria-label='К диалогам'>
           ←
         </Link>
         {activeUser && (
           <Link to={`/profile/${activeUser.id}`} className={cl.chatUser}>
-            <Avatar src={activeUser.avatar} />
+            <Avatar src={activeUser.avatar} name={activeUser.login} size={40} online={!!peerPresence?.online} />
             <span className={cl.userInfo}>
               <span className={cl.login}>{activeUser.login || 'Пользователь'}</span>
               {peerTyping ? (
@@ -271,7 +283,7 @@ export const Chat = ({ userId }: { userId: number }) => {
               ) : (
                 peerPresence && (
                   <span className={`${cl.status} ${peerPresence.online ? cl.statusOnline : ''}`}>
-                    {formatLastSeen(peerPresence.online, peerPresence.lastSeenAt)}
+                    {formatLastSeen(peerPresence.online, peerPresence.lastSeenAt, peerPresence.hidden)}
                   </span>
                 )
               )}
@@ -313,35 +325,52 @@ export const Chat = ({ userId }: { userId: number }) => {
           </div>
         )}
         {loading && messages.length === 0 && <p className={cl.hint}>Загрузка…</p>}
-        {!loading && messages.length === 0 && !error && <p className={cl.hint}>Сообщений пока нет. Напишите первым</p>}
-        {messages.map((m, index) => (
-          <Fragment key={m.id}>
-            {(index === 0 || dayKey(messages[index - 1].date) !== dayKey(m.date)) && (
-              <div className={cl.daySep}>
-                <span>{formatDay(m.date)}</span>
-              </div>
-            )}
-            {m.id === firstUnreadId && (
-              <div className={cl.unreadSep} id='unread-sep'>
-                Непрочитанные сообщения
-              </div>
-            )}
-            <MessageBubble
-              message={m}
-              mine={m.senderId === myId}
-              read={m.id <= peerRead}
-              selecting={selection !== null}
-              selected={!!selection?.includes(m.id)}
-              onToggle={() => toggleSelect(m.id)}
-              pinned={isPinned(m.id)}
-              onReact={(emoji) => void react(m.id, emoji)}
-              myId={myId}
-              peerLogin={activeUser?.login ?? ''}
-              onJump={(id) => void scrollToMessage(id)}
-              onMenu={(x, y) => setMenu({ x, y, message: m })}
-            />
-          </Fragment>
-        ))}
+        {!loading && messages.length === 0 && !error && (
+          <div className={cl.historyEmpty}>
+            {activeUser && <Avatar src={activeUser.avatar} name={activeUser.login} size={72} />}
+            <p>Сообщений пока нет. Напишите первым</p>
+          </div>
+        )}
+        {messages.map((m, index) => {
+          const mine = m.senderId === myId
+          const groupStart = !sameGroup(messages[index - 1], m, firstUnreadId)
+          const groupEnd = !sameGroup(m, messages[index + 1], firstUnreadId)
+          return (
+            <Fragment key={m.id}>
+              {(index === 0 || dayKey(messages[index - 1].date) !== dayKey(m.date)) && (
+                <div className={cl.daySep}>
+                  <span>{formatDay(m.date)}</span>
+                </div>
+              )}
+              {m.id === firstUnreadId && (
+                <div className={cl.unreadSep} id='unread-sep'>
+                  Непрочитанные сообщения
+                </div>
+              )}
+              <MessageBubble
+                message={m}
+                mine={mine}
+                groupStart={groupStart}
+                groupEnd={groupEnd}
+                avatar={
+                  mine ? undefined : groupEnd ? (
+                    <Avatar src={activeUser?.avatar ?? ''} name={activeUser?.login ?? ''} size={32} />
+                  ) : null
+                }
+                read={m.id <= peerRead}
+                selecting={selection !== null}
+                selected={!!selection?.includes(m.id)}
+                onToggle={() => toggleSelect(m.id)}
+                pinned={isPinned(m.id)}
+                onReact={(emoji) => void react(m.id, emoji)}
+                myId={myId}
+                peerLogin={activeUser?.login ?? ''}
+                onJump={(id) => void scrollToMessage(id)}
+                onMenu={(x, y) => setMenu({ x, y, message: m })}
+              />
+            </Fragment>
+          )
+        })}
       </div>
       {(farFromBottom || detached) && (
         <button

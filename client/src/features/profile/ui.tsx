@@ -2,7 +2,9 @@ import { useMutation } from '@apollo/client'
 import { DragEvent, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useRefreshStore } from '@/entities/session'
+import { MentionTextarea } from '@/features/mentions'
 import { MusicPicker } from '@/features/music'
+import { PollEditor, PollToggle, draftProblem, usePollDraft } from '@/features/poll'
 import { VideoPicker } from '@/features/video-upload'
 import { CREATE_POST } from '@/shared/graphql/schema'
 import { useVideoUpload } from '@/shared/lib/video-upload'
@@ -81,8 +83,12 @@ export const PostDialog = ({
   const hasMedia = images.length + videos.length > 0
   const hasMusic = music.length + pickedMusic.length > 0
   const hasPicked = pickedVideos.length > 0
+  const pollDraft = usePollDraft()
+  const pollProblem = draftProblem(pollDraft)
   const canSend =
-    (description.trim().length > 0 || hasMedia || hasMusic || hasPicked) && !loading && uploadProgress === null
+    (description.trim().length > 0 || hasMedia || hasMusic || hasPicked || pollDraft.open) &&
+    !pollProblem &&
+    !loading && uploadProgress === null
 
   const addFiles = (list: FileList | File[]) => {
     const files = Array.from(list)
@@ -115,7 +121,7 @@ export const PostDialog = ({
     await send(createPost, refreshData.id ?? 0, communityId)
     // Если отправка удалась, стор очистил черновик
     const state = usePostStore.getState()
-    if (!state.description && !state.images.length && !state.videos.length) {
+    if (!state.description && !state.images.length && !state.videos.length && !usePollDraft.getState().open) {
       onPublished?.()
       onClose()
     }
@@ -248,10 +254,11 @@ export const PostDialog = ({
         <Btn variant='ghost' onClick={() => setPickingVideo(true)}>
           🎬 Из моих видео
         </Btn>
+        <PollToggle />
       </div>
 
       <div className={cl.textWrap}>
-        <textarea
+        <MentionTextarea
           ref={textarea}
           className={cl.textarea}
           placeholder='Напишите что-нибудь…'
@@ -259,6 +266,7 @@ export const PostDialog = ({
           maxLength={MAX_LENGTH}
           autoFocus
           onChange={(e) => changeText(e.target.value)}
+          onValueChange={changeText}
         />
         <span className={cl.emojiWrap}>
           <button type='button' className={cl.emojiButton} title='Смайлики' onClick={() => setEmojiOpen((v) => !v)}>
@@ -267,6 +275,9 @@ export const PostDialog = ({
           {emojiOpen && <EmojiPanel onPick={insertEmoji} onClose={() => setEmojiOpen(false)} />}
         </span>
       </div>
+
+      <PollEditor />
+      {pollDraft.open && pollProblem && <p className={cl.hint}>{pollProblem}</p>}
 
       {message && <FormError>{message}</FormError>}
       {uploadProgress !== null && <UploadProgress percent={uploadProgress} label='Публикация поста' />}

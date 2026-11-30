@@ -1,57 +1,58 @@
-import { ReactNode } from 'react'
+import { ReactNode, useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
-import { Empty } from '@/shared/ui/notice'
 
+import type { FriendUser } from './api'
 import cl from './ui.module.css'
 
-export interface FriendUser {
-  id: number
-  login: string
-  avatar: string
-}
+export type { FriendUser, Relation } from './api'
 
-interface UserCardProps {
-  user: FriendUser
-  action?: ReactNode
-}
-
-const UserCard = ({ user, action }: UserCardProps) => (
-  <div className={`playground ${cl.oneUser}`}>
-    <Link to={`/profile/${user.id}`}>
-      <ImageLoading className={cl.wrapAvatar} src={useSrcAvatar(user.avatar)} alt={user.login} />
-      <div className={cl.login}>{user.login}</div>
-    </Link>
-    {action}
-    <Link
-      className={`${cl.toChat} ${action ? cl.toChatWithAction : ''}`}
-      to={`/messages/${user.id}`}
-      title='Написать сообщение'
-    >
-      <ImageLoading src='/icons/chat.svg' alt='anidale chat icon' className={cl.svg} />
-    </Link>
-  </div>
-)
-
-interface UserListProps {
-  users: FriendUser[]
-  loading?: boolean
-  empty: string
-  renderAction?: (user: FriendUser) => ReactNode
-}
-
-const UserList = ({ users, loading, empty, renderAction }: UserListProps) => {
-  if (loading && users.length === 0) return <Empty>Загрузка…</Empty>
-  if (users.length === 0) return <Empty>{empty}</Empty>
+/** Аватар с запасным вариантом: если картинка не загрузилась, показываем первую букву логина. */
+export const FriendAvatar = ({ user, online }: { user: FriendUser; online?: boolean }) => {
+  const src = useSrcAvatar(user.avatar)
+  const [failed, setFailed] = useState(false)
   return (
-    <>
-      {users.map((user) => (
-        <UserCard key={user.id} user={user} action={renderAction?.(user)} />
-      ))}
-    </>
+    <span className={cl.avatar}>
+      {src && !failed ? (
+        <img src={src} alt='' loading='lazy' onError={() => setFailed(true)} />
+      ) : (
+        <span className={cl.letter} aria-hidden>
+          {user.login.slice(0, 1).toUpperCase()}
+        </span>
+      )}
+      {online && <span className={cl.online} title='В сети' data-testid='online-dot' />}
+    </span>
   )
 }
 
-export default UserList
+interface CardProps {
+  user: FriendUser
+  online?: boolean
+  /** Строка под именем: статус, «в сети», город. */
+  subtitle?: ReactNode
+  /** Ссылки под именем (например, «Написать сообщение»). */
+  links?: ReactNode
+  /** Кнопки действий; на узком экране переносятся под имя. */
+  actions?: ReactNode
+  /** Меню «…» — всегда справа. */
+  menu?: ReactNode
+}
+
+/** Карточка человека в списке друзей: крупный аватар, имя, строка о нём, действия. */
+export const FriendCard = ({ user, online, subtitle, links, actions, menu }: CardProps) => (
+  <li className={cl.card} data-testid='friend-card'>
+    <Link to={`/profile/${user.id}`} className={cl.avatarLink} aria-label={`Профиль ${user.login}`}>
+      <FriendAvatar user={user} online={online} />
+    </Link>
+    <div className={cl.info}>
+      <Link to={`/profile/${user.id}`} className={cl.name}>
+        {user.login}
+      </Link>
+      {subtitle && <div className={cl.subtitle}>{subtitle}</div>}
+      {links && <div className={cl.links}>{links}</div>}
+    </div>
+    {actions && <div className={cl.actions}>{actions}</div>}
+    {menu && <div className={cl.menu}>{menu}</div>}
+  </li>
+)

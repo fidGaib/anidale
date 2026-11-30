@@ -38,7 +38,9 @@ import (
 	"anidale/internal/platform/redisx"
 	"anidale/internal/platform/seal"
 	"anidale/internal/platform/storage"
+	"anidale/internal/poll"
 	"anidale/internal/post"
+	"anidale/internal/privacy"
 	"anidale/internal/realtime"
 	"anidale/internal/search"
 	"anidale/internal/server"
@@ -133,6 +135,8 @@ func run() error {
 	mailer := mail.New(cfg.SMTP, cfg.ClientURL, log)
 	users := user.NewService(cfg, pool, limiter, mailer, log)
 	users.SetImages(images, files)
+	// Аккаунты, у которых прошёл срок восстановления, стираются в фоне
+	go users.RunPurger(ctx)
 	animeService := anime.NewService(pool, rdb, users, cfg.StorageDir, images, log)
 	animeService.SetFiles(files)
 	animeService.SetImages(images)
@@ -183,6 +187,10 @@ func run() error {
 		post.Attachments{Videos: videos, Music: tracks, Images: images}, log)
 	// Фото, видео и музыке нужна проверка видимости записей; модуль записей создаётся после них
 	posts.SetRealtime(hub)
+	polls := poll.NewService(pool, users, limiter)
+	polls.SetRealtime(hub)
+	polls.SetPosts(posts)
+	posts.SetPolls(polls)
 	tracks.SetRealtime(hub)
 	// Одинаковые загрузки — один файл: трек или ролик, загруженный ещё раз, ссылается на уже лежащий
 	hashes := filehash.New(pool, files, log)
@@ -209,11 +217,19 @@ func run() error {
 	communityService.SetSearch(finder)
 	animeService.SetSearch(finder)
 	communityService.SetCleanup(community.Cleanup{Posts: posts, Tracks: tracks, Videos: videos})
+	// Чёрный список и приватность: правила применяют друзья, записи, сообщения и реалтайм
+	friends := friend.NewService(pool, rdb, users)
+	privacyService := privacy.NewService(pool, users, friends)
+	friends.SetGuard(privacyService)
+	posts.SetPrivacy(privacyService)
+	messages.SetPrivacy(privacyService)
+	hub.SetPolicy(privacyService)
 	resolver := &graph.Resolver{
 		Users:         users,
 		Anime:         animeService,
-		Friends:       friend.NewService(pool, rdb, users),
+		Friends:       friends,
 		Posts:         posts,
+		Polls:         polls,
 		Photos:        photos,
 		Videos:        videos,
 		Music:         tracks,
@@ -222,6 +238,7 @@ func run() error {
 		Communities:   communityService,
 		Articles:      article.NewService(pool, users, communities, posts, limiter, files, images, log),
 		Stories:       story.NewService(pool, users, communities, hub, files, images, limiter, log),
+		Privacy:       privacyService,
 	}
 
 	// Пост, релиз, серия и статья по ссылке: содержимое отрисовывает сервис render (Rust, Dioxus), сервер

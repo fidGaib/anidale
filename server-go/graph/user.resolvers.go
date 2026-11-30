@@ -8,6 +8,7 @@ package graph
 import (
 	"anidale/graph/model"
 	"context"
+	"time"
 )
 
 // Registration is the resolver for the registration field.
@@ -51,12 +52,6 @@ func (r *mutationResolver) UpdateUser(ctx context.Context, user *model.UpdateUse
 	}, nil
 }
 
-// Remove is the resolver for the remove field.
-func (r *mutationResolver) Remove(ctx context.Context) (*bool, error) {
-	ok, err := r.Users.Remove(ctx)
-	return &ok, err
-}
-
 // VerifyEmail is the resolver for the verifyEmail field.
 func (r *mutationResolver) VerifyEmail(ctx context.Context, token string) (bool, error) {
 	return r.Users.VerifyEmail(ctx, token)
@@ -82,10 +77,33 @@ func (r *mutationResolver) ChangePassword(ctx context.Context, oldPass string, p
 	return r.Users.ChangePassword(ctx, oldPass, pass, pass2)
 }
 
+// EndSession is the resolver for the endSession field.
+func (r *mutationResolver) EndSession(ctx context.Context, id int) (bool, error) {
+	return r.Users.EndSession(ctx, id)
+}
+
+// EndOtherSessions is the resolver for the endOtherSessions field.
+func (r *mutationResolver) EndOtherSessions(ctx context.Context) (int, error) {
+	return r.Users.EndOtherSessions(ctx)
+}
+
+// DeleteAccount is the resolver for the deleteAccount field.
+func (r *mutationResolver) DeleteAccount(ctx context.Context, pass string) (*time.Time, error) {
+	at, err := r.Users.DeleteAccount(ctx, pass)
+	if err != nil {
+		return nil, err
+	}
+	return &at, nil
+}
+
 // GetUser is the resolver for the getUser field.
 func (r *queryResolver) GetUser(ctx context.Context, id int) (*model.User, error) {
 	p, err := r.Users.Find(ctx, id)
 	if err != nil {
+		return nil, err
+	}
+	// Закрытая страница и чёрный список: остаются имя и аватар (клиент показывает заглушку)
+	if p, err = r.Privacy.RedactOne(ctx, p); err != nil {
 		return nil, err
 	}
 	return profileUser(p), nil
@@ -95,6 +113,9 @@ func (r *queryResolver) GetUser(ctx context.Context, id int) (*model.User, error
 func (r *queryResolver) GetUsers(ctx context.Context, limit *int, offset *int, search *string) ([]model.User, error) {
 	list, err := r.Users.List(ctx, limit, offset, search)
 	if err != nil {
+		return nil, err
+	}
+	if list, err = r.Privacy.Redact(ctx, list, true); err != nil {
 		return nil, err
 	}
 	users := make([]model.User, 0, len(list))
@@ -124,4 +145,18 @@ func (r *queryResolver) Refresh(ctx context.Context) (*model.RefreshUser, error)
 		IsActivated: s.IsActivated,
 		IsAdmin:     s.IsAdmin(),
 	}, nil
+}
+
+// Sessions is the resolver for the sessions field.
+func (r *queryResolver) Sessions(ctx context.Context) ([]model.UserSession, error) {
+	list, err := r.Users.Sessions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]model.UserSession, 0, len(list))
+	for _, s := range list {
+		out = append(out, model.UserSession{ID: s.ID, Browser: s.Browser, Os: s.OS, Mobile: s.Mobile, IP: s.IP,
+			CreatedAt: s.CreatedAt, LastActiveAt: s.LastUsedAt, Current: s.Current})
+	}
+	return out, nil
 }

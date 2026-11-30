@@ -7,6 +7,7 @@ import { useRefreshStore } from '@/entities/session'
 import { ArticleCard } from '@/entities/article'
 import { PostActionWrapp, PostImages, PostOwner, PostVideos } from '@/entities/post'
 import { PostTracks } from '@/features/music'
+import { PollCard } from '@/features/poll'
 import { PostMenu, RepostCard, ViewMark, openShare, useOpenPost, usePostSync } from '@/features/post-viewer'
 import { Post, WallKind } from '@/features/profile'
 import { SET_LIKE } from '@/shared/graphql/schema'
@@ -41,6 +42,8 @@ interface PostsProps {
   communityId?: number
   /** Просматривающий — администратор этого сообщества: управляет всеми записями на стене. */
   canManage?: boolean
+  /** Лента по хэштегу (без #). */
+  tag?: string
 }
 
 export const Posts = ({
@@ -50,6 +53,7 @@ export const Posts = ({
   fill = false,
   communityId,
   canManage = false,
+  tag,
 }: PostsProps) => {
   // На странице сообщества id в адресе — это сообщество, а не человек
   const urlId = parseInt(useParams().id || '')
@@ -58,6 +62,7 @@ export const Posts = ({
   const fetchPostsFeed = usePostStore((state) => state.fetchPostsFeed)
   const fetchPostsProfile = usePostStore((state) => state.fetchPostsProfile)
   const fetchBookmarks = usePostStore((state) => state.fetchBookmarks)
+  const fetchPostsByTag = usePostStore((state) => state.fetchPostsByTag)
   const [posts, setPosts] = useState<Post[]>([])
   const [hasMore, setHasMore] = useState(true)
   const [loading, setLoading] = useState(false)
@@ -90,6 +95,8 @@ export const Posts = ({
       const fetchedPosts =
         mode === 'bookmarks'
           ? await fetchBookmarks(page, POSTS_PAGE_SIZE)
+          : tag
+          ? await fetchPostsByTag(tag, page, POSTS_PAGE_SIZE)
           : communityId
           ? await fetchPostsCommunity(communityId, page, POSTS_PAGE_SIZE)
           : profileUrlId
@@ -124,6 +131,8 @@ export const Posts = ({
     fetchPostsProfile,
     fetchPostsCommunity,
     fetchBookmarks,
+    fetchPostsByTag,
+    tag,
     profileUrlId,
     communityId,
     mode,
@@ -170,7 +179,8 @@ export const Posts = ({
   useEffect(() => {
     if (!socket || !isConnected) return
     const handleNewPost = ({ post }: { post: Post }) => {
-      if (mode === 'bookmarks') return
+      // В закладках и ленте по тегу новые записи по сокету не появляются: их отбирает сервер
+      if (mode === 'bookmarks' || tag) return
       if (communityId) {
         if (post.community?.id === communityId) prependPost(post)
         return
@@ -187,7 +197,7 @@ export const Posts = ({
     return () => {
       socket.off('newPost', handleNewPost)
     }
-  }, [socket, isConnected, profileUrlId, communityId, mode, prependPost, fitsCurrentWall])
+  }, [socket, isConnected, profileUrlId, communityId, mode, tag, prependPost, fitsCurrentWall])
 
   // Собственный пост, созданный в профиле: добавляем сразу по ответу мутации,
   // не дожидаясь сокета (дубль по id отсекается).
@@ -354,12 +364,13 @@ export const Posts = ({
                 className={`${cl.text} ${cl.clickable}`}
                 onClick={(e) => (e.target as HTMLElement).closest('a') || openPost(post.id)}
               >
-                <RichText text={post.description} />
+                <RichText text={post.description} mentions={post.mentions ?? []} hashtags />
               </div>
             ) : (
               <></>
             )}
             {!post.article && <PostTracks tracks={post.music ?? []} />}
+            <PollCard poll={post.poll} />
             <RepostCard source={post.repostOf} deleted={post.repostDeleted} />
             <ViewMark postId={post.id} />
             <PostActionWrapp
@@ -377,6 +388,7 @@ export const Posts = ({
           </div>
         )
       })}
+      {tag && !loading && !error && posts.length === 0 && <p className={cl.empty}>Записей с этим тегом пока нет</p>}
       {mode === 'bookmarks' && !loading && !error && posts.length === 0 && (
         <p className={cl.empty}>Здесь появятся записи, которые вы сохранили в закладки</p>
       )}

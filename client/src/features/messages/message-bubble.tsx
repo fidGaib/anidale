@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { ReactNode, useRef } from 'react'
 import { Link } from 'react-router-dom'
 
 import { Track, useMusicStore } from '@/features/music/module'
@@ -68,7 +68,16 @@ interface BubbleProps {
   onMenu: (x: number, y: number) => void
   /** Нажали на реакцию под сообщением: поставить такую же или снять свою. */
   onReact: (emoji: string) => void
+  /** Первое и последнее сообщение в группе подряд идущих от одного автора: от них зависят скругления и отступы. */
+  groupStart?: boolean
+  groupEnd?: boolean
+  /** Аватар собеседника слева от пузыря; null — пустое место того же размера (середина группы). */
+  avatar?: ReactNode
 }
+
+/** Время внутри пузыря: «17:54». Полная дата — во всплывающей подсказке. */
+const clock = (timestamp: number) =>
+  timestamp ? new Date(timestamp).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : ''
 
 /** Реакции под сообщением, сгруппированные по эмодзи: сколько и есть ли моя. */
 const groupReactions = (reactions: Reaction[], myId: number) => {
@@ -95,6 +104,9 @@ export const MessageBubble = ({
   onJump,
   onMenu,
   onReact,
+  groupStart = true,
+  groupEnd = true,
+  avatar,
 }: BubbleProps) => {
   const images = message.attachments.filter((a) => a.kind === 'image')
   const others = message.attachments.filter((a) => a.kind !== 'image')
@@ -104,13 +116,21 @@ export const MessageBubble = ({
   const cancelPress = () => window.clearTimeout(pressTimer.current)
   return (
     <div
-      className={`${cl.row} ${mine ? cl.rowMine : ''} ${selecting ? cl.rowSelecting : ''} ${
-        selected ? cl.rowSelected : ''
-      }`}
+      className={[
+        cl.row,
+        mine ? cl.rowMine : '',
+        groupStart ? cl.rowGroupStart : '',
+        groupEnd ? cl.rowGroupEnd : '',
+        selecting ? cl.rowSelecting : '',
+        selected ? cl.rowSelected : '',
+      ].join(' ')}
       id={`msg-${message.id}`}
+      data-testid='message'
+      data-group={groupStart && groupEnd ? 'single' : groupStart ? 'start' : groupEnd ? 'end' : 'middle'}
       onClick={selecting ? onToggle : undefined}
     >
       {selecting && <input type='checkbox' className={cl.selectBox} checked={selected} readOnly />}
+      {avatar !== undefined && <span className={cl.rowAvatar}>{avatar}</span>}
       <div
         className={`${cl.bubble} ${mine ? cl.bubbleMine : ''}`}
         onContextMenu={(e) => {
@@ -157,7 +177,7 @@ export const MessageBubble = ({
                 target='_blank'
                 rel='noreferrer'
                 onClick={(e) => {
-                  // Просмотр как в ВК: все фото сообщения, листание стрелками
+                  // Просмотр: все фото сообщения, листание стрелками
                   e.preventDefault()
                   openPhotos(
                     images.map((img) => ({ src: imageUrl(img.file), name: img.name, original: toOriginal(img) })),
@@ -211,13 +231,13 @@ export const MessageBubble = ({
             ))}
           </div>
         )}
-        <div className={cl.stamp}>
-          {pinned ? '📌 ' : ''}
-          {formatDateTime(message.date)}
-          {message.editedAt ? ' · изменено' : ''}
+        <div className={cl.stamp} title={formatDateTime(message.date)}>
+          {pinned && <img className={cl.stampPin} src='/icons/pin.svg' alt='Закреплено' />}
+          {message.editedAt ? <span>изм.</span> : null}
+          <span>{clock(message.date)}</span>
           {mine && (
-            <span title={read ? 'Прочитано' : 'Доставлено'} className={read ? cl.checkRead : undefined}>
-              {read ? ' ✓✓' : ' ✓'}
+            <span title={read ? 'Прочитано' : 'Доставлено'} className={`${cl.check} ${read ? cl.checkRead : ''}`}>
+              {read ? '✓✓' : '✓'}
             </span>
           )}
         </div>

@@ -3,32 +3,295 @@
   margin: 10px auto;
 }
 
-.wrappSeacrh {
+/* Список слева, разделы справа узкой колонкой */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  align-items: start;
+  gap: 16px;
+}
+
+.main {
+  padding: 6px 20px 16px;
+}
+
+.aside {
+  position: sticky;
+  top: 10px;
+}
+
+.icon {
+  flex-shrink: 0;
+}
+
+/* Разделы */
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+}
+
+.navItem {
   display: flex;
   align-items: center;
-  margin-bottom: 20px;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-main);
+  font-family: var(--font-text-main);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
 }
 
-.wrappSeacrh .svg {
-  width: 25px;
-  height: 25px;
-  margin: 0;
-  margin-right: 5px;
-  margin-top: 8px;
+.navItem:hover {
+  background: var(--hover);
 }
 
-.wrappSeacrh .search {
-  padding: 5px 10px;
+.navItemActive,
+.navItemActive:hover {
+  background: rgba(165, 42, 42, 0.16);
+  color: var(--accent);
+}
+
+.navTitle {
+  flex: 1;
+  white-space: nowrap;
+}
+
+.navCount {
+  color: gray;
+  font-size: 13px;
+}
+
+.navItemActive .navCount {
+  color: inherit;
+}
+
+/* Заголовок блока: «Все друзья N · Друзья в сети M» */
+.head {
+  display: flex;
+  gap: 4px;
+  margin: 0 -8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.headTab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 8px;
+  border: 0;
+  background: transparent;
+  color: gray;
+  font-family: var(--font-text-main);
+  font-size: 15px;
+  cursor: pointer;
+  box-shadow: inset 0 -2px 0 transparent;
+}
+
+.headTab:hover {
+  color: var(--color-text-main);
+}
+
+.headTabActive,
+.headTabActive:hover {
+  color: var(--color-text-main);
+  font-weight: bold;
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.count {
+  color: gray;
+  font-weight: normal;
+}
+
+/* Поиск */
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
   border-radius: 10px;
-  width: 40%;
+  background: var(--input);
+  color: gray;
+  cursor: text;
 }
 
+.search:focus-within {
+  border-color: var(--accent);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--color-text-main);
+  font-family: var(--font-text-main);
+  font-size: 14px;
+}
+
+.clear {
+  display: flex;
+  padding: 2px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: gray;
+  cursor: pointer;
+}
+
+.clear:hover {
+  color: var(--color-text-main);
+}
+
+.list {
+  margin: 6px 0 0;
+  padding: 0;
+}
+
+.empty {
+  padding: 40px 0;
+  color: gray;
+  text-align: center;
+}
+
+.searchAll {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--accent);
+  font-family: var(--font-text-main);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.searchAll:hover {
+  background: var(--hover);
+}
+
+.main > button:last-child {
+  margin-top: 12px;
+}
+
+.link {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.onlineText {
+  color: #4caf50;
+}
+
+/* Меню «…» */
+.more {
+  position: relative;
+}
+
+.iconBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: gray;
+  cursor: pointer;
+}
+
+.iconBtn:hover,
+.iconBtnActive {
+  background: var(--hover);
+  color: var(--color-text-main);
+}
+
+.moreList {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 20;
+  min-width: 200px;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--border);
+  list-style: none;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.moreItem {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-main);
+  font-family: var(--font-text-main);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.moreItem:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.moreItem:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.moreDanger {
+  color: #ff6b6b;
+}
+
+/* Узкий экран: разделы — лентой над списком */
 @media (max-width: 760px) {
-  .content.content {
-    width: 100%;
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .wrappSeacrh .search {
-    width: 70%;
+  .aside {
+    position: static;
+    order: -1;
+  }
+
+  .nav {
+    flex-direction: row;
+    overflow-x: auto;
+    padding: 6px;
+    scrollbar-width: none;
+  }
+
+  .navItem {
+    width: auto;
+    flex-shrink: 0;
+    padding: 8px 12px;
+  }
+
+  .navItem .icon {
+    display: none;
+  }
+
+  .main {
+    padding: 4px 12px 12px;
   }
 }

@@ -2,12 +2,16 @@ extend type Query {
   "Уведомления текущего пользователя, новые сверху; beforeId — подгрузка более старых"
   getNotifications(limit: Int!, beforeId: Int): [Notification!]!
   unreadNotificationsCount: Int!
+  "Настройки уведомлений: включён ли каждый вид (по умолчанию все включены)"
+  notificationSettings: [NotificationSetting!]!
 }
 extend type Mutation {
   "Отметить все уведомления прочитанными"
   markNotificationsRead: Boolean!
+  "Включить или выключить вид уведомлений; выключенный не создаётся и не приходит по сокету"
+  setNotificationSetting(type: String!, enabled: Boolean!): NotificationSetting!
 }
-"type: like | comment | track | repost | episode. text: фрагмент комментария или название трека"
+"type: like | comment | reply | track | repost | episode | mention | community_request | community_suggest | community_accept | community_invite. text: фрагмент комментария или название трека (для mention — фрагмент записи или комментария)"
 type Notification {
   id: Int!
   type: String!
@@ -21,4 +25,9 @@ type Notification {
   releaseId: Int
   episodeId: Int
   actor: Owner!
+}
+"Вид уведомлений (type как у Notification) и включён ли он"
+type NotificationSetting {
+  type: String!
+  enabled: Boolean!
 }

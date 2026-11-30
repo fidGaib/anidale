@@ -32,3 +32,21 @@ export const MARK_NOTIFICATIONS_READ = graphql(`
     markNotificationsRead
   }
 `)
+
+export const NOTIFICATION_SETTINGS = graphql(`
+  query NOTIFICATION_SETTINGS {
+    notificationSettings {
+      type
+      enabled
+    }
+  }
+`)
+
+export const SET_NOTIFICATION_SETTING = graphql(`
+  mutation SET_NOTIFICATION_SETTING($type: String!, $enabled: Boolean!) {
+    setNotificationSetting(type: $type, enabled: $enabled) {
+      type
+      enabled
+    }
+  }
+`)

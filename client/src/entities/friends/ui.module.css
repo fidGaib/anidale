@@ -1,38 +1,145 @@
-.oneUser {
-  width: 100%;
-  margin: 5px 0;
-  display: flex;
+.card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: 'avatar info actions menu';
   align-items: center;
+  gap: 0 16px;
+  padding: 14px 4px;
+  list-style: none;
 }
-.oneUser .svg {
-  width: 25px;
-  height: 25px;
-  margin-right: 10px;
-  margin-top: -10px;
-  cursor: pointer;
+
+.card + .card {
+  border-top: 1px solid var(--border);
 }
-.oneUser a {
-  display: flex;
-  align-items: center;
-  color: var(--color-text-main);
-  font-family: var(--font-text-main);
-  font-size: var(--size-text-main);
+
+.avatarLink {
+  grid-area: avatar;
+  border-radius: 50%;
   text-decoration: none;
 }
-.toChat {
-  margin-left: auto;
+
+.avatar {
+  position: relative;
+  display: block;
+  width: 80px;
+  height: 80px;
 }
-.wrapAvatar img {
-  width: 50px;
-  height: 50px;
+
+.avatar img,
+.letter {
+  display: block;
+  width: 100%;
+  height: 100%;
   border-radius: 50%;
+  object-fit: cover;
 }
-.oneUser .login {
-  margin-left: 20px;
+
+.letter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, var(--accent), rgb(70, 20, 20));
+  color: #fff;
+  font-family: var(--font-text-main);
+  font-size: 30px;
   font-weight: bold;
 }
 
-/* Когда есть кнопка действия, она забирает auto-margin, а чат просто стоит рядом */
-.toChatWithAction {
-  margin-left: 10px;
+.online {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 16px;
+  height: 16px;
+  border: 3px solid var(--surface);
+  border-radius: 50%;
+  background: #4caf50;
+}
+
+.info {
+  grid-area: info;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.name {
+  overflow: hidden;
+  color: var(--color-text-main);
+  font-family: var(--font-text-main);
+  font-size: 16px;
+  font-weight: bold;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name:hover {
+  color: var(--accent);
+}
+
+.subtitle {
+  overflow: hidden;
+  color: gray;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 2px;
+  font-size: 13px;
+}
+
+.actions {
+  grid-area: actions;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.menu {
+  grid-area: menu;
+}
+
+@media (max-width: 600px) {
+  .card {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'avatar info menu'
+      'avatar actions actions';
+    gap: 0 12px;
+    padding: 12px 0;
+  }
+
+  .actions:not(:empty) {
+    justify-self: start;
+    margin-top: 8px;
+  }
+
+  .avatarLink {
+    align-self: start;
+  }
+
+  .avatar {
+    width: 56px;
+    height: 56px;
+  }
+
+  .letter {
+    font-size: 22px;
+  }
+
+  .online {
+    right: 1px;
+    bottom: 1px;
+    width: 13px;
+    height: 13px;
+    border-width: 2px;
+  }
 }
