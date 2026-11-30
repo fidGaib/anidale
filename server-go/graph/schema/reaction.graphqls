@@ -1,10 +1,16 @@
 extend type Query {
+  "Корневые комментарии записи, новые сверху; у каждого — первые ответы ветки (replies) и их число"
   getComments(postId: Int!, limit: Int!, page: Int!): [Comment!]
+  "Ответы ветки корневого комментария, старые первыми"
+  getCommentReplies(commentId: Int!, limit: Int!, page: Int!): [Comment!]
 }
 extend type Mutation {
   "Поставить (liked: true) или снять (false) лайк. Повторный вызов безопасен"
   setLike(id: Int!, liked: Boolean!): LikeState!
-  addComment(postId: Int!, text: String!): Comment!
+  "replyTo — комментарий, на который отвечают: ответ встаёт в его ветку, автор получает уведомление"
+  addComment(postId: Int!, text: String!, replyTo: Int): Comment!
+  "Правка своего комментария (только автор)"
+  editComment(id: Int!, text: String!): Comment!
   removeComment(id: Int!): Boolean!
 }
 type LikeState {
@@ -16,5 +22,19 @@ type Comment {
   text: String
   date: Date
   postId: Int
+  "Автор; null у удалённого комментария"
   user: Owner
+  "Корневой комментарий ветки; null у корневых"
+  rootId: Int
+  "Комментарий, на который ответили"
+  parentId: Int
+  "Кому ответили («имя → имя»)"
+  replyTo: Owner
+  editedAt: Date
+  "Удалён, но в ветке остались ответы: показывается «Комментарий удалён»"
+  deleted: Boolean!
+  "Число ответов в ветке (у корневых)"
+  repliesCount: Int!
+  "Первые ответы ветки (у корневых в getComments)"
+  replies: [Comment!]
 }

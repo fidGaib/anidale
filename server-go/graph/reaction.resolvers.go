@@ -17,8 +17,13 @@ func (r *mutationResolver) SetLike(ctx context.Context, id int, liked bool) (*po
 }
 
 // AddComment is the resolver for the addComment field.
-func (r *mutationResolver) AddComment(ctx context.Context, postID int, text string) (*post.Comment, error) {
-	return r.Posts.AddComment(ctx, postID, text)
+func (r *mutationResolver) AddComment(ctx context.Context, postID int, text string, replyTo *int) (*post.Comment, error) {
+	return r.Posts.AddComment(ctx, postID, text, replyTo)
+}
+
+// EditComment is the resolver for the editComment field.
+func (r *mutationResolver) EditComment(ctx context.Context, id int, text string) (*post.Comment, error) {
+	return r.Posts.EditComment(ctx, id, text)
 }
 
 // RemoveComment is the resolver for the removeComment field.
@@ -29,4 +34,9 @@ func (r *mutationResolver) RemoveComment(ctx context.Context, id int) (bool, err
 // GetComments is the resolver for the getComments field.
 func (r *queryResolver) GetComments(ctx context.Context, postID int, limit int, page int) ([]post.Comment, error) {
 	return r.Posts.Comments(ctx, postID, limit, page)
+}
+
+// GetCommentReplies is the resolver for the getCommentReplies field.
+func (r *queryResolver) GetCommentReplies(ctx context.Context, commentID int, limit int, page int) ([]post.Comment, error) {
+	return r.Posts.Replies(ctx, commentID, limit, page)
 }

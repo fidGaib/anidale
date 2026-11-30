@@ -205,7 +205,7 @@ func (a *app) seed() seeds {
 	must(err)
 	s.ids["post"] = p.ID
 	s.ids["postImage"] = p.Images[0].ID
-	c, err := a.r.Posts.AddComment(actx, p.ID, "комментарий")
+	c, err := a.r.Posts.AddComment(actx, p.ID, "комментарий", nil)
 	must(err)
 	s.ids["comment"] = c.ID
 	cm, err := a.r.Communities.Create(actx, "Сообщество для проверки", nil, nil, nil)

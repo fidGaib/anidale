@@ -139,11 +139,16 @@ type Bookmark struct {
 }
 
 type Comment struct {
-	ID     int
-	Text   string
-	Date   time.Time
-	UserId int
-	PostId int
+	ID            int
+	Text          string
+	Date          time.Time
+	UserId        int
+	PostId        int
+	RootId        *int
+	ParentId      *int
+	ReplyToUserId *int
+	EditedAt      *time.Time
+	Deleted       bool
 }
 
 type Community struct {

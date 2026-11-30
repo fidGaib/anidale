@@ -110,28 +110,98 @@ func (q *Queries) BookmarkIDs(ctx context.Context, arg BookmarkIDsParams) ([]int
 	return items, nil
 }
 
+const commentByID = `-- name: CommentByID :one
+SELECT c.id, c.text, c.date, c."postId", c."userId", u.login, u.avatar, c."editedAt", c.deleted,
+       c."rootId", c."parentId", c."replyToUserId", ru.login AS reply_login, ru.avatar AS reply_avatar,
+       (SELECT count(*) FROM "Comment" r WHERE r."rootId" = c.id)::int AS replies
+FROM "Comment" c JOIN "User" u ON u.id = c."userId" LEFT JOIN "User" ru ON ru.id = c."replyToUserId"
+WHERE c.id = $1
+`
+
+type CommentByIDRow struct {
+	ID            int
+	Text          string
+	Date          time.Time
+	PostId        int
+	UserId        int
+	Login         string
+	Avatar        string
+	EditedAt      *time.Time
+	Deleted       bool
+	RootId        *int
+	ParentId      *int
+	ReplyToUserId *int
+	ReplyLogin    *string
+	ReplyAvatar   *string
+	Replies       int
+}
+
+// Один комментарий целиком (после правки).
+func (q *Queries) CommentByID(ctx context.Context, id int) (CommentByIDRow, error) {
+	row := q.db.QueryRow(ctx, commentByID, id)
+	var i CommentByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.Text,
+		&i.Date,
+		&i.PostId,
+		&i.UserId,
+		&i.Login,
+		&i.Avatar,
+		&i.EditedAt,
+		&i.Deleted,
+		&i.RootId,
+		&i.ParentId,
+		&i.ReplyToUserId,
+		&i.ReplyLogin,
+		&i.ReplyAvatar,
+		&i.Replies,
+	)
+	return i, err
+}
+
+const commentHasReplies = `-- name: CommentHasReplies :one
+SELECT EXISTS (SELECT 1 FROM "Comment" WHERE "rootId" = $1::int)
+`
+
+func (q *Queries) CommentHasReplies(ctx context.Context, id int) (bool, error) {
+	row := q.db.QueryRow(ctx, commentHasReplies, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const commentOwners = `-- name: CommentOwners :one
-SELECT c."userId", c."postId", p.owner AS post_owner
+SELECT c."userId", c."postId", c."rootId", c.deleted, p.owner AS post_owner
 FROM "Comment" c JOIN "Post" p ON p.id = c."postId" WHERE c.id = $1
 `
 
 type CommentOwnersRow struct {
 	UserId    int
 	PostId    int
+	RootId    *int
+	Deleted   bool
 	PostOwner int
 }
 
 func (q *Queries) CommentOwners(ctx context.Context, id int) (CommentOwnersRow, error) {
 	row := q.db.QueryRow(ctx, commentOwners, id)
 	var i CommentOwnersRow
-	err := row.Scan(&i.UserId, &i.PostId, &i.PostOwner)
+	err := row.Scan(
+		&i.UserId,
+		&i.PostId,
+		&i.RootId,
+		&i.Deleted,
+		&i.PostOwner,
+	)
 	return i, err
 }
 
 const comments = `-- name: Comments :many
-SELECT c.id, c.text, c.date, c."postId", c."userId", u.login, u.avatar
+SELECT c.id, c.text, c.date, c."postId", c."userId", u.login, u.avatar, c."editedAt", c.deleted,
+  (SELECT count(*) FROM "Comment" r WHERE r."rootId" = c.id)::int AS replies
 FROM "Comment" c JOIN "User" u ON u.id = c."userId"
-WHERE c."postId" = $1
+WHERE c."postId" = $1 AND c."rootId" IS NULL
 ORDER BY c.id DESC
 LIMIT $3::int OFFSET $2::int
 `
@@ -143,15 +213,19 @@ type CommentsParams struct {
 }
 
 type CommentsRow struct {
-	ID     int
-	Text   string
-	Date   time.Time
-	PostId int
-	UserId int
-	Login  string
-	Avatar string
+	ID       int
+	Text     string
+	Date     time.Time
+	PostId   int
+	UserId   int
+	Login    string
+	Avatar   string
+	EditedAt *time.Time
+	Deleted  bool
+	Replies  int
 }
 
+// Корневые комментарии записи (без ответов), новые сверху; replies — число ответов в ветке.
 func (q *Queries) Comments(ctx context.Context, arg CommentsParams) ([]CommentsRow, error) {
 	rows, err := q.db.Query(ctx, comments, arg.PostId, arg.Skip, arg.Take)
 	if err != nil {
@@ -169,6 +243,9 @@ func (q *Queries) Comments(ctx context.Context, arg CommentsParams) ([]CommentsR
 			&i.UserId,
 			&i.Login,
 			&i.Avatar,
+			&i.EditedAt,
+			&i.Deleted,
+			&i.Replies,
 		); err != nil {
 			return nil, err
 		}
@@ -181,7 +258,7 @@ func (q *Queries) Comments(ctx context.Context, arg CommentsParams) ([]CommentsR
 }
 
 const commentsCount = `-- name: CommentsCount :one
-SELECT count(*)::int FROM "Comment" WHERE "postId" = $1
+SELECT count(*)::int FROM "Comment" WHERE "postId" = $1 AND NOT deleted
 `
 
 func (q *Queries) CommentsCount(ctx context.Context, postid int) (int, error) {
@@ -417,13 +494,19 @@ func (q *Queries) ImagesOfPost(ctx context.Context, postid int) ([]ImagesOfPostR
 }
 
 const insertComment = `-- name: InsertComment :one
-INSERT INTO "Comment" ("postId", "userId", text) VALUES ($1, $2, $3) RETURNING id, date
+INSERT INTO "Comment" ("postId", "userId", text, "rootId", "parentId", "replyToUserId")
+VALUES ($1::int, $2::int, $3::text,
+        $4::int, $5::int, $6::int)
+RETURNING id, date
 `
 
 type InsertCommentParams struct {
-	PostId int
-	UserId int
-	Text   string
+	PostID        int
+	UserID        int
+	Text          string
+	RootID        *int
+	ParentID      *int
+	ReplyToUserID *int
 }
 
 type InsertCommentRow struct {
@@ -432,7 +515,14 @@ type InsertCommentRow struct {
 }
 
 func (q *Queries) InsertComment(ctx context.Context, arg InsertCommentParams) (InsertCommentRow, error) {
-	row := q.db.QueryRow(ctx, insertComment, arg.PostId, arg.UserId, arg.Text)
+	row := q.db.QueryRow(ctx, insertComment,
+		arg.PostID,
+		arg.UserID,
+		arg.Text,
+		arg.RootID,
+		arg.ParentID,
+		arg.ReplyToUserID,
+	)
 	var i InsertCommentRow
 	err := row.Scan(&i.ID, &i.Date)
 	return i, err
@@ -597,6 +687,16 @@ func (q *Queries) LikesCount(ctx context.Context, postid int) (int, error) {
 	return column_1, err
 }
 
+const markCommentDeleted = `-- name: MarkCommentDeleted :exec
+UPDATE "Comment" SET deleted = true, text = '' WHERE id = $1
+`
+
+// Корень с ответами не стирается: текст убирается, ответы остаются под «Комментарий удалён».
+func (q *Queries) MarkCommentDeleted(ctx context.Context, id int) error {
+	_, err := q.db.Exec(ctx, markCommentDeleted, id)
+	return err
+}
+
 const markRepostsDeleted = `-- name: MarkRepostsDeleted :exec
 UPDATE "Post" SET "repostDeleted" = true WHERE "repostOfId" = $1
 `
@@ -735,7 +835,7 @@ func (q *Queries) PostAccess(ctx context.Context, arg PostAccessParams) (PostAcc
 const postCounts = `-- name: PostCounts :many
 SELECT p.id::int AS id,
   (SELECT count(*) FROM "Like" l WHERE l."postId" = p.id)::int AS likes,
-  (SELECT count(*) FROM "Comment" c WHERE c."postId" = p.id)::int AS comments,
+  (SELECT count(*) FROM "Comment" c WHERE c."postId" = p.id AND NOT c.deleted)::int AS comments,
   (SELECT count(*) FROM "Post" r WHERE r."repostOfId" = p.id)::int AS reposts
 FROM unnest($1::int[]) AS p(id)
 `
@@ -1063,6 +1163,20 @@ func (q *Queries) PostsByIDs(ctx context.Context, ids []int) ([]PostsByIDsRow, e
 	return items, nil
 }
 
+const purgeDeletedRoot = `-- name: PurgeDeletedRoot :execrows
+DELETE FROM "Comment" c WHERE c.id = $1 AND c.deleted
+  AND NOT EXISTS (SELECT 1 FROM "Comment" r WHERE r."rootId" = c.id)
+`
+
+// Помеченный удалённым корень без единого ответа больше не нужен.
+func (q *Queries) PurgeDeletedRoot(ctx context.Context, id int) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeDeletedRoot, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const removeBookmark = `-- name: RemoveBookmark :exec
 DELETE FROM "Bookmark" WHERE "userId" = $1 AND "postId" = $2
 `
@@ -1075,6 +1189,146 @@ type RemoveBookmarkParams struct {
 func (q *Queries) RemoveBookmark(ctx context.Context, arg RemoveBookmarkParams) error {
 	_, err := q.db.Exec(ctx, removeBookmark, arg.UserId, arg.PostId)
 	return err
+}
+
+const replies = `-- name: Replies :many
+SELECT c.id, c.text, c.date, c."postId", c."userId", u.login, u.avatar, c."editedAt", c.deleted,
+       c."rootId", c."parentId", c."replyToUserId", ru.login AS reply_login, ru.avatar AS reply_avatar
+FROM "Comment" c JOIN "User" u ON u.id = c."userId" LEFT JOIN "User" ru ON ru.id = c."replyToUserId"
+WHERE c."rootId" = $1::int
+ORDER BY c.id
+LIMIT $3::int OFFSET $2::int
+`
+
+type RepliesParams struct {
+	Root int
+	Skip int
+	Take int
+}
+
+type RepliesRow struct {
+	ID            int
+	Text          string
+	Date          time.Time
+	PostId        int
+	UserId        int
+	Login         string
+	Avatar        string
+	EditedAt      *time.Time
+	Deleted       bool
+	RootId        *int
+	ParentId      *int
+	ReplyToUserId *int
+	ReplyLogin    *string
+	ReplyAvatar   *string
+}
+
+// Ответы одной ветки, старые первыми.
+func (q *Queries) Replies(ctx context.Context, arg RepliesParams) ([]RepliesRow, error) {
+	rows, err := q.db.Query(ctx, replies, arg.Root, arg.Skip, arg.Take)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RepliesRow{}
+	for rows.Next() {
+		var i RepliesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Text,
+			&i.Date,
+			&i.PostId,
+			&i.UserId,
+			&i.Login,
+			&i.Avatar,
+			&i.EditedAt,
+			&i.Deleted,
+			&i.RootId,
+			&i.ParentId,
+			&i.ReplyToUserId,
+			&i.ReplyLogin,
+			&i.ReplyAvatar,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const replyPreviews = `-- name: ReplyPreviews :many
+SELECT t.id, t.text, t.date, t."postId", t."userId", t.login, t.avatar, t."editedAt", t.deleted,
+       t."rootId", t."parentId", t."replyToUserId", t.reply_login, t.reply_avatar
+FROM (
+  SELECT c.id, c.text, c.date, c."postId", c."userId", u.login, u.avatar, c."editedAt", c.deleted,
+         c."rootId", c."parentId", c."replyToUserId", ru.login AS reply_login, ru.avatar AS reply_avatar,
+         row_number() OVER (PARTITION BY c."rootId" ORDER BY c.id) AS n
+  FROM "Comment" c JOIN "User" u ON u.id = c."userId" LEFT JOIN "User" ru ON ru.id = c."replyToUserId"
+  WHERE c."rootId" = ANY($1::int[])
+) t
+WHERE t.n <= $2::int
+ORDER BY t."rootId", t.id
+`
+
+type ReplyPreviewsParams struct {
+	Roots []int
+	Take  int
+}
+
+type ReplyPreviewsRow struct {
+	ID            int
+	Text          string
+	Date          time.Time
+	PostId        int
+	UserId        int
+	Login         string
+	Avatar        string
+	EditedAt      *time.Time
+	Deleted       bool
+	RootId        *int
+	ParentId      *int
+	ReplyToUserId *int
+	ReplyLogin    *string
+	ReplyAvatar   *string
+}
+
+// Первые ответы нескольких веток (по take на ветку), старые первыми.
+func (q *Queries) ReplyPreviews(ctx context.Context, arg ReplyPreviewsParams) ([]ReplyPreviewsRow, error) {
+	rows, err := q.db.Query(ctx, replyPreviews, arg.Roots, arg.Take)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReplyPreviewsRow{}
+	for rows.Next() {
+		var i ReplyPreviewsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Text,
+			&i.Date,
+			&i.PostId,
+			&i.UserId,
+			&i.Login,
+			&i.Avatar,
+			&i.EditedAt,
+			&i.Deleted,
+			&i.RootId,
+			&i.ParentId,
+			&i.ReplyToUserId,
+			&i.ReplyLogin,
+			&i.ReplyAvatar,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const setArchived = `-- name: SetArchived :exec
@@ -1187,6 +1441,20 @@ UPDATE "Post" SET pinned = false WHERE owner = $1 AND "communityId" IS NULL AND 
 
 func (q *Queries) UnpinOwnerWall(ctx context.Context, owner int) error {
 	_, err := q.db.Exec(ctx, unpinOwnerWall, owner)
+	return err
+}
+
+const updateCommentText = `-- name: UpdateCommentText :exec
+UPDATE "Comment" SET text = $1::text, "editedAt" = now() WHERE id = $2::int
+`
+
+type UpdateCommentTextParams struct {
+	Text string
+	ID   int
+}
+
+func (q *Queries) UpdateCommentText(ctx context.Context, arg UpdateCommentTextParams) error {
+	_, err := q.db.Exec(ctx, updateCommentText, arg.Text, arg.ID)
 	return err
 }
 

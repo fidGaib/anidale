@@ -204,11 +204,18 @@ type ComplexityRoot struct {
 	}
 
 	Comment struct {
-		Date   func(childComplexity int) int
-		ID     func(childComplexity int) int
-		PostID func(childComplexity int) int
-		Text   func(childComplexity int) int
-		User   func(childComplexity int) int
+		Date         func(childComplexity int) int
+		Deleted      func(childComplexity int) int
+		EditedAt     func(childComplexity int) int
+		ID           func(childComplexity int) int
+		ParentID     func(childComplexity int) int
+		PostID       func(childComplexity int) int
+		Replies      func(childComplexity int) int
+		RepliesCount func(childComplexity int) int
+		ReplyTo      func(childComplexity int) int
+		RootID       func(childComplexity int) int
+		Text         func(childComplexity int) int
+		User         func(childComplexity int) int
 	}
 
 	Community struct {
@@ -362,7 +369,7 @@ type ComplexityRoot struct {
 
 	Mutation struct {
 		AddAnimeEpisodeComment    func(childComplexity int, episodeID int, text string) int
-		AddComment                func(childComplexity int, postID int, text string) int
+		AddComment                func(childComplexity int, postID int, text string, replyTo *int) int
 		AddDiscussionMessage      func(childComplexity int, topicID int, text string) int
 		AddMusic                  func(childComplexity int, id int) int
 		ArchivePost               func(childComplexity int, id int, archived bool) int
@@ -389,6 +396,7 @@ type ComplexityRoot struct {
 		DeleteStory               func(childComplexity int, id int) int
 		DetectAnimeMarks          func(childComplexity int, releaseID int) int
 		EditArticle               func(childComplexity int, article model.EditArticle) int
+		EditComment               func(childComplexity int, id int, text string) int
 		EditMessage               func(childComplexity int, id int, text string) int
 		EditPost                  func(childComplexity int, id int, description string) int
 		ForwardMessage            func(childComplexity int, id int, to []int) int
@@ -565,6 +573,7 @@ type ComplexityRoot struct {
 		GetAllVideos             func(childComplexity int, limit *int, offset *int) int
 		GetArticle               func(childComplexity int, id int) int
 		GetBookmarks             func(childComplexity int, limit int, page int) int
+		GetCommentReplies        func(childComplexity int, commentID int, limit int, page int) int
 		GetComments              func(childComplexity int, postID int, limit int, page int) int
 		GetCommunities           func(childComplexity int, search *string, filter *string, limit int, offset int) int
 		GetCommunity             func(childComplexity int, id int) int
@@ -837,7 +846,8 @@ type MutationResolver interface {
 	ViewPosts(ctx context.Context, ids []int) ([]post.Views, error)
 	ResolvePostReports(ctx context.Context, postID int, remove bool) (bool, error)
 	SetLike(ctx context.Context, id int, liked bool) (*post.LikeState, error)
-	AddComment(ctx context.Context, postID int, text string) (*post.Comment, error)
+	AddComment(ctx context.Context, postID int, text string, replyTo *int) (*post.Comment, error)
+	EditComment(ctx context.Context, id int, text string) (*post.Comment, error)
 	RemoveComment(ctx context.Context, id int) (bool, error)
 	CreateStory(ctx context.Context, image graphql.Upload, text *string, communityID *int) (*story.Story, error)
 	ViewStory(ctx context.Context, id int) (bool, error)
@@ -915,6 +925,7 @@ type QueryResolver interface {
 	ReportedPosts(ctx context.Context, limit *int, offset *int) ([]post.ReportedPost, error)
 	OpenReportsCount(ctx context.Context) (int, error)
 	GetComments(ctx context.Context, postID int, limit int, page int) ([]post.Comment, error)
+	GetCommentReplies(ctx context.Context, commentID int, limit int, page int) ([]post.Comment, error)
 	Search(ctx context.Context, query string, typeArg *string, limit int, page int) (*model.SearchResult, error)
 	GetStories(ctx context.Context) ([]story.Group, error)
 	GetCommunityStories(ctx context.Context, id int) ([]story.Story, error)
@@ -1605,18 +1616,60 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Comment.Date(childComplexity), true
+	case "Comment.deleted":
+		if e.ComplexityRoot.Comment.Deleted == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Comment.Deleted(childComplexity), true
+	case "Comment.editedAt":
+		if e.ComplexityRoot.Comment.EditedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Comment.EditedAt(childComplexity), true
 	case "Comment.id":
 		if e.ComplexityRoot.Comment.ID == nil {
 			break
 		}
 
 		return e.ComplexityRoot.Comment.ID(childComplexity), true
+	case "Comment.parentId":
+		if e.ComplexityRoot.Comment.ParentID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Comment.ParentID(childComplexity), true
 	case "Comment.postId":
 		if e.ComplexityRoot.Comment.PostID == nil {
 			break
 		}
 
 		return e.ComplexityRoot.Comment.PostID(childComplexity), true
+	case "Comment.replies":
+		if e.ComplexityRoot.Comment.Replies == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Comment.Replies(childComplexity), true
+	case "Comment.repliesCount":
+		if e.ComplexityRoot.Comment.RepliesCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Comment.RepliesCount(childComplexity), true
+	case "Comment.replyTo":
+		if e.ComplexityRoot.Comment.ReplyTo == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Comment.ReplyTo(childComplexity), true
+	case "Comment.rootId":
+		if e.ComplexityRoot.Comment.RootID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Comment.RootID(childComplexity), true
 	case "Comment.text":
 		if e.ComplexityRoot.Comment.Text == nil {
 			break
@@ -2273,7 +2326,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Mutation.AddComment(childComplexity, args["postId"].(int), args["text"].(string)), true
+		return e.ComplexityRoot.Mutation.AddComment(childComplexity, args["postId"].(int), args["text"].(string), args["replyTo"].(*int)), true
 	case "Mutation.addDiscussionMessage":
 		if e.ComplexityRoot.Mutation.AddDiscussionMessage == nil {
 			break
@@ -2560,6 +2613,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.EditArticle(childComplexity, args["article"].(model.EditArticle)), true
+	case "Mutation.editComment":
+		if e.ComplexityRoot.Mutation.EditComment == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_editComment_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.EditComment(childComplexity, args["id"].(int), args["text"].(string)), true
 	case "Mutation.editMessage":
 		if e.ComplexityRoot.Mutation.EditMessage == nil {
 			break
@@ -3816,6 +3880,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.GetBookmarks(childComplexity, args["limit"].(int), args["page"].(int)), true
+	case "Query.getCommentReplies":
+		if e.ComplexityRoot.Query.GetCommentReplies == nil {
+			break
+		}
+
+		args, err := ec.field_Query_getCommentReplies_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.GetCommentReplies(childComplexity, args["commentId"].(int), args["limit"].(int), args["page"].(int)), true
 	case "Query.getComments":
 		if e.ComplexityRoot.Query.GetComments == nil {
 			break
@@ -5972,12 +6047,18 @@ extend type Mutation {
 }
 `, BuiltIn: false},
 	{Name: "../schema/reaction.graphqls", Input: `extend type Query {
+  "Корневые комментарии записи, новые сверху; у каждого — первые ответы ветки (replies) и их число"
   getComments(postId: Int!, limit: Int!, page: Int!): [Comment!]
+  "Ответы ветки корневого комментария, старые первыми"
+  getCommentReplies(commentId: Int!, limit: Int!, page: Int!): [Comment!]
 }
 extend type Mutation {
   "Поставить (liked: true) или снять (false) лайк. Повторный вызов безопасен"
   setLike(id: Int!, liked: Boolean!): LikeState!
-  addComment(postId: Int!, text: String!): Comment!
+  "replyTo — комментарий, на который отвечают: ответ встаёт в его ветку, автор получает уведомление"
+  addComment(postId: Int!, text: String!, replyTo: Int): Comment!
+  "Правка своего комментария (только автор)"
+  editComment(id: Int!, text: String!): Comment!
   removeComment(id: Int!): Boolean!
 }
 type LikeState {
@@ -5989,7 +6070,21 @@ type Comment {
   text: String
   date: Date
   postId: Int
+  "Автор; null у удалённого комментария"
   user: Owner
+  "Корневой комментарий ветки; null у корневых"
+  rootId: Int
+  "Комментарий, на который ответили"
+  parentId: Int
+  "Кому ответили («имя → имя»)"
+  replyTo: Owner
+  editedAt: Date
+  "Удалён, но в ветке остались ответы: показывается «Комментарий удалён»"
+  deleted: Boolean!
+  "Число ответов в ветке (у корневых)"
+  repliesCount: Int!
+  "Первые ответы ветки (у корневых в getComments)"
+  replies: [Comment!]
 }
 `, BuiltIn: false},
 	{Name: "../schema/scalars.graphqls", Input: `scalar Date
@@ -6514,6 +6609,20 @@ func (ec *executionContext) childFields_Comment(ctx context.Context, field graph
 		return ec.fieldContext_Comment_postId(ctx, field)
 	case "user":
 		return ec.fieldContext_Comment_user(ctx, field)
+	case "rootId":
+		return ec.fieldContext_Comment_rootId(ctx, field)
+	case "parentId":
+		return ec.fieldContext_Comment_parentId(ctx, field)
+	case "replyTo":
+		return ec.fieldContext_Comment_replyTo(ctx, field)
+	case "editedAt":
+		return ec.fieldContext_Comment_editedAt(ctx, field)
+	case "deleted":
+		return ec.fieldContext_Comment_deleted(ctx, field)
+	case "repliesCount":
+		return ec.fieldContext_Comment_repliesCount(ctx, field)
+	case "replies":
+		return ec.fieldContext_Comment_replies(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type Comment", field.Name)
 }
@@ -7439,6 +7548,14 @@ func (ec *executionContext) field_Mutation_addComment_args(ctx context.Context, 
 		return nil, err
 	}
 	args["text"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "replyTo",
+		func(ctx context.Context, v any) (*int, error) {
+			return ec.unmarshalOInt2ᚖint(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["replyTo"] = arg2
 	return args, nil
 }
 
@@ -7971,6 +8088,28 @@ func (ec *executionContext) field_Mutation_editArticle_args(ctx context.Context,
 		return nil, err
 	}
 	args["article"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_editComment_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "text",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["text"] = arg1
 	return args, nil
 }
 
@@ -9533,6 +9672,36 @@ func (ec *executionContext) field_Query_getBookmarks_args(ctx context.Context, r
 		return nil, err
 	}
 	args["page"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_getCommentReplies_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "commentId",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["commentId"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "limit",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["limit"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "page",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["page"] = arg2
 	return args, nil
 }
 
@@ -13420,6 +13589,185 @@ func (ec *executionContext) fieldContext_Comment_user(_ context.Context, field g
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return ec.childFields_Owner(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Comment_rootId(ctx context.Context, field graphql.CollectedField, obj *post.Comment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Comment_rootId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RootID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *int) graphql.Marshaler {
+			return ec.marshalOInt2ᚖint(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Comment_rootId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Comment", field, false, false, "Int")
+}
+
+func (ec *executionContext) _Comment_parentId(ctx context.Context, field graphql.CollectedField, obj *post.Comment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Comment_parentId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ParentID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *int) graphql.Marshaler {
+			return ec.marshalOInt2ᚖint(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Comment_parentId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Comment", field, false, false, "Int")
+}
+
+func (ec *executionContext) _Comment_replyTo(ctx context.Context, field graphql.CollectedField, obj *post.Comment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Comment_replyTo(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ReplyTo, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *content.Owner) graphql.Marshaler {
+			return ec.marshalOOwner2ᚖanidaleᚋinternalᚋcontentᚐOwner(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Comment_replyTo(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Comment",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Owner(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Comment_editedAt(ctx context.Context, field graphql.CollectedField, obj *post.Comment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Comment_editedAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.EditedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalODate2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Comment_editedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Comment", field, false, false, "Date")
+}
+
+func (ec *executionContext) _Comment_deleted(ctx context.Context, field graphql.CollectedField, obj *post.Comment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Comment_deleted(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Deleted, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Comment_deleted(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Comment", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _Comment_repliesCount(ctx context.Context, field graphql.CollectedField, obj *post.Comment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Comment_repliesCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RepliesCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Comment_repliesCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Comment", field, false, false, "Int")
+}
+
+func (ec *executionContext) _Comment_replies(ctx context.Context, field graphql.CollectedField, obj *post.Comment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Comment_replies(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Replies, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []post.Comment) graphql.Marshaler {
+			return ec.marshalOComment2ᚕanidaleᚋinternalᚋpostᚐCommentᚄ(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Comment_replies(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Comment",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Comment(ctx, field)
 		},
 	}
 	return fc, nil
@@ -18987,7 +19335,7 @@ func (ec *executionContext) _Mutation_addComment(ctx context.Context, field grap
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Mutation().AddComment(ctx, fc.Args["postId"].(int), fc.Args["text"].(string))
+			return ec.Resolvers.Mutation().AddComment(ctx, fc.Args["postId"].(int), fc.Args["text"].(string), fc.Args["replyTo"].(*int))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *post.Comment) graphql.Marshaler {
@@ -19015,6 +19363,50 @@ func (ec *executionContext) fieldContext_Mutation_addComment(ctx context.Context
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Mutation_addComment_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_editComment(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_editComment(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().EditComment(ctx, fc.Args["id"].(int), fc.Args["text"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *post.Comment) graphql.Marshaler {
+			return ec.marshalNComment2ᚖanidaleᚋinternalᚋpostᚐComment(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_editComment(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Comment(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_editComment_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -23731,6 +24123,50 @@ func (ec *executionContext) fieldContext_Query_getComments(ctx context.Context, 
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Query_getComments_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_getCommentReplies(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_getCommentReplies(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().GetCommentReplies(ctx, fc.Args["commentId"].(int), fc.Args["limit"].(int), fc.Args["page"].(int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []post.Comment) graphql.Marshaler {
+			return ec.marshalOComment2ᚕanidaleᚋinternalᚋpostᚐCommentᚄ(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Query_getCommentReplies(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Comment(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_getCommentReplies_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -29911,6 +30347,41 @@ func (ec *executionContext) _Comment(ctx context.Context, sel ast.SelectionSet, 
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
+		case "rootId":
+			out.Values[i] = ec._Comment_rootId(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "parentId":
+			out.Values[i] = ec._Comment_parentId(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "replyTo":
+			out.Values[i] = ec._Comment_replyTo(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "editedAt":
+			out.Values[i] = ec._Comment_editedAt(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "deleted":
+			out.Values[i] = ec._Comment_deleted(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "repliesCount":
+			out.Values[i] = ec._Comment_repliesCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "replies":
+			out.Values[i] = ec._Comment_replies(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -31404,6 +31875,13 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "editComment":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_editComment(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "removeComment":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_removeComment(ctx, field)
@@ -32487,6 +32965,12 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				true, false,
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_getComments(ctx, field)
+				})
+		case "getCommentReplies":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, false,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_getCommentReplies(ctx, field)
 				})
 		case "search":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,

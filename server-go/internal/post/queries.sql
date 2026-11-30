@@ -76,7 +76,7 @@ ORDER BY m.id;
 -- name: PostCounts :many
 SELECT p.id::int AS id,
   (SELECT count(*) FROM "Like" l WHERE l."postId" = p.id)::int AS likes,
-  (SELECT count(*) FROM "Comment" c WHERE c."postId" = p.id)::int AS comments,
+  (SELECT count(*) FROM "Comment" c WHERE c."postId" = p.id AND NOT c.deleted)::int AS comments,
   (SELECT count(*) FROM "Post" r WHERE r."repostOfId" = p.id)::int AS reposts
 FROM unnest(sqlc.arg(ids)::int[]) AS p(id);
 
@@ -190,22 +190,73 @@ DELETE FROM "Like" WHERE "userId" = $1 AND "postId" = $2;
 -- name: LikesCount :one
 SELECT count(*)::int FROM "Like" WHERE "postId" = $1;
 
+-- Корневые комментарии записи (без ответов), новые сверху; replies — число ответов в ветке.
 -- name: Comments :many
-SELECT c.id, c.text, c.date, c."postId", c."userId", u.login, u.avatar
+SELECT c.id, c.text, c.date, c."postId", c."userId", u.login, u.avatar, c."editedAt", c.deleted,
+  (SELECT count(*) FROM "Comment" r WHERE r."rootId" = c.id)::int AS replies
 FROM "Comment" c JOIN "User" u ON u.id = c."userId"
-WHERE c."postId" = $1
+WHERE c."postId" = $1 AND c."rootId" IS NULL
 ORDER BY c.id DESC
 LIMIT sqlc.arg(take)::int OFFSET sqlc.arg(skip)::int;
 
+-- Первые ответы нескольких веток (по take на ветку), старые первыми.
+-- name: ReplyPreviews :many
+SELECT t.id, t.text, t.date, t."postId", t."userId", t.login, t.avatar, t."editedAt", t.deleted,
+       t."rootId", t."parentId", t."replyToUserId", t.reply_login, t.reply_avatar
+FROM (
+  SELECT c.id, c.text, c.date, c."postId", c."userId", u.login, u.avatar, c."editedAt", c.deleted,
+         c."rootId", c."parentId", c."replyToUserId", ru.login AS reply_login, ru.avatar AS reply_avatar,
+         row_number() OVER (PARTITION BY c."rootId" ORDER BY c.id) AS n
+  FROM "Comment" c JOIN "User" u ON u.id = c."userId" LEFT JOIN "User" ru ON ru.id = c."replyToUserId"
+  WHERE c."rootId" = ANY(sqlc.arg(roots)::int[])
+) t
+WHERE t.n <= sqlc.arg(take)::int
+ORDER BY t."rootId", t.id;
+
+-- Ответы одной ветки, старые первыми.
+-- name: Replies :many
+SELECT c.id, c.text, c.date, c."postId", c."userId", u.login, u.avatar, c."editedAt", c.deleted,
+       c."rootId", c."parentId", c."replyToUserId", ru.login AS reply_login, ru.avatar AS reply_avatar
+FROM "Comment" c JOIN "User" u ON u.id = c."userId" LEFT JOIN "User" ru ON ru.id = c."replyToUserId"
+WHERE c."rootId" = sqlc.arg(root)::int
+ORDER BY c.id
+LIMIT sqlc.arg(take)::int OFFSET sqlc.arg(skip)::int;
+
+-- Один комментарий целиком (после правки).
+-- name: CommentByID :one
+SELECT c.id, c.text, c.date, c."postId", c."userId", u.login, u.avatar, c."editedAt", c.deleted,
+       c."rootId", c."parentId", c."replyToUserId", ru.login AS reply_login, ru.avatar AS reply_avatar,
+       (SELECT count(*) FROM "Comment" r WHERE r."rootId" = c.id)::int AS replies
+FROM "Comment" c JOIN "User" u ON u.id = c."userId" LEFT JOIN "User" ru ON ru.id = c."replyToUserId"
+WHERE c.id = $1;
+
 -- name: InsertComment :one
-INSERT INTO "Comment" ("postId", "userId", text) VALUES ($1, $2, $3) RETURNING id, date;
+INSERT INTO "Comment" ("postId", "userId", text, "rootId", "parentId", "replyToUserId")
+VALUES (sqlc.arg(post_id)::int, sqlc.arg(user_id)::int, sqlc.arg(text)::text,
+        sqlc.narg(root_id)::int, sqlc.narg(parent_id)::int, sqlc.narg(reply_to_user_id)::int)
+RETURNING id, date;
 
 -- name: CommentOwners :one
-SELECT c."userId", c."postId", p.owner AS post_owner
+SELECT c."userId", c."postId", c."rootId", c.deleted, p.owner AS post_owner
 FROM "Comment" c JOIN "Post" p ON p.id = c."postId" WHERE c.id = $1;
 
 -- name: DeleteComment :exec
 DELETE FROM "Comment" WHERE id = $1;
+
+-- Корень с ответами не стирается: текст убирается, ответы остаются под «Комментарий удалён».
+-- name: MarkCommentDeleted :exec
+UPDATE "Comment" SET deleted = true, text = '' WHERE id = $1;
+
+-- name: CommentHasReplies :one
+SELECT EXISTS (SELECT 1 FROM "Comment" WHERE "rootId" = sqlc.arg(id)::int);
+
+-- Помеченный удалённым корень без единого ответа больше не нужен.
+-- name: PurgeDeletedRoot :execrows
+DELETE FROM "Comment" c WHERE c.id = $1 AND c.deleted
+  AND NOT EXISTS (SELECT 1 FROM "Comment" r WHERE r."rootId" = c.id);
+
+-- name: UpdateCommentText :exec
+UPDATE "Comment" SET text = sqlc.arg(text)::text, "editedAt" = now() WHERE id = sqlc.arg(id)::int;
 
 -- ---------- Создание ----------
 
@@ -226,7 +277,7 @@ SELECT title, file, size, type, "fileAv1", transcode, hls FROM "Video"
 WHERE id = ANY(sqlc.arg(ids)::int[]) AND "ownerId" = sqlc.arg(owner)::int AND "postId" IS NULL AND "communityId" IS NULL;
 
 -- name: CommentsCount :one
-SELECT count(*)::int FROM "Comment" WHERE "postId" = $1;
+SELECT count(*)::int FROM "Comment" WHERE "postId" = $1 AND NOT deleted;
 
 -- ---------- Сообщества ----------
 

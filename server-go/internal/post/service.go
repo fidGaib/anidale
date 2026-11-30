@@ -709,6 +709,10 @@ func (s *Service) SetLike(ctx context.Context, id int, liked bool) (LikeState, e
 	return LikeState{Liked: liked, LikesCount: count}, nil
 }
 
+// replyPreview — сколько первых ответов ветки приходит вместе с корневым комментарием.
+const replyPreview = 3
+
+// Comments — корневые комментарии записи, новые сверху; у каждого первые ответы ветки.
 func (s *Service) Comments(ctx context.Context, postID, limit, page int) ([]Comment, error) {
 	viewer := s.users.OptionalID(ctx)
 	if a, err := s.access(ctx, postID, viewer); err != nil || !a.visible(viewer) {
@@ -720,14 +724,98 @@ func (s *Service) Comments(ctx context.Context, postID, limit, page int) ([]Comm
 		return nil, err
 	}
 	comments := make([]Comment, len(rows))
+	byID := make(map[int]*Comment, len(rows))
+	var threads []int
 	for i, r := range rows {
-		comments[i] = Comment{ID: r.ID, Text: r.Text, Date: r.Date, PostID: r.PostId,
-			User: &content.Owner{ID: r.UserId, Login: r.Login, Avatar: r.Avatar}}
+		comments[i] = commentOf(postdb.CommentByIDRow{ID: r.ID, Text: r.Text, Date: r.Date, PostId: r.PostId,
+			UserId: r.UserId, Login: r.Login, Avatar: r.Avatar, EditedAt: r.EditedAt, Deleted: r.Deleted, Replies: r.Replies})
+		byID[r.ID] = &comments[i]
+		if r.Replies > 0 {
+			threads = append(threads, r.ID)
+		}
+	}
+	if len(threads) == 0 {
+		return comments, nil
+	}
+	replies, err := s.q.ReplyPreviews(ctx, postdb.ReplyPreviewsParams{Roots: threads, Take: replyPreview})
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range replies {
+		if root := byID[*r.RootId]; root != nil {
+			root.Replies = append(root.Replies, commentOf(replyRow(postdb.RepliesRow(r))))
+		}
 	}
 	return comments, nil
 }
 
-func (s *Service) AddComment(ctx context.Context, postID int, text string) (*Comment, error) {
+// Replies — ответы ветки комментария (для ответа — ветки его корня), старые первыми.
+func (s *Service) Replies(ctx context.Context, commentID, limit, page int) ([]Comment, error) {
+	owners, err := s.q.CommentOwners(ctx, commentID)
+	if db.IsNoRows(err) {
+		return []Comment{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	viewer := s.users.OptionalID(ctx)
+	if a, err := s.access(ctx, owners.PostId, viewer); err != nil || !a.visible(viewer) {
+		return []Comment{}, err
+	}
+	root := commentID
+	if owners.RootId != nil {
+		root = *owners.RootId
+	}
+	take, skip := pageOf(limit, page)
+	rows, err := s.q.Replies(ctx, postdb.RepliesParams{Root: root, Skip: skip, Take: take})
+	if err != nil {
+		return nil, err
+	}
+	replies := make([]Comment, len(rows))
+	for i, r := range rows {
+		replies[i] = commentOf(replyRow(r))
+	}
+	return replies, nil
+}
+
+func replyRow(r postdb.RepliesRow) postdb.CommentByIDRow {
+	return postdb.CommentByIDRow{ID: r.ID, Text: r.Text, Date: r.Date, PostId: r.PostId, UserId: r.UserId,
+		Login: r.Login, Avatar: r.Avatar, EditedAt: r.EditedAt, Deleted: r.Deleted, RootId: r.RootId,
+		ParentId: r.ParentId, ReplyToUserId: r.ReplyToUserId, ReplyLogin: r.ReplyLogin, ReplyAvatar: r.ReplyAvatar}
+}
+
+// commentOf собирает комментарий из строки базы; у удалённого нет ни текста, ни автора.
+func commentOf(r postdb.CommentByIDRow) Comment {
+	c := Comment{ID: r.ID, Text: r.Text, Date: r.Date, PostID: r.PostId, RootID: r.RootId, ParentID: r.ParentId,
+		EditedAt: r.EditedAt, Deleted: r.Deleted, RepliesCount: r.Replies, Replies: []Comment{}}
+	if r.Deleted {
+		c.Text = ""
+	} else {
+		c.User = &content.Owner{ID: r.UserId, Login: r.Login, Avatar: r.Avatar}
+	}
+	if r.ReplyToUserId != nil && r.ReplyLogin != nil {
+		c.ReplyTo = &content.Owner{ID: *r.ReplyToUserId, Login: *r.ReplyLogin, Avatar: deref(r.ReplyAvatar)}
+	}
+	return c
+}
+
+// cleanComment — текст без пробелов по краям, не пустой и не длиннее maxComment.
+func cleanComment(text string) (string, error) {
+	clean := strings.TrimSpace(text)
+	if clean == "" {
+		return "", apperr.New("Комментарий пустой")
+	}
+	if runes(clean) > maxComment {
+		return "", apperr.New(fmt.Sprintf("Комментарий длиннее %d символов", maxComment))
+	}
+	return clean, nil
+}
+
+var errCommentNotFound = apperr.New("Комментарий не найден")
+
+// AddComment — новый комментарий. replyTo — ответ на комментарий той же записи: встаёт в ветку
+// его корня, адресат — автор того комментария, ему уходит уведомление «reply».
+func (s *Service) AddComment(ctx context.Context, postID int, text string, replyTo *int) (*Comment, error) {
 	sess, err := s.users.RequireVerified(ctx)
 	if err != nil {
 		return nil, err
@@ -735,38 +823,101 @@ func (s *Service) AddComment(ctx context.Context, postID int, text string) (*Com
 	if err := s.limiter.Throttle(ctx, "comment", ratelimit.Comment, sess.ID); err != nil {
 		return nil, err
 	}
-	clean := strings.TrimSpace(text)
-	if clean == "" {
-		return nil, apperr.New("Комментарий пустой")
-	}
-	if runes(clean) > maxComment {
-		return nil, apperr.New(fmt.Sprintf("Комментарий длиннее %d символов", maxComment))
+	clean, err := cleanComment(text)
+	if err != nil {
+		return nil, err
 	}
 	a, err := s.visiblePost(ctx, postID, sess.ID)
 	if err != nil {
 		return nil, err
 	}
-	row, err := s.q.InsertComment(ctx, postdb.InsertCommentParams{PostId: postID, UserId: sess.ID, Text: clean})
+	params := postdb.InsertCommentParams{PostID: postID, UserID: sess.ID, Text: clean}
+	var parent postdb.CommentOwnersRow
+	if replyTo != nil {
+		parent, err = s.q.CommentOwners(ctx, *replyTo)
+		if db.IsNoRows(err) || (err == nil && (parent.PostId != postID || parent.Deleted)) {
+			return nil, errCommentNotFound
+		}
+		if err != nil {
+			return nil, err
+		}
+		root := *replyTo
+		if parent.RootId != nil {
+			root = *parent.RootId
+		}
+		to := parent.UserId
+		params.RootID, params.ParentID, params.ReplyToUserID = &root, replyTo, &to
+	}
+	row, err := s.q.InsertComment(ctx, params)
 	if err != nil {
 		return nil, err
 	}
-	comment := &Comment{ID: row.ID, Text: clean, Date: row.Date, PostID: postID,
-		User: &content.Owner{ID: sess.ID, Login: sess.Login, Avatar: sess.Avatar}}
-	s.notify.Notify(ctx, a.Owner, sess.ID, "comment", notify.Data{PostID: &postID, Text: clean})
+	full, err := s.q.CommentByID(ctx, row.ID)
+	if err != nil {
+		return nil, err
+	}
+	comment := commentOf(full)
+	if replyTo != nil {
+		s.notify.Notify(ctx, parent.UserId, sess.ID, "reply", notify.Data{PostID: &postID, Text: clean})
+	}
+	// Автору записи, которому и так ответили, второе уведомление о том же не нужно
+	if replyTo == nil || a.Owner != parent.UserId {
+		s.notify.Notify(ctx, a.Owner, sess.ID, "comment", notify.Data{PostID: &postID, Text: clean})
+	}
 	s.hub.ToAll(ctx, "newComment", map[string]any{"comment": comment})
 	s.broadcastComments(ctx, postID)
-	return comment, nil
+	return &comment, nil
 }
 
-// RemoveComment — удалить может автор комментария или автор записи.
+// EditComment — правка своего комментария: только автор; удалённый не правится.
+func (s *Service) EditComment(ctx context.Context, id int, text string) (*Comment, error) {
+	sess, err := s.users.RequireVerified(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.limiter.Throttle(ctx, "comment", ratelimit.Comment, sess.ID); err != nil {
+		return nil, err
+	}
+	clean, err := cleanComment(text)
+	if err != nil {
+		return nil, err
+	}
+	owners, err := s.q.CommentOwners(ctx, id)
+	if db.IsNoRows(err) || (err == nil && owners.Deleted) {
+		return nil, errCommentNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if owners.UserId != sess.ID {
+		return nil, apperr.New("Нет доступа")
+	}
+	if _, err := s.visiblePost(ctx, owners.PostId, sess.ID); err != nil {
+		return nil, err
+	}
+	if err := s.q.UpdateCommentText(ctx, postdb.UpdateCommentTextParams{ID: id, Text: clean}); err != nil {
+		return nil, err
+	}
+	row, err := s.q.CommentByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	comment := commentOf(row)
+	s.hub.ToAll(ctx, "editedComment", map[string]any{"comment": comment})
+	return &comment, nil
+}
+
+// RemoveComment — удалить может автор комментария или автор записи. Корень с ответами только
+// помечается удалённым (ответы остаются под «Комментарий удалён»); когда уходит последний ответ
+// такой ветки, исчезает и помеченный корень.
 func (s *Service) RemoveComment(ctx context.Context, id int) (bool, error) {
 	sess, err := s.users.Current(ctx)
 	if err != nil {
 		return false, err
 	}
 	owners, err := s.q.CommentOwners(ctx, id)
-	if db.IsNoRows(err) {
-		return false, apperr.New("Комментарий не найден")
+	if db.IsNoRows(err) || (err == nil && owners.Deleted) {
+		return false, errCommentNotFound
 	}
 	if err != nil {
 		return false, err
@@ -774,10 +925,26 @@ func (s *Service) RemoveComment(ctx context.Context, id int) (bool, error) {
 	if owners.UserId != sess.ID && owners.PostOwner != sess.ID {
 		return false, apperr.New("Нет доступа")
 	}
-	if err := s.q.DeleteComment(ctx, id); err != nil {
+	soft := false
+	if owners.RootId == nil {
+		if soft, err = s.q.CommentHasReplies(ctx, id); err != nil {
+			return false, err
+		}
+	}
+	if soft {
+		err = s.q.MarkCommentDeleted(ctx, id)
+	} else {
+		err = s.q.DeleteComment(ctx, id)
+	}
+	if err != nil {
 		return false, err
 	}
-	s.hub.ToAll(ctx, "removedComment", map[string]int{"postId": owners.PostId, "id": id})
+	s.hub.ToAll(ctx, "removedComment", map[string]any{"postId": owners.PostId, "id": id, "deleted": soft})
+	if owners.RootId != nil {
+		if n, err := s.q.PurgeDeletedRoot(ctx, *owners.RootId); err == nil && n > 0 {
+			s.hub.ToAll(ctx, "removedComment", map[string]any{"postId": owners.PostId, "id": *owners.RootId, "deleted": false})
+		}
+	}
 	s.broadcastComments(ctx, owners.PostId)
 	return true, nil
 }

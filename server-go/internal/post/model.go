@@ -58,13 +58,22 @@ type LikeState struct {
 	LikesCount int
 }
 
-// Comment — комментарий к записи.
+// Comment — комментарий к записи. Ответы живут одной веткой под корневым комментарием (RootID),
+// ParentID и ReplyTo — на какой комментарий и кому ответили.
 type Comment struct {
-	ID     int            `json:"id"`
-	Text   string         `json:"text"`
-	Date   time.Time      `json:"date"`
-	PostID int            `json:"postId"`
-	User   *content.Owner `json:"user"`
+	ID       int            `json:"id"`
+	Text     string         `json:"text"`
+	Date     time.Time      `json:"date"`
+	PostID   int            `json:"postId"`
+	User     *content.Owner `json:"user"`
+	RootID   *int           `json:"rootId"`
+	ParentID *int           `json:"parentId"`
+	ReplyTo  *content.Owner `json:"replyTo"`
+	EditedAt *time.Time     `json:"editedAt"`
+	// Deleted — корень удалён, но ответы остались: текста и автора нет
+	Deleted      bool      `json:"deleted"`
+	RepliesCount int       `json:"repliesCount"`
+	Replies      []Comment `json:"replies"`
 }
 
 // Вид стены профиля: все записи, только свои без репостов или архив.
