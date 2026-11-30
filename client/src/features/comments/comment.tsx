@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
+import { MentionTextarea } from '@/features/mentions'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
 import { formatDateTime } from '@/shared/lib/time'
 import { Btn } from '@/shared/ui/btn'
+import { RichText } from '@/shared/ui/rich-text'
 
 import { CommentItem } from './model'
 import cl from './ui.module.css'
@@ -41,7 +43,7 @@ export const CommentInput = ({
   }, [autoFocus])
   return (
     <div className={cl.form}>
-      <textarea
+      <MentionTextarea
         ref={ref}
         className={cl.input}
         placeholder={placeholder}
@@ -49,6 +51,7 @@ export const CommentInput = ({
         maxLength={MAX_LENGTH}
         rows={1}
         onChange={(e) => onChange(e.target.value)}
+        onValueChange={onChange}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault()
@@ -155,7 +158,9 @@ export const Comment = ({
             autoFocus
           />
         ) : (
-          <div className={cl.text}>{comment.text}</div>
+          <div className={cl.text}>
+            <RichText text={comment.text} mentions={comment.mentions} />
+          </div>
         )}
         <div className={cl.actions}>
           <span className={cl.date}>{formatDateTime(comment.date)}</span>

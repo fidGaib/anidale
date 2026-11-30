@@ -24,6 +24,7 @@ const ICONS: Record<AppNotification['type'], string> = {
   community_suggest: '📝',
   community_invite: '✉️',
   episode: '🎬',
+  mention: '@',
 }
 
 const Item = ({ n, onOpen }: { n: AppNotification; onOpen: (n: AppNotification) => void }) => (

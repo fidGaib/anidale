@@ -26,6 +26,11 @@ describe('notificationText: текст уведомления без имени 
     expect(n.type).toBe('episode')
     expect(episodeLink(n)).toBe('/watch/12?episode=34')
   })
+  it('упоминание', () => {
+    expect(notificationText(make('mention', 'смотрим с @anna'))).toBe('упомянул(а) вас: «смотрим с @anna»')
+    expect(notificationText(make('mention'))).toBe('упомянул(а) вас')
+    expect(toNotification({ id: 7, type: 'mention', postId: 3 }).type).toBe('mention')
+  })
   it('лайк', () => {
     expect(notificationText(make('like'))).toBe('оценил(а) ваш пост')
   })

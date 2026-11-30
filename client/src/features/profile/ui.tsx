@@ -2,6 +2,7 @@ import { useMutation } from '@apollo/client'
 import { DragEvent, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useRefreshStore } from '@/entities/session'
+import { MentionTextarea } from '@/features/mentions'
 import { MusicPicker } from '@/features/music'
 import { VideoPicker } from '@/features/video-upload'
 import { CREATE_POST } from '@/shared/graphql/schema'
@@ -251,7 +252,7 @@ export const PostDialog = ({
       </div>
 
       <div className={cl.textWrap}>
-        <textarea
+        <MentionTextarea
           ref={textarea}
           className={cl.textarea}
           placeholder='Напишите что-нибудь…'
@@ -259,6 +260,7 @@ export const PostDialog = ({
           maxLength={MAX_LENGTH}
           autoFocus
           onChange={(e) => changeText(e.target.value)}
+          onValueChange={changeText}
         />
         <span className={cl.emojiWrap}>
           <button type='button' className={cl.emojiButton} title='Смайлики' onClick={() => setEmojiOpen((v) => !v)}>

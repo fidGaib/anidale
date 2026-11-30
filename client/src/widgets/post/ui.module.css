@@ -149,3 +149,8 @@
   width: 100%;
   max-height: none;
 }
+
+/* Ссылки, @упоминания и #теги в тексте записи */
+.text a {
+  color: var(--accent);
+}

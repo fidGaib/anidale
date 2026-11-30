@@ -1,5 +1,7 @@
 import { create } from 'zustand'
 
+import type { MentionLink } from '@/shared/ui/rich-text'
+
 /** Изменение счётчиков поста, которое нужно показать везде, где этот пост открыт (лента, окно поста, просмотр фото). */
 export interface PostPatch {
   id: number
@@ -7,6 +9,8 @@ export interface PostPatch {
   likesCount?: number
   commentsCount?: number
   description?: string
+  /** Упоминания нового текста (после правки). */
+  mentions?: MentionLink[]
   /** Когда пост правили (мс). */
   editedAt?: number
   pinned?: boolean

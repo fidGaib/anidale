@@ -1,4 +1,5 @@
 import { toTimestamp } from '@/shared/lib/time'
+import { MentionLink, RawMention, toMentions } from '@/shared/ui/rich-text'
 
 /** Автор или адресат комментария. */
 export interface CommentUser {
@@ -8,7 +9,7 @@ export interface CommentUser {
 }
 
 /**
- * Комментарий под записью. Ветки как во ВКонтакте: один уровень вложенности — все ответы
+ * Комментарий под записью. Один уровень вложенности — все ответы
  * лежат под корневым комментарием (rootId), replyTo — кому ответили («имя → имя»).
  */
 export interface CommentItem {
@@ -26,6 +27,8 @@ export interface CommentItem {
   repliesCount: number
   /** Загруженные ответы ветки, старые первыми */
   replies: CommentItem[]
+  /** Кто упомянут в тексте (@логин) */
+  mentions: MentionLink[]
 }
 
 type RawUser = { id?: number | null; login?: string | null; avatar?: string | null } | null | undefined
@@ -43,6 +46,7 @@ export interface RawComment {
   user?: RawUser
   replyTo?: RawUser
   replies?: RawComment[] | null
+  mentions?: RawMention[] | null
 }
 
 const toUser = (u: RawUser): CommentUser | null =>
@@ -61,6 +65,7 @@ export const toComment = (c: RawComment): CommentItem => ({
   deleted: !!c.deleted,
   repliesCount: c.repliesCount ?? 0,
   replies: (c.replies ?? []).map(toComment),
+  mentions: toMentions(c.mentions),
 })
 
 const byId = (a: CommentItem, b: CommentItem) => a.id - b.id

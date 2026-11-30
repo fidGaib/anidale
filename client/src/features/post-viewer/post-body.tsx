@@ -92,7 +92,7 @@ export const PostBody = ({ postId, withImages = true, onNavigate, onRemoved }: P
       {withImages && post.videos.length > 0 && <PostVideos videos={post.videos} ownerId={post.user.id} postId={post.id} />}
       {post.description && !post.article && (
         <div className={cl.text}>
-          <RichText text={post.description} />
+          <RichText text={post.description} mentions={post.mentions} hashtags />
         </div>
       )}
       {!post.article && <PostTracks tracks={post.music} />}

@@ -2,11 +2,12 @@ import { create } from 'zustand'
 
 import { client } from '@/shared/api/apollo-client'
 import { toTrack } from '@/features/music/module'
-import { BOOKMARKS, POSTS, POSTS_BY_COMMUNITY, POST_BY_USER } from '@/shared/graphql/schema'
+import { BOOKMARKS, POSTS, POSTS_BY_COMMUNITY, POSTS_BY_TAG, POST_BY_USER } from '@/shared/graphql/schema'
 import { originalFields } from '@/shared/lib/original-image'
 import { UploadProgressEvent, toPercent } from '@/shared/lib/progress-fetch'
 import { toTimestamp } from '@/shared/lib/time'
 import { MAX_FILE_BYTES, validateUpload } from '@/shared/lib/upload-limits'
+import { RawMention, toMentions } from '@/shared/ui/rich-text'
 
 import { PickedTrack, PickedVideo, Post, PostStore, WallKind } from './types'
 
@@ -38,9 +39,11 @@ interface RawPost {
     user?: { id?: number | null; login?: string | null; avatar?: string | null } | null
     images?: (RawImage | null)[] | null
     videos?: (RawVideo | null)[] | null
+    mentions?: RawMention[] | null
   } | null
   images?: (RawImage | null)[] | null
   videos?: (RawVideo | null)[] | null
+  mentions?: RawMention[] | null
 }
 
 type RawTrackLike = Parameters<typeof toTrack>[0]
@@ -137,6 +140,7 @@ export const toPost = (post: RawPost): Post => ({
         },
         images: toImages(post.repostOf.images),
         videos: toVideos(post.repostOf.videos),
+        mentions: toMentions(post.repostOf.mentions),
       }
     : null,
   id: post.id ?? 0,
@@ -151,6 +155,7 @@ export const toPost = (post: RawPost): Post => ({
   },
   images: toImages(post.images),
   videos: toVideos(post.videos),
+  mentions: toMentions(post.mentions),
 })
 
 //post
@@ -205,6 +210,14 @@ export const usePostStore = create<PostStore>()((set, get) => ({
       fetchPolicy: 'network-only',
     })
     return (data.getCommunityPosts ?? []).map(toPost)
+  },
+  fetchPostsByTag: async (tag: string, page: number, limit: number) => {
+    const { data } = await client.query({
+      query: POSTS_BY_TAG,
+      variables: { tag, limit, page },
+      fetchPolicy: 'network-only',
+    })
+    return (data.getPostsByTag ?? []).map(toPost)
   },
   setFiles: async (fileList) => {
     get().setError('')

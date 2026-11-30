@@ -5,6 +5,12 @@ export const POST_BY_USER = graphql(`
     getPostsByUser(id: $id, limit: $limit, page: $page, search: $search, kind: $kind) {
       id
       description
+      mentions {
+        login
+        user {
+          id
+        }
+      }
       date
       images {
         id
@@ -70,6 +76,12 @@ export const POST_BY_USER = graphql(`
       repostOf {
         id
         description
+        mentions {
+          login
+          user {
+            id
+          }
+        }
         date
         user {
           id
@@ -108,6 +120,12 @@ export const POSTS = graphql(`
     getPosts(limit: $limit, page: $page) {
       id
       description
+      mentions {
+        login
+        user {
+          id
+        }
+      }
       date
       images {
         id
@@ -173,6 +191,12 @@ export const POSTS = graphql(`
       repostOf {
         id
         description
+        mentions {
+          login
+          user {
+            id
+          }
+        }
         date
         user {
           id
@@ -211,6 +235,12 @@ export const GET_POST = graphql(`
     getPost(id: $id) {
       id
       description
+      mentions {
+        login
+        user {
+          id
+        }
+      }
       date
       images {
         id
@@ -276,6 +306,12 @@ export const GET_POST = graphql(`
       repostOf {
         id
         description
+        mentions {
+          login
+          user {
+            id
+          }
+        }
         date
         user {
           id
@@ -336,6 +372,12 @@ export const CREATE_POST = graphql(`
     ) {
       id
       description
+      mentions {
+        login
+        user {
+          id
+        }
+      }
       date
       images {
         id
@@ -401,6 +443,12 @@ export const CREATE_POST = graphql(`
       repostOf {
         id
         description
+        mentions {
+          login
+          user {
+            id
+          }
+        }
         date
         user {
           id
@@ -445,6 +493,12 @@ export const EDIT_POST = graphql(`
     editPost(id: $id, description: $description) {
       id
       description
+      mentions {
+        login
+        user {
+          id
+        }
+      }
       editedAt
     }
   }
@@ -479,6 +533,12 @@ export const BOOKMARKS = graphql(`
     getBookmarks(limit: $limit, page: $page) {
       id
       description
+      mentions {
+        login
+        user {
+          id
+        }
+      }
       date
       images {
         id
@@ -544,6 +604,12 @@ export const BOOKMARKS = graphql(`
       repostOf {
         id
         description
+        mentions {
+          login
+          user {
+            id
+          }
+        }
         date
         user {
           id
@@ -582,6 +648,12 @@ export const REPOST_POST = graphql(`
     repostPost(id: $id, comment: $comment) {
       id
       description
+      mentions {
+        login
+        user {
+          id
+        }
+      }
       date
       images {
         id
@@ -647,6 +719,12 @@ export const REPOST_POST = graphql(`
       repostOf {
         id
         description
+        mentions {
+          login
+          user {
+            id
+          }
+        }
         date
         user {
           id
@@ -709,6 +787,12 @@ export const COMMENT_FIELDS = graphql(`
     editedAt
     deleted
     repliesCount
+    mentions {
+      login
+      user {
+        id
+      }
+    }
     user {
       id
       login
@@ -768,6 +852,12 @@ export const POSTS_BY_COMMUNITY = graphql(`
     getCommunityPosts(id: $id, limit: $limit, page: $page) {
       id
       description
+      mentions {
+        login
+        user {
+          id
+        }
+      }
       date
       images {
         id
@@ -833,6 +923,12 @@ export const POSTS_BY_COMMUNITY = graphql(`
       repostOf {
         id
         description
+        mentions {
+          login
+          user {
+            id
+          }
+        }
         date
         user {
           id
@@ -871,6 +967,12 @@ export const SUGGESTED_POSTS = graphql(`
     getSuggestedPosts(id: $id, limit: $limit, page: $page) {
       id
       description
+      mentions {
+        login
+        user {
+          id
+        }
+      }
       date
       images {
         id
@@ -936,6 +1038,12 @@ export const SUGGESTED_POSTS = graphql(`
       repostOf {
         id
         description
+        mentions {
+          login
+          user {
+            id
+          }
+        }
         date
         user {
           id
@@ -982,6 +1090,12 @@ export const REPORTED_POSTS = graphql(`
       post {
         id
         description
+        mentions {
+          login
+          user {
+            id
+          }
+        }
         date
         images {
           id

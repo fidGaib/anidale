@@ -5,6 +5,7 @@ import { client } from '@/shared/api/apollo-client'
 import { ADD_COMMENT, COMMENTS, COMMENT_REPLIES, EDIT_COMMENT, REMOVE_COMMENT } from '@/shared/graphql/schema'
 import { useSocket } from '@/shared/hooks/useSocket'
 import ButtonUI from '@/shared/ui/button'
+import { MentionLink, RawMention, RichText, toMentions } from '@/shared/ui/rich-text'
 
 import { Comment, CommentInput } from './comment'
 import {
@@ -32,7 +33,7 @@ interface ReplyTarget {
 }
 
 /**
- * Комментарии под постом, как во ВКонтакте: корневые новые сверху, под каждым — ветка ответов
+ * Комментарии под постом: корневые новые сверху, под каждым — ветка ответов
  * («имя → имя», «Показать ещё N ответов»). Ответ, правка своего, удаление, обновление по сокету.
  */
 export const PostComments = ({ postId, postOwnerId }: { postId: number; postOwnerId: number }) => {
@@ -150,7 +151,7 @@ export const PostComments = ({ postId, postOwnerId }: { postId: number; postOwne
 
   const startReply = (root: CommentItem, comment: CommentItem) => {
     if (!comment.user) return
-    // Как во ВКонтакте: поле ответа сразу начинается с имени адресата
+    // Поле ответа сразу начинается с имени адресата
     setReply({ rootId: root.id, commentId: comment.id, login: comment.user.login })
     setReplyText(`${comment.user.login}, `)
   }

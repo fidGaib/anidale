@@ -1,6 +1,7 @@
 import { client } from '@/shared/api/apollo-client'
 import { ARCHIVE_POST, BOOKMARK_POST, EDIT_POST, PIN_POST, REMOVE_POST, REPORT_POST } from '@/shared/graphql/schema'
 import { toTimestamp } from '@/shared/lib/time'
+import { toMentions } from '@/shared/ui/rich-text'
 
 import { usePostSync } from './sync'
 
@@ -31,6 +32,7 @@ export const postActions = {
       publish({
         id,
         description: data?.editPost?.description ?? description.trim(),
+        mentions: toMentions(data?.editPost?.mentions),
         editedAt: toTimestamp(data?.editPost?.editedAt) || Date.now(),
       })
     }),

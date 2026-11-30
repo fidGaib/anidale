@@ -7,7 +7,7 @@ import { imageUrl } from '@/shared/lib/image-source'
 import { toOriginal } from '@/shared/lib/original-image'
 import { openPhotos } from '@/shared/lib/photo-viewer'
 import { formatDateTime } from '@/shared/lib/time'
-import { RichText } from '@/shared/ui/rich-text'
+import { MentionLink, RichText } from '@/shared/ui/rich-text'
 
 import { useOpenPost } from './post-link'
 import cl from './ui.module.css'
@@ -19,6 +19,7 @@ export interface RepostSourceView {
   user: { id: number; login: string; avatar: string }
   images: { id: number; high?: string; small: string; medium: string; original?: string; originalSize?: number; width?: number; height?: number }[]
   videos?: { id: number; title: string; file: string; fileAv1?: string; hls?: string; size: number; type: string }[]
+  mentions?: MentionLink[]
 }
 
 /**
@@ -46,7 +47,7 @@ export const RepostCard = ({ source, deleted }: { source?: RepostSourceView | nu
       </Link>
       {source.description && (
         <div className={cl.repostText}>
-          <RichText text={source.description} />
+          <RichText text={source.description} mentions={source.mentions ?? []} hashtags />
         </div>
       )}
       {source.images.length > 0 && (

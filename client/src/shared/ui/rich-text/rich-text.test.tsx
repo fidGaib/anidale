@@ -1,4 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 
 import { RichText } from './index'
@@ -45,5 +46,36 @@ describe('RichText: ссылки в тексте', () => {
     const out = html('<script>alert(1)</script>')
     expect(out).not.toContain('<script>')
     expect(out).toContain('&lt;script&gt;')
+  })
+})
+
+describe('RichText: упоминания и хэштеги', () => {
+  const routed = (node: React.ReactElement) => renderToStaticMarkup(<MemoryRouter>{node}</MemoryRouter>)
+  const mentions = [{ login: 'sakura', user: { id: 10 } }]
+
+  it('упоминание, которое признал сервер, ведёт на профиль; чужое @ — текст', () => {
+    const out = routed(<RichText text='@Sakura и @ghost' mentions={mentions} />)
+    expect(out).toContain('href="/profile/10"')
+    expect(out).toContain('>@Sakura</a>')
+    expect(out).toContain(' и @ghost')
+    expect(out.match(/<a /g)).toHaveLength(1)
+  })
+
+  it('тег ведёт на ленту по тегу, адрес закодирован', () => {
+    const out = routed(<RichText text='про #Аниме' hashtags />)
+    expect(out).toContain(`href="/tag/${encodeURIComponent('аниме')}"`)
+    expect(out).toContain('>#Аниме</a>')
+  })
+
+  it('без hashtags и mentions разметка прежняя', () => {
+    expect(html('#тег @sakura')).toBe('#тег @sakura')
+  })
+
+  it('разметка рядом с упоминанием и тегом экранируется', () => {
+    const out = routed(<RichText text={'<img src=x onerror=alert(1)>@sakura #тег<b>'} mentions={mentions} hashtags />)
+    expect(out).not.toContain('<img')
+    expect(out).not.toContain('<b>')
+    expect(out).toContain('&lt;img')
+    expect(out).toContain('data-mention="sakura"')
   })
 })

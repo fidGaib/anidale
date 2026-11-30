@@ -19,6 +19,7 @@ export type NotificationKind =
   | 'community_suggest'
   | 'community_invite'
   | 'episode'
+  | 'mention'
 
 const KINDS: NotificationKind[] = [
   'comment',
@@ -30,6 +31,7 @@ const KINDS: NotificationKind[] = [
   'community_suggest',
   'community_invite',
   'episode',
+  'mention',
 ]
 
 /** Уведомления о сообществах: ведут на страницу сообщества. */

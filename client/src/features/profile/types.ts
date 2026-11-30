@@ -1,6 +1,7 @@
 import type { ChangeEvent, KeyboardEvent } from 'react'
 
 import type { Track } from '@/features/music/module'
+import type { MentionLink } from '@/shared/ui/rich-text'
 
 export interface User {
   id: number
@@ -63,6 +64,8 @@ export interface Post {
   community?: { id: number; name: string; avatar: string } | null
   /** Исходный пост, если это репост и оригинал не удалён. */
   repostOf?: RepostSource | null
+  /** Кто упомянут в тексте: только эти @логины становятся ссылками. */
+  mentions?: MentionLink[]
 }
 export interface RepostSource {
   id: number
@@ -71,6 +74,7 @@ export interface RepostSource {
   user: User
   images: PostImages[]
   videos: PostVideo[]
+  mentions?: MentionLink[]
 }
 export interface PostStore {
   description: string
@@ -97,6 +101,8 @@ export interface PostStore {
   fetchBookmarks: (page: number, limit: number) => Promise<Post[]>
   fetchPostsProfile: (id: number, page: number, limit: number, kind?: WallKind, search?: string) => Promise<Post[]>
   fetchPostsCommunity: (id: number, page: number, limit: number) => Promise<Post[]>
+  /** Записи с хэштегом (без #). */
+  fetchPostsByTag: (tag: string, page: number, limit: number) => Promise<Post[]>
   changeText: (description: string) => void
   setFiles: (file: FileList | File[]) => void
   setVideoFiles: (file: FileList | File[]) => void

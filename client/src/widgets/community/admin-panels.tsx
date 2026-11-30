@@ -13,7 +13,7 @@ import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
 import { formatDateTime, toTimestamp } from '@/shared/lib/time'
 import { Btn } from '@/shared/ui/btn'
 import { Empty, FormError, Hint } from '@/shared/ui/notice'
-import { RichText } from '@/shared/ui/rich-text'
+import { RichText, toMentions } from '@/shared/ui/rich-text'
 
 import cl from './dialogs.module.css'
 import media from './media.module.css'
@@ -141,7 +141,7 @@ export const SuggestedPanel = ({ id, onChanged }: { id: number; onChanged: () =>
           )}
           {post.description && !post.article && (
             <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-              <RichText text={post.description} />
+              <RichText text={post.description} mentions={toMentions(post.mentions)} hashtags />
             </p>
           )}
           {(post.images?.length ?? 0) > 0 && <Hint>Фото: {post.images?.length}</Hint>}
