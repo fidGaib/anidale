@@ -1,5 +1,16 @@
-import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useRef, useState } from 'react'
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
+import type { CSSProperties } from 'react'
 import type { KeyboardEvent, TextareaHTMLAttributes } from 'react'
+import { createPortal } from 'react-dom'
 
 import { client } from '@/shared/api/apollo-client'
 import { MENTION_SUGGESTIONS } from '@/shared/graphql/schema'
@@ -12,6 +23,25 @@ import cl from './ui.module.css'
 /** Пауза перед запросом подсказки, мс: не спрашиваем сервер на каждую букву. */
 const DEBOUNCE = 150
 const LIMIT = 8
+/** Высота списка подсказок (как max-height в ui.module.css) и зазор до поля. */
+const LIST_HEIGHT = 260
+const GAP = 4
+
+/**
+ * Где показать список: под полем, а если снизу экрана не хватает места — над ним.
+ * Координаты экранные (position: fixed): список живёт в document.body, поэтому его не обрезает
+ * прокручиваемое окно, в котором стоит поле (например, «Новый пост»).
+ */
+const placeList = (field: HTMLTextAreaElement): CSSProperties => {
+  const r = field.getBoundingClientRect()
+  const width = Math.min(280, r.width)
+  const below = window.innerHeight - r.bottom
+  const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8))
+  if (below < LIST_HEIGHT + GAP && r.top > below) {
+    return { left, width, bottom: window.innerHeight - r.top + GAP, maxHeight: Math.min(LIST_HEIGHT, r.top - 8 - GAP) }
+  }
+  return { left, width, top: r.bottom + GAP, maxHeight: Math.min(LIST_HEIGHT, below - 8 - GAP) }
+}
 
 interface Person {
   id: number
@@ -136,6 +166,21 @@ export const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(
 
     const showList = open && people.length > 0
 
+    // Список следует за полем при прокрутке окна и смене размера
+    const [place, setPlace] = useState<CSSProperties>({})
+    useLayoutEffect(() => {
+      const el = field.current
+      if (!showList || !el) return
+      const follow = () => setPlace(placeList(el))
+      follow()
+      window.addEventListener('scroll', follow, true)
+      window.addEventListener('resize', follow)
+      return () => {
+        window.removeEventListener('scroll', follow, true)
+        window.removeEventListener('resize', follow)
+      }
+    }, [showList, value])
+
     const keyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
       if (showList) {
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -180,20 +225,30 @@ export const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(
             onBlur?.(e)
           }}
         />
-        {showList && (
-          <ul id={listId} role='listbox' aria-label='Упомянуть' className={`playground ${cl.list}`}>
-            {people.map((person, index) => (
-              <Option
-                key={person.id}
-                id={`${listId}-${index}`}
-                person={person}
-                active={index === active}
-                onPick={() => pick(person)}
-                onHover={() => setActive(index)}
-              />
-            ))}
-          </ul>
-        )}
+        {showList &&
+          createPortal(
+            <ul
+              id={listId}
+              role='listbox'
+              aria-label='Упомянуть'
+              className={`playground ${cl.list}`}
+              style={place}
+              // Клик по списку не должен уводить фокус из поля (иначе onBlur закроет подсказку раньше выбора)
+              onMouseDown={(e) => e.preventDefault()}
+            >
+              {people.map((person, index) => (
+                <Option
+                  key={person.id}
+                  id={`${listId}-${index}`}
+                  person={person}
+                  active={index === active}
+                  onPick={() => pick(person)}
+                  onHover={() => setActive(index)}
+                />
+              ))}
+            </ul>,
+            document.body,
+          )}
       </div>
     )
   },

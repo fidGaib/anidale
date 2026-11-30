@@ -12,7 +12,8 @@ const mention = (login: string, id: number) => ({ __typename: 'Mention', login, 
 
 const SAKURA = owner(10, 'Sakura')
 const NARUTO = owner(11, 'naruto')
-const NAMI = owner(12, 'nami')
+// С аватаркой: картинка в подсказке не должна растягиваться на весь список
+const NAMI = { ...owner(12, 'nami'), avatar: 'avatars/na/nami.webp' }
 
 const post = (id: number, text: string, mentions: ReturnType<typeof mention>[]) => ({
   __typename: 'Post',
@@ -123,6 +124,14 @@ const open = async (page: Page, s: State, path: string) => {
   page.on('pageerror', (error) => errors.push(error.message))
   await page.route('**/graphql', mockGraphql(s))
   await page.route('**/storage/**', (route) => route.fulfill({ status: 404, body: '' }))
+  // Аватарка nami — большая картинка: в подсказке она должна ужаться до кружка
+  await page.route('**/nami.webp*', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><rect width="600" height="600" fill="#c33"/></svg>',
+    }),
+  )
   await page.goto(path)
   return errors
 }
@@ -187,6 +196,16 @@ test('комментарий: подсказка после @, Enter выбир�
   await expect(list.getByRole('option')).toHaveCount(2)
   await expect(list.getByRole('option').nth(0)).toHaveAccessibleName('nami')
   await expect(list.getByRole('option').nth(1)).toHaveAccessibleName('naruto')
+  // Список целиком на экране, а не обрезан краем окна с полем; аватарки — маленькие кружки
+  const box = await list.boundingBox()
+  const viewport = page.viewportSize()
+  expect(box && viewport && box.y >= 0 && box.y + box.height <= viewport.height).toBe(true)
+  for (const option of await list.getByRole('option').all()) {
+    for (const img of await option.locator('img').all()) {
+      const size = await img.boundingBox()
+      expect(size && size.width <= 32 && size.height <= 32).toBe(true)
+    }
+  }
   await expect(list.getByRole('option', { name: 'nami' })).toHaveAttribute('aria-selected', 'true')
   await field.press('ArrowDown')
   await expect(list.getByRole('option', { name: 'naruto' })).toHaveAttribute('aria-selected', 'true')
