@@ -25,6 +25,19 @@ type Props = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'value'> & {
   onValueChange: (value: string) => void
 }
 
+/** Аватар, а без него — первая буква логина (пустой ImageLoading показал бы «не найдено»). */
+const Avatar = ({ person }: { person: Person }) => {
+  const src = useSrcAvatar(person.avatar)
+  if (!person.avatar) {
+    return (
+      <span className={`${cl.avatar} ${cl.letter}`} aria-hidden>
+        {[...person.login][0]?.toUpperCase()}
+      </span>
+    )
+  }
+  return <ImageLoading className={cl.avatar} src={src} aria-hidden />
+}
+
 const Option = ({
   person,
   active,
@@ -50,7 +63,7 @@ const Option = ({
     }}
     onMouseEnter={onHover}
   >
-    <ImageLoading className={cl.avatar} src={useSrcAvatar(person.avatar)} />
+    <Avatar person={person} />
     <span className={cl.login}>{person.login}</span>
   </li>
 )
