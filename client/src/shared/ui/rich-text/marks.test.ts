@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { MAX_TAG_LENGTH, insertMention, mentionAt, normalizeTag, parseMarks, splitMarks } from './marks'
+import { MAX_TAG_LENGTH, insertMention, loginVariants, mentionAt, normalizeTag, parseMarks, splitMarks } from './marks'
 
 // Те же случаи, что в server-go/internal/post/marks_test.go: клиент и сервер разбирают текст одинаково
 const cases: [string, string, string[], string[]][] = [
@@ -99,5 +99,28 @@ describe('mentionAt и insertMention: подсказка при наборе @',
   it('подставляет логин с пробелом и ставит курсор после него', () => {
     expect(insertMention('привет @sak', 11, 7, 'sakura')).toEqual({ value: 'привет @sakura ', caret: 15 })
     expect(insertMention('@na и всё', 3, 0, 'naruto')).toEqual({ value: '@naruto и всё', caret: 8 })
+  })
+})
+
+describe('логины со знаками: Admin[F.I.D.]', () => {
+  it('варианты логина — от целого слова до слова без знаков в конце', () => {
+    expect(loginVariants('Admin[F.I.D.],')).toEqual(['Admin[F.I.D.],', 'Admin[F.I.D.]', 'Admin[F.I.D.', 'Admin[F.I.D'])
+    expect(loginVariants('vasya!')).toEqual(['vasya!', 'vasya'])
+    expect(loginVariants('.')).toEqual([])
+  })
+
+  it('ссылкой становится самый длинный логин, который признал сервер; запятая — текст', () => {
+    const parts = splitMarks('привет @Admin[F.I.D.], и @vasya!', { mentions: new Set(['admin[f.i.d.]', 'vasya']) })
+    expect(parts).toEqual([
+      { kind: 'text', text: 'привет ' },
+      { kind: 'mention', login: 'admin[f.i.d.]', text: '@Admin[F.I.D.]' },
+      { kind: 'text', text: ', и ' },
+      { kind: 'mention', login: 'vasya', text: '@vasya' },
+      { kind: 'text', text: '!' },
+    ])
+  })
+
+  it('подсказка открывается и для логина со скобками', () => {
+    expect(mentionAt('@Admin[F', 8)).toEqual({ start: 0, query: 'Admin[F' })
   })
 })

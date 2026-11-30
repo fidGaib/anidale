@@ -34,6 +34,7 @@ func TestParseMarks(t *testing.T) {
 		{"неразрывный пробел заканчивает ссылку", "www.a.ru #тег", nil, []string{"тег"}},
 		{"@ без логина", "@ и # и @. и #.", nil, nil},
 		{"двойные знаки", "@@kot ##tag", []string{"kot"}, []string{"tag"}},
+		{"знаки в логине — до пробела, в конце отрезаны", "привет @Admin[F.I.D.], как дела", []string{"admin[f.i.d"}, nil},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -45,6 +46,20 @@ func TestParseMarks(t *testing.T) {
 				t.Errorf("теги %q: %q, ждали %q", c.text, m.Tags, c.tags)
 			}
 		})
+	}
+}
+
+// Варианты логина: от целого слова до слова без знаков в конце; длинный проверяется первым.
+func TestLoginVariants(t *testing.T) {
+	m := ParseMarks("привет @Admin[F.I.D.], и @vasya!")
+	want := [][]string{{"admin[f.i.d.],", "admin[f.i.d.]", "admin[f.i.d.", "admin[f.i.d"}, {"vasya!", "vasya"}}
+	if len(m.MentionLogins) != len(want) {
+		t.Fatalf("варианты: %q", m.MentionLogins)
+	}
+	for i := range want {
+		if !slices.Equal(m.MentionLogins[i], want[i]) {
+			t.Errorf("варианты %d: %q, ждали %q", i, m.MentionLogins[i], want[i])
+		}
 	}
 }
 

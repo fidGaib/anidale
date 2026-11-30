@@ -116,6 +116,25 @@ func TestPostMentions(t *testing.T) {
 	}
 }
 
+// Логин со скобками и точками («Admin[F.I.D.]») упоминается целиком, даже когда за ним запятая;
+// у обычного логина знак в конце относится к предложению.
+func TestMentionLoginWithPunctuation(t *testing.T) {
+	f := newFixture(t)
+	author := testenv.NewUser(t)
+	admin := testenv.NewUser(t, testenv.Login("Admin["+uniq("F.I.D")+".]"))
+	vasya := testenv.NewUser(t, testenv.Login(uniq("vasya")))
+	p := f.post(t, testenv.Ctx(t, author), "привет @"+admin.Login+", и @"+vasya.Login+"!")
+	links := mentionLogins(p.Mentions)
+	if links[strings.ToLower(admin.Login)] != admin.ID || links[strings.ToLower(vasya.Login)] != vasya.ID || len(links) != 2 {
+		t.Errorf("упоминания: %+v", p.Mentions)
+	}
+	for _, u := range []testenv.User{admin, vasya} {
+		if got := f.mentionsOf(t, u); !slices.Equal(got, []int{p.ID}) {
+			t.Errorf("%s не получил уведомление: %v", u.Login, got)
+		}
+	}
+}
+
 func lower(s string) string { return ParseMarks("@" + s).Mentions[0] }
 
 // uniq — как testenv.Unique, но годится в логин и тег: без пробелов и дефисов.

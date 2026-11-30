@@ -215,6 +215,12 @@ test('комментарий: подсказка после @, Enter выбир�
   const box = await list.boundingBox()
   const viewport = page.viewportSize()
   expect(box && viewport && box.y >= 0 && box.y + box.height <= viewport.height).toBe(true)
+  // И не спрятан под окном записи: в середине списка — сам список, а не окно поверх него
+  const onTop = await list.evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))
+  })
+  expect(onTop).toBe(true)
   for (const option of await list.getByRole('option').all()) {
     for (const img of await option.locator('img').all()) {
       const size = await img.boundingBox()

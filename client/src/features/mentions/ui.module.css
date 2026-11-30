@@ -9,7 +9,8 @@
 .list {
   /* Координаты задаёт placeList: список в document.body и не обрезается окном с полем */
   position: fixed;
-  z-index: 1000;
+  /* Выше любых окон сайта (окно записи — 1500, самые верхние — до 3600) */
+  z-index: 5000;
   max-height: 260px;
   overflow-y: auto;
   margin: 0;

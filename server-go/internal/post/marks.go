@@ -12,8 +12,10 @@ import (
 //   - ссылки (http(s)://, www.) разбираются первыми: @ и # внутри адреса — часть адреса;
 //   - @ и # считаются, только если перед ними начало текста или не буква/цифра/«_»
 //     (почта a@b.ru и «C#» не упоминание и не тег);
-//   - логин — буквы, цифры и «_ . - #» (логины по умолчанию вида bot#123); точка, дефис и #
-//     в конце относятся к предложению;
+//   - логин — всё до пробела (логины бывают любыми: bot#123, Admin[F.I.D.]); знаки в конце
+//     («@vasya,», «(@sakura)») могут относиться и к предложению, поэтому у упоминания несколько
+//     вариантов логина — от целого слова до слова без знаков в конце, и берётся самый длинный,
+//     который есть среди пользователей (MentionLogins);
 //   - тег — буквы, цифры и «_», хотя бы одна буква, не длиннее MaxTagLength; хранится в нижнем регистре.
 
 const (
@@ -27,12 +29,34 @@ const (
 )
 
 // Пробелы — как \s в JavaScript (в Go \s только ASCII): ещё \v, неразрывные и прочие пробелы Unicode, BOM.
-var markToken = regexp.MustCompile(`(?i)(?:https?://|www\.)[^\s\v\p{Z}\x{FEFF}<>"']+|@[\p{L}\p{N}_.#-]+|#[\p{L}\p{N}_]+`)
+var markToken = regexp.MustCompile(`(?i)(?:https?://|www\.)[^\s\v\p{Z}\x{FEFF}<>"']+|@[^\s\v\p{Z}\x{FEFF}<>"'@]+|#[\p{L}\p{N}_]+`)
 
 // Marks — что нашлось в тексте: логины и теги в нижнем регистре, без повторов, в порядке появления.
 type Marks struct {
+	// Mentions — логин каждого упоминания без знаков в конце (самый короткий вариант).
 	Mentions []string
-	Tags     []string
+	// MentionLogins — варианты логина каждого упоминания из Mentions, от самого длинного.
+	MentionLogins [][]string
+	Tags          []string
+}
+
+// loginVariants — варианты логина упоминания: всё слово, потом без последнего знака, и так, пока
+// в конце не останется буква, цифра или «_». «admin[f.i.d.],» → «admin[f.i.d.],», «admin[f.i.d.]»,
+// «admin[f.i.d.», «admin[f.i.d». Пусто, если букв и цифр нет совсем.
+func loginVariants(body string) []string {
+	out := []string{}
+	for body != "" {
+		if utf8.RuneCountInString(body) <= maxLoginLength {
+			out = append(out, body)
+		}
+		last, size := utf8.DecodeLastRuneInString(body)
+		if isWordRune(last) {
+			return out
+		}
+		body = body[:len(body)-size]
+	}
+	// Одни знаки без букв и цифр («@.», «@!») — не упоминание
+	return nil
 }
 
 func isWordRune(r rune) bool { return r == '_' || unicode.IsLetter(r) || unicode.IsNumber(r) }
@@ -43,7 +67,7 @@ func isASCIIWord(r rune) bool {
 
 // ParseMarks разбирает текст на упоминания и теги.
 func ParseMarks(text string) Marks {
-	m := Marks{Mentions: []string{}, Tags: []string{}}
+	m := Marks{Mentions: []string{}, MentionLogins: [][]string{}, Tags: []string{}}
 	seenLogin, seenTag := map[string]bool{}, map[string]bool{}
 	pos := 0
 	for pos < len(text) {
@@ -63,10 +87,14 @@ func ParseMarks(text string) Marks {
 				pos = start + 1
 				continue
 			}
-			login := strings.ToLower(strings.TrimRight(token[1:], ".-#"))
-			if login != "" && utf8.RuneCountInString(login) <= maxLoginLength && !seenLogin[login] && len(m.Mentions) < maxMentions {
-				seenLogin[login] = true
-				m.Mentions = append(m.Mentions, login)
+			variants := loginVariants(strings.ToLower(token[1:]))
+			if len(variants) > 0 {
+				login := variants[len(variants)-1]
+				if !seenLogin[login] && len(m.Mentions) < maxMentions {
+					seenLogin[login] = true
+					m.Mentions = append(m.Mentions, login)
+					m.MentionLogins = append(m.MentionLogins, variants)
+				}
 			}
 		case '#':
 			if isWordRune(prev) || prev == '&' {

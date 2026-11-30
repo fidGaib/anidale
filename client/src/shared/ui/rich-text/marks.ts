@@ -4,16 +4,17 @@
  * - ссылки (http(s)://, www.) разбираются первыми: @ и # внутри адреса — часть адреса;
  * - @ и # считаются, только если перед ними начало текста или не буква/цифра/«_»
  *   (почта a@b.ru и «C#» — не упоминание и не тег);
- * - логин — буквы, цифры и «_ . - #»; точка, дефис и # в конце относятся к предложению;
+ * - логин — всё до пробела (бывают и такие: bot#123, Admin[F.I.D.]); знаки в конце («@vasya,»)
+ *   могут относиться к предложению, поэтому у упоминания несколько вариантов логина — от целого слова
+ *   до слова без знаков в конце; ссылкой становится самый длинный вариант, который сервер признал;
  * - тег — буквы, цифры и «_», хотя бы одна буква, не длиннее MAX_TAG_LENGTH.
  */
 
 export const MAX_TAG_LENGTH = 64
 
-const TOKEN = /(?:https?:\/\/|www\.)[^\s<>"']+|@[\p{L}\p{N}_.#-]+|#[\p{L}\p{N}_]+/giu
+const TOKEN = /(?:https?:\/\/|www\.)[^\s<>"']+|@[^\s<>"'@]+|#[\p{L}\p{N}_]+/giu
 // Знаки в конце, которые обычно относятся к предложению, а не к ссылке
 const LINK_TRAILING = /[.,;:!?)\]}»]+$/
-const LOGIN_TRAILING = /[.\-#]+$/
 const WORD = /[\p{L}\p{N}_]/u
 const ASCII_WORD = /[A-Za-z0-9_]/
 const LETTER = /\p{L}/u
@@ -40,9 +41,26 @@ export const normalizeTag = (raw: string): string | null => {
   return tag
 }
 
+/**
+ * Варианты логина упоминания (без @), от длинного к короткому: всё слово, потом без последнего знака,
+ * пока в конце не останется буква, цифра или «_». Пусто, если букв и цифр нет совсем («@.»).
+ * «Admin[F.I.D.],» → «Admin[F.I.D.],», «Admin[F.I.D.]», «Admin[F.I.D.», «Admin[F.I.D».
+ */
+export const loginVariants = (body: string): string[] => {
+  const out: string[] = []
+  let rest = body
+  while (rest) {
+    if ([...rest].length <= 64) out.push(rest)
+    const last = [...rest].pop() ?? ''
+    if (WORD.test(last)) return out
+    rest = rest.slice(0, rest.length - last.length)
+  }
+  return []
+}
+
 type Token =
   | { kind: 'link'; start: number; text: string; url: string }
-  | { kind: 'mention'; start: number; text: string; login: string }
+  | { kind: 'mention'; start: number; variants: string[] }
   | { kind: 'tag'; start: number; text: string; tag: string }
 
 /**
@@ -61,8 +79,8 @@ function* tokens(text: string, mentions: boolean, hashtags: boolean): Generator<
         re.lastIndex = start + 1
         continue
       }
-      const shown = token.replace(LOGIN_TRAILING, '')
-      if (shown.length > 1) yield { kind: 'mention', start, text: shown, login: shown.slice(1).toLowerCase() }
+      const variants = loginVariants(token.slice(1))
+      if (variants.length > 0) yield { kind: 'mention', start, variants }
     } else if (token[0] === '#') {
       if (!hashtags || WORD.test(prev) || prev === '&') {
         re.lastIndex = start + 1
@@ -90,16 +108,21 @@ export const splitMarks = (text: string, opts: { mentions?: ReadonlySet<string>;
   const parts: TextPart[] = []
   let last = 0
   for (const token of tokens(text, !!opts.mentions, !!opts.hashtags)) {
-    if (token.kind === 'mention' && !opts.mentions?.has(token.login)) continue
+    let part: TextPart
+    if (token.kind === 'mention') {
+      // Самый длинный вариант, который сервер признал упоминанием; знаки после него — обычный текст
+      const login = token.variants.find((v) => opts.mentions?.has(v.toLowerCase()))
+      if (!login) continue
+      part = { kind: 'mention', login: login.toLowerCase(), text: `@${login}` }
+    } else {
+      part =
+        token.kind === 'link'
+          ? { kind: 'link', url: token.url, text: token.text }
+          : { kind: 'tag', tag: token.tag, text: token.text }
+    }
     if (token.start > last) parts.push({ kind: 'text', text: text.slice(last, token.start) })
-    parts.push(
-      token.kind === 'link'
-        ? { kind: 'link', url: token.url, text: token.text }
-        : token.kind === 'mention'
-        ? { kind: 'mention', login: token.login, text: token.text }
-        : { kind: 'tag', tag: token.tag, text: token.text },
-    )
-    last = token.start + token.text.length
+    parts.push(part)
+    last = token.start + part.text.length
   }
   if (last < text.length) parts.push({ kind: 'text', text: text.slice(last) })
   return parts
@@ -110,7 +133,11 @@ export const parseMarks = (text: string) => {
   const mentions: string[] = []
   const tags: string[] = []
   for (const token of tokens(text, true, true)) {
-    if (token.kind === 'mention' && !mentions.includes(token.login)) mentions.push(token.login)
+    if (token.kind === 'mention') {
+      // Как Mentions у сервера: самый короткий вариант
+      const login = token.variants[token.variants.length - 1].toLowerCase()
+      if (!mentions.includes(login)) mentions.push(login)
+    }
     if (token.kind === 'tag' && !tags.includes(token.tag)) tags.push(token.tag)
   }
   return { mentions, tags }
@@ -125,7 +152,7 @@ export const mentionAt = (text: string, caret: number): { start: number; query: 
   const at = before.lastIndexOf('@')
   if (at < 0) return null
   const query = before.slice(at + 1)
-  if (!/^[\p{L}\p{N}_.#-]*$/u.test(query) || [...query].length > 64) return null
+  if (!/^[^\s<>"'@]*$/u.test(query) || [...query].length > 64) return null
   if (WORD.test(charBefore(text, at))) return null
   // Внутри ссылки — не упоминание
   const wordStart = Math.max(before.lastIndexOf(' ', at), before.lastIndexOf('\n', at)) + 1

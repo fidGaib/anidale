@@ -30,9 +30,13 @@ type resolved struct {
 	logins []string
 }
 
-// resolveMentions находит людей по логинам из текста (author — чьих друзей предпочесть при одинаковых логинах).
-func resolveMentions(ctx context.Context, q *postdb.Queries, logins []string, author int) (resolved, error) {
+// resolveMentions находит людей по вариантам логинов из текста (author — чьих друзей предпочесть при одинаковых логинах).
+func resolveMentions(ctx context.Context, q *postdb.Queries, mentions [][]string, author int) (resolved, error) {
 	out := resolved{ids: []int{}, logins: []string{}}
+	var logins []string
+	for _, variants := range mentions {
+		logins = append(logins, variants...)
+	}
 	if len(logins) == 0 {
 		return out, nil
 	}
@@ -45,11 +49,17 @@ func resolveMentions(ctx context.Context, q *postdb.Queries, logins []string, au
 		byLogin[r.Login] = r.ID
 	}
 	seen := map[int]bool{}
-	for _, login := range logins {
-		if id, ok := byLogin[login]; ok && !seen[id] {
-			seen[id] = true
-			out.ids = append(out.ids, id)
-			out.logins = append(out.logins, login)
+	for _, variants := range mentions {
+		// Самый длинный вариант, который есть среди пользователей: «@Admin[F.I.D.],» — это Admin[F.I.D.]
+		for _, login := range variants {
+			if id, ok := byLogin[login]; ok {
+				if !seen[id] {
+					seen[id] = true
+					out.ids = append(out.ids, id)
+					out.logins = append(out.logins, login)
+				}
+				break
+			}
 		}
 	}
 	return out, nil
@@ -70,7 +80,7 @@ func (s *Service) saveMarks(ctx context.Context, q *postdb.Queries, postID, auth
 	if err := q.DeactivatePostMentions(ctx, postID); err != nil {
 		return err
 	}
-	people, err := resolveMentions(ctx, q, marks.Mentions, author)
+	people, err := resolveMentions(ctx, q, marks.MentionLogins, author)
 	if err != nil || len(people.ids) == 0 {
 		return err
 	}
@@ -159,7 +169,7 @@ func orEmpty(list []Mention) []Mention {
 // commentMentions сохраняет упоминания нового комментария и уведомляет упомянутых.
 // Автора записи не уведомляем: он и так получает уведомление о комментарии.
 func (s *Service) commentMentions(ctx context.Context, comment *Comment, postOwner int) {
-	people, err := resolveMentions(ctx, s.q, ParseMarks(comment.Text).Mentions, comment.User.ID)
+	people, err := resolveMentions(ctx, s.q, ParseMarks(comment.Text).MentionLogins, comment.User.ID)
 	if err == nil && len(people.ids) > 0 {
 		err = s.q.InsertCommentMentions(ctx, postdb.InsertCommentMentionsParams{CommentID: comment.ID,
 			UserIds: people.ids, Logins: people.logins})
