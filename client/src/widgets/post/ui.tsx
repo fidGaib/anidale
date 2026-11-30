@@ -7,6 +7,7 @@ import { useRefreshStore } from '@/entities/session'
 import { ArticleCard } from '@/entities/article'
 import { PostActionWrapp, PostImages, PostOwner, PostVideos } from '@/entities/post'
 import { PostTracks } from '@/features/music'
+import { PollCard } from '@/features/poll'
 import { PostMenu, RepostCard, ViewMark, openShare, useOpenPost, usePostSync } from '@/features/post-viewer'
 import { Post, WallKind } from '@/features/profile'
 import { SET_LIKE } from '@/shared/graphql/schema'
@@ -369,6 +370,7 @@ export const Posts = ({
               <></>
             )}
             {!post.article && <PostTracks tracks={post.music ?? []} />}
+            <PollCard poll={post.poll} />
             <RepostCard source={post.repostOf} deleted={post.repostDeleted} />
             <ViewMark postId={post.id} />
             <PostActionWrapp

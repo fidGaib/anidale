@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom'
 
 import { PostVideos } from '@/entities/post'
+import { PollCard } from '@/features/poll'
+import type { PostPoll } from '@/features/poll'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
 import { imageUrl } from '@/shared/lib/image-source'
@@ -20,6 +22,7 @@ export interface RepostSourceView {
   images: { id: number; high?: string; small: string; medium: string; original?: string; originalSize?: number; width?: number; height?: number }[]
   videos?: { id: number; title: string; file: string; fileAv1?: string; hls?: string; size: number; type: string }[]
   mentions?: MentionLink[]
+  poll?: PostPoll | null
 }
 
 /**
@@ -67,6 +70,11 @@ export const RepostCard = ({ source, deleted }: { source?: RepostSourceView | nu
         </div>
       )}
       {source.videos && source.videos.length > 0 && <PostVideos videos={source.videos} ownerId={source.user.id} postId={source.id} />}
+      {source.poll && (
+        <div onClick={(e) => e.stopPropagation()}>
+          <PollCard poll={source.poll} />
+        </div>
+      )}
     </div>
   )
 }

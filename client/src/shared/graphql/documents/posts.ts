@@ -73,8 +73,14 @@ export const POST_BY_USER = graphql(`
           login
         }
       }
+      poll {
+        ...PostPollFields
+      }
       repostOf {
         id
+        poll {
+          ...PostPollFields
+        }
         description
         mentions {
           login
@@ -188,8 +194,14 @@ export const POSTS = graphql(`
           login
         }
       }
+      poll {
+        ...PostPollFields
+      }
       repostOf {
         id
+        poll {
+          ...PostPollFields
+        }
         description
         mentions {
           login
@@ -303,8 +315,14 @@ export const GET_POST = graphql(`
           login
         }
       }
+      poll {
+        ...PostPollFields
+      }
       repostOf {
         id
+        poll {
+          ...PostPollFields
+        }
         description
         mentions {
           login
@@ -356,6 +374,7 @@ export const CREATE_POST = graphql(`
     $music: [File]
     $musicIds: [Int!]
     $videoIds: [Int!]
+    $poll: PollInput
   ) {
     createPost(
       post: {
@@ -368,6 +387,7 @@ export const CREATE_POST = graphql(`
         music: $music
         musicIds: $musicIds
         videoIds: $videoIds
+        poll: $poll
       }
     ) {
       id
@@ -440,8 +460,14 @@ export const CREATE_POST = graphql(`
           login
         }
       }
+      poll {
+        ...PostPollFields
+      }
       repostOf {
         id
+        poll {
+          ...PostPollFields
+        }
         description
         mentions {
           login
@@ -601,8 +627,14 @@ export const BOOKMARKS = graphql(`
           login
         }
       }
+      poll {
+        ...PostPollFields
+      }
       repostOf {
         id
+        poll {
+          ...PostPollFields
+        }
         description
         mentions {
           login
@@ -716,8 +748,14 @@ export const REPOST_POST = graphql(`
           login
         }
       }
+      poll {
+        ...PostPollFields
+      }
       repostOf {
         id
+        poll {
+          ...PostPollFields
+        }
         description
         mentions {
           login
@@ -920,8 +958,14 @@ export const POSTS_BY_COMMUNITY = graphql(`
           login
         }
       }
+      poll {
+        ...PostPollFields
+      }
       repostOf {
         id
+        poll {
+          ...PostPollFields
+        }
         description
         mentions {
           login
@@ -1035,8 +1079,14 @@ export const SUGGESTED_POSTS = graphql(`
           login
         }
       }
+      poll {
+        ...PostPollFields
+      }
       repostOf {
         id
+        poll {
+          ...PostPollFields
+        }
         description
         mentions {
           login

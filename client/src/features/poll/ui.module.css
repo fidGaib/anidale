@@ -1,0 +1,261 @@
+/* Опрос в записи: тёмная карточка, красный акцент сайта */
+.poll {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 8px 0;
+  padding: 14px;
+  border: 1px solid rgba(128, 128, 128, 0.25);
+  border-radius: 10px;
+  background: rgba(128, 128, 128, 0.08);
+}
+
+.kind {
+  color: rgba(128, 128, 128, 0.95);
+  font-size: 12px;
+}
+
+.question {
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid rgba(128, 128, 128, 0.3);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-main);
+  font-family: var(--font-text-main);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+  overflow-wrap: anywhere;
+}
+
+.choice:hover:not(:disabled),
+.choiceOn {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.choice:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.choice input {
+  accent-color: var(--accent);
+}
+
+.result {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 12px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(128, 128, 128, 0.14);
+  color: var(--color-text-main);
+  font-family: var(--font-text-main);
+  font-size: 14px;
+  text-align: left;
+  cursor: default;
+}
+
+.result:disabled {
+  opacity: 1;
+}
+
+.resultLink {
+  cursor: pointer;
+}
+
+.resultLink:hover .resultText {
+  text-decoration: underline;
+}
+
+.bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: rgba(128, 128, 128, 0.22);
+  transition: width 0.4s ease;
+}
+
+.resultMine .bar {
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.resultText,
+.resultCount {
+  position: relative;
+  overflow-wrap: anywhere;
+}
+
+.resultCount {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.resultCount small {
+  margin-left: 4px;
+  opacity: 0.7;
+}
+
+.check {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  color: rgba(128, 128, 128, 0.95);
+  font-size: 13px;
+}
+
+.retract {
+  margin-left: auto;
+  padding: 4px 8px;
+  font-size: 13px;
+}
+
+.error {
+  color: #ff6b6b;
+  font-size: 13px;
+}
+
+.muted {
+  color: rgba(128, 128, 128, 0.95);
+  font-size: 13px;
+}
+
+/* Список проголосовавших */
+.voters {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 60vh;
+  padding: 0 16px 16px;
+  overflow-y: auto;
+}
+
+.voter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px;
+  border-radius: 8px;
+  color: var(--color-text-main);
+  text-decoration: none;
+}
+
+.voter:hover {
+  background: rgba(128, 128, 128, 0.15);
+}
+
+.voterAvatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+/* Редактор опроса в окне новой записи */
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid rgba(128, 128, 128, 0.25);
+  border-radius: 10px;
+}
+
+.editorHead {
+  font-weight: 600;
+}
+
+.field {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid rgba(128, 128, 128, 0.3);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-main);
+  font-family: var(--font-text-main);
+  font-size: 14px;
+  outline: none;
+}
+
+.field:focus {
+  border-color: var(--accent);
+}
+
+.optionRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.optionRemove {
+  display: inline-flex;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.addOption {
+  align-self: flex-start;
+}
+
+.setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.setting input[type='checkbox'] {
+  accent-color: var(--accent);
+}
+
+.date {
+  padding: 6px 8px;
+  border: 1px solid rgba(128, 128, 128, 0.3);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-main);
+  color-scheme: dark;
+  font-family: var(--font-text-main);
+}
+
+.clearDate {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 13px;
+}

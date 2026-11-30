@@ -6,6 +6,7 @@ import { CommunityAvatar } from '@/entities/community'
 import { PostActionWrapp, PostImages, PostVideos } from '@/entities/post'
 import { PostComments } from '@/features/comments'
 import { PostTracks } from '@/features/music'
+import { PollCard } from '@/features/poll'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
 import { formatDateTime } from '@/shared/lib/time'
@@ -96,6 +97,7 @@ export const PostBody = ({ postId, withImages = true, onNavigate, onRemoved }: P
         </div>
       )}
       {!post.article && <PostTracks tracks={post.music} />}
+      <PollCard poll={post.poll} />
       <RepostCard source={post.repostOf} deleted={post.repostDeleted} />
       <ViewMark postId={post.id} />
       <PostActionWrapp

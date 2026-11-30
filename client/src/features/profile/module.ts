@@ -3,6 +3,8 @@ import { create } from 'zustand'
 import { client } from '@/shared/api/apollo-client'
 import { toTrack } from '@/features/music/module'
 import { BOOKMARKS, POSTS, POSTS_BY_COMMUNITY, POSTS_BY_TAG, POST_BY_USER } from '@/shared/graphql/schema'
+import { draftInput, draftProblem, toPoll, usePollDraft } from '@/features/poll/model'
+import type { RawPoll } from '@/features/poll/model'
 import { originalFields } from '@/shared/lib/original-image'
 import { UploadProgressEvent, toPercent } from '@/shared/lib/progress-fetch'
 import { toTimestamp } from '@/shared/lib/time'
@@ -40,7 +42,9 @@ interface RawPost {
     images?: (RawImage | null)[] | null
     videos?: (RawVideo | null)[] | null
     mentions?: RawMention[] | null
+    poll?: RawPoll | null
   } | null
+  poll?: RawPoll | null
   images?: (RawImage | null)[] | null
   videos?: (RawVideo | null)[] | null
   mentions?: RawMention[] | null
@@ -128,6 +132,7 @@ export const toPost = (post: RawPost): Post => ({
   article: post.article ?? null,
   community: post.community ?? null,
   music: (post.music ?? []).map(toTrack),
+  poll: toPoll(post.poll),
   repostOf: post.repostOf
     ? {
         id: post.repostOf.id ?? 0,
@@ -141,6 +146,7 @@ export const toPost = (post: RawPost): Post => ({
         images: toImages(post.repostOf.images),
         videos: toVideos(post.repostOf.videos),
         mentions: toMentions(post.repostOf.mentions),
+        poll: toPoll(post.repostOf.poll),
       }
     : null,
   id: post.id ?? 0,
@@ -280,7 +286,11 @@ export const usePostStore = create<PostStore>()((set, get) => ({
     const hasVideos = get().videos.length > 0
     const hasMusic = get().music.length > 0 || get().pickedMusic.length > 0
     const hasPicked = get().pickedVideos.length > 0
-    if (!get().description.trim() && !hasImages && !hasVideos && !hasMusic && !hasPicked) return
+    const pollDraft = usePollDraft.getState()
+    const pollProblem = draftProblem(pollDraft)
+    if (pollProblem) return get().setError(pollProblem)
+    const poll = draftInput(pollDraft)
+    if (!get().description.trim() && !hasImages && !hasVideos && !hasMusic && !hasPicked && !poll) return
     const hasUploads = hasImages || hasVideos || get().music.length > 0
     // Прогресс показываем только когда есть что загружать
     if (hasUploads) set({ uploadProgress: 0 })
@@ -298,6 +308,7 @@ export const usePostStore = create<PostStore>()((set, get) => ({
           music: get().music,
           musicIds: get().pickedMusic.map((track) => track.id),
           videoIds: get().pickedVideos.map((video) => video.id),
+          poll,
         },
         context: hasUploads
           ? {
@@ -306,6 +317,7 @@ export const usePostStore = create<PostStore>()((set, get) => ({
           : undefined,
       })
       const created = res?.data?.createPost as RawPost | null | undefined
+      usePollDraft.getState().reset()
       set(() => ({
         description: '',
         images: [],

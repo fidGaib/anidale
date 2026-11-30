@@ -2,6 +2,8 @@ import type { ChangeEvent, KeyboardEvent } from 'react'
 
 import type { Track } from '@/features/music/module'
 import type { MentionLink } from '@/shared/ui/rich-text'
+import type { PostPoll } from '@/features/poll/model'
+import type { PollInput } from '@/shared/graphql/gql/graphql'
 
 export interface User {
   id: number
@@ -62,6 +64,8 @@ export interface Post {
   music?: Track[]
   /** Сообщество, на стене которого опубликована запись. */
   community?: { id: number; name: string; avatar: string } | null
+  /** Опрос записи. */
+  poll?: PostPoll | null
   /** Исходный пост, если это репост и оригинал не удалён. */
   repostOf?: RepostSource | null
   /** Кто упомянут в тексте: только эти @логины становятся ссылками. */
@@ -75,6 +79,7 @@ export interface RepostSource {
   images: PostImages[]
   videos: PostVideo[]
   mentions?: MentionLink[]
+  poll?: PostPoll | null
 }
 export interface PostStore {
   description: string
@@ -132,6 +137,7 @@ export type CreatePostFn = (options: {
     music?: File[]
     musicIds?: number[]
     videoIds?: number[]
+    poll?: PollInput | null
   }
   context?: Record<string, unknown>
 }) => Promise<{ data?: { createPost?: unknown } | null }>
