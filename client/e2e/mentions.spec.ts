@@ -59,7 +59,9 @@ interface State {
 const initialState = (): State => ({
   posts: {
     аниме: [
-      post(101, 'Смотрим #Аниме с @naruto и @ghost, подробности на https://example.com/#anchor', [mention('naruto', 11)]),
+      post(101, 'Смотрим #Аниме с @naruto и @ghost, подробности на https://example.com/#anchor', [
+        mention('naruto', 11),
+      ]),
       post(102, '<img src=x onerror="window.__xss=1"> #аниме <b>не жирный</b>', []),
     ],
     фрирен: [post(103, 'Только #фрирен', [])],
@@ -77,7 +79,15 @@ const mockGraphql = (s: State) => async (route: Route) => {
   switch (op) {
     case 'REFRESH':
       data = {
-        refresh: { __typename: 'RefreshUser', id: 2, login: 'me', avatar: '', email: 'me@example.com', isActivated: true, isAdmin: false },
+        refresh: {
+          __typename: 'RefreshUser',
+          id: 2,
+          login: 'me',
+          avatar: '',
+          email: 'me@example.com',
+          isActivated: true,
+          isAdmin: false,
+        },
       }
       break
     case 'POSTS_BY_TAG': {
@@ -88,7 +98,12 @@ const mockGraphql = (s: State) => async (route: Route) => {
       break
     }
     case 'GET_POST':
-      data = { getPost: Object.values(s.posts).flat().find((p) => p.id === Number(variables.id)) ?? null }
+      data = {
+        getPost:
+          Object.values(s.posts)
+            .flat()
+            .find((p) => p.id === Number(variables.id)) ?? null,
+      }
       break
     case 'COMMENTS':
       data = { getComments: s.comments.filter((c) => c.postId === Number(variables.postId)) }
