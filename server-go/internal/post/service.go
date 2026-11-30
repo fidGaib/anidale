@@ -606,7 +606,7 @@ func (s *Service) Repost(ctx context.Context, id int, comment *string) (*Post, e
 		return nil, err
 	}
 	if post != nil {
-		s.broadcast(ctx, sess.ID, nil, "newPost", map[string]any{"post": post})
+		s.broadcast(ctx, sess.ID, nil, "newPost", map[string]any{"post": forAll(*post)})
 	}
 	s.notify.Notify(ctx, root.Owner, sess.ID, "repost", notify.Data{PostID: &rootID, Text: text})
 	return post, nil

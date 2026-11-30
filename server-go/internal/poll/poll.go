@@ -318,7 +318,7 @@ func (s *Service) broadcast(ctx context.Context, p Poll) {
 	if public, err := s.posts.CanSee(ctx, p.PostID, 0); err != nil || !public {
 		return
 	}
-	p.MyVotes = nil
+	p.MyVotes = []int{}
 	s.hub.ToAll(ctx, "pollResults", map[string]any{"postId": p.PostID, "poll": p})
 }
 

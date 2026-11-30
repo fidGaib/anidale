@@ -55,3 +55,20 @@ func (s *Service) hasPoll(ctx context.Context, id int) bool {
 	polls, err := s.polls.ForPosts(ctx, []int{id}, 0)
 	return err == nil && polls[id] != nil
 }
+
+// forAll — запись для рассылки всем: без выбора того, чьими глазами она собрана.
+func forAll(p Post) Post {
+	if p.Poll != nil {
+		public := *p.Poll
+		public.MyVotes = []int{}
+		p.Poll = &public
+	}
+	if p.RepostOf != nil && p.RepostOf.Poll != nil {
+		src := *p.RepostOf
+		public := *src.Poll
+		public.MyVotes = []int{}
+		src.Poll = &public
+		p.RepostOf = &src
+	}
+	return p
+}

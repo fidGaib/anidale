@@ -218,6 +218,10 @@ func (a *app) seed() seeds {
 	must(err)
 	s.ids["post"] = p.ID
 	s.ids["postImage"] = p.Images[0].ID
+	pp, err := a.r.Posts.Create(octx, post.CreateInput{Poll: &poll.Input{Question: "Опрос для проверки", Options: []string{"Да", "Нет"}}})
+	must(err)
+	s.ids["poll"] = pp.Poll.ID
+	s.ids["pollOption"] = pp.Poll.Options[0].ID
 	c, err := a.r.Posts.AddComment(actx, p.ID, "комментарий", nil)
 	must(err)
 	s.ids["comment"] = c.ID
@@ -278,6 +282,10 @@ func (s seeds) idFor(op, name string) int {
 		return s.other.ID
 	case "postId":
 		return s.ids["post"]
+	case "pollId":
+		return s.ids["poll"]
+	case "optionId", "optionIds":
+		return s.ids["pollOption"]
 	case "communityId":
 		return s.ids["community"]
 	case "releaseId":
@@ -309,6 +317,9 @@ func (s seeds) idFor(op, name string) int {
 // value — правдоподобное значение переменной по имени и типу; файлы — в files по пути variables.*.
 func (a *app) value(s seeds, op, path, name string, typ *ast.Type, files map[string][]byte) any {
 	if typ.Elem != nil {
+		if name == "options" {
+			return []any{"Да", "Нет"} // варианты опроса: меньше двух сервер не примет
+		}
 		item := a.value(s, op, path+".0", name, typ.Elem, files)
 		if item == nil && typ.Elem.NamedType != "File" {
 			return []any{}
