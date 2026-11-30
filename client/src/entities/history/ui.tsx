@@ -47,7 +47,7 @@ export const HistoryFeed = () => {
     },
     {
       src: 'https://sun1-85.userapi.com/s/v1/ig2/dSMwJSDis-Ihq2TYoxBCUFPtOX0xDaanZLckoYbYK5df9R7z9MVrPCitFgELrKLDLrBLlWu3wpce7XWp6I67qXLP.jpg?size=200x200&quality=96&crop=0,0,400,400&ava=1',
-      id: 'vk-avatar',
+      id: 'promo-avatar',
     },
   ]
 

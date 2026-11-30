@@ -3,7 +3,7 @@
   margin: 10px auto;
 }
 
-/* Как во ВКонтакте: список слева, разделы справа узкой колонкой */
+/* Список слева, разделы справа узкой колонкой */
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 240px;

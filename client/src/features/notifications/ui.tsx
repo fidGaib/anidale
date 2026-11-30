@@ -79,7 +79,7 @@ export const NotificationBell = () => {
 
   const openItem = (n: AppNotification) => {
     setOpen(false)
-    // Лайк или комментарий: пост открывается окном поверх текущей страницы, как в ВК; трек ведёт в музыку
+    // Лайк или комментарий: пост открывается окном поверх текущей страницы; трек ведёт в музыку
     if (n.type === 'episode') navigate(episodeLink(n))
     else if (n.communityId) navigate(`/community/${n.communityId}`)
     else if (n.type !== 'track' && n.postId) openPost(n.postId)

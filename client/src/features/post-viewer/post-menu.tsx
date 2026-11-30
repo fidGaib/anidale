@@ -107,7 +107,7 @@ const ReportDialog = ({ post, onClose }: { post: MenuPost; onClose: () => void }
   )
 }
 
-/** Меню «⋯» поста, как в ВК: свои посты — править, закрепить, архив, удалить; чужие — закладки и жалоба. */
+/** Меню «⋯» поста: свои посты — править, закрепить, архив, удалить; чужие — закладки и жалоба. */
 export const PostMenu = ({ post, onRemoved }: { post: MenuPost; onRemoved?: () => void }) => {
   const myId = useRefreshStore((s) => s.refreshData.id) ?? 0
   const navigate = useNavigate()

@@ -59,7 +59,7 @@ const dedupe = (list: Track[]) => {
   })
 }
 
-/** Страница музыки в духе VK: разделы слева, список треков и нижний плеер. */
+/** Страница музыки: разделы слева, список треков и нижний плеер. */
 export const Music = () => {
   const theme = useDarkModeStore((store) => store.theme)
   const myId = useRefreshStore((store) => store.refreshData.id)

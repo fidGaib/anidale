@@ -177,7 +177,7 @@ export const MessageBubble = ({
                 target='_blank'
                 rel='noreferrer'
                 onClick={(e) => {
-                  // Просмотр как в ВК: все фото сообщения, листание стрелками
+                  // Просмотр: все фото сообщения, листание стрелками
                   e.preventDefault()
                   openPhotos(
                     images.map((img) => ({ src: imageUrl(img.file), name: img.name, original: toOriginal(img) })),
