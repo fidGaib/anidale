@@ -180,9 +180,10 @@ cert() {
 
 check() {
   step "проверка"
-  sleep 3
+  sleep 10
   for u in anidale anidale-media anidale-search anidale-render nginx postgresql redis-server; do
-    printf '%-16s %s\n' "$u" "$(systemctl is-active "$u")"
+    # is-active возвращает не 0 и для «ещё запускается» — это не ошибка скрипта
+    printf '%-16s %s\n' "$u" "$(systemctl is-active "$u" || true)"
   done
   curl -fsS http://127.0.0.1:5000/healthz && echo
   echo "ГОТОВО"
