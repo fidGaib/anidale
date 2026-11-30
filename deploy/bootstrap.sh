@@ -45,8 +45,19 @@ packages() {
   fi
   if ! command -v node >/dev/null || ! node -v | grep -q '^v22\.'; then
     step "Node 22"
-    curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
-    apt-get install -y -q nodejs
+    # Готовый архив с nodejs.org, при недоступности — зеркало npmmirror
+    local name="" nbase=""
+    for nbase in https://nodejs.org/dist/latest-v22.x https://npmmirror.com/mirrors/node/latest-v22.x; do
+      name=$(curl -fsSL --max-time 30 "$nbase/SHASUMS256.txt" | grep -o 'node-v22[^ ]*-linux-x64\.tar\.xz' | head -n 1) || name=""
+      if [ -n "$name" ] && curl -fsSL --max-time 300 "$nbase/$name" -o /tmp/node.txz; then break; fi
+      name=""
+    done
+    [ -n "$name" ] || { echo "не удалось скачать Node 22"; exit 1; }
+    rm -rf /usr/local/node && mkdir -p /usr/local/node
+    tar -C /usr/local/node --strip-components=1 -xJf /tmp/node.txz && rm /tmp/node.txz
+    ln -sf /usr/local/node/bin/node /usr/local/bin/node
+    ln -sf /usr/local/node/bin/npm /usr/local/bin/npm
+    ln -sf /usr/local/node/bin/npx /usr/local/bin/npx
   fi
   if ! command -v cargo >/dev/null; then
     step "Rust"
