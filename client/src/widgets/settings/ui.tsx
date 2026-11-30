@@ -7,7 +7,9 @@ import { PROFILE } from '@/shared/graphql/schema'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
 
 import { NotificationsSection } from './notifications'
+import { BlacklistSection } from './blacklist'
 import { PhotosSection } from './photos'
+import { PrivacySection } from './privacy'
 import { ProfileSection } from './profile'
 import { AccountSection, SecuritySection } from './security'
 import type { ProfileData, SectionId } from './types'
@@ -74,6 +76,28 @@ const SECTIONS: { id: SectionId; title: string; caption: string; icon: ReactNode
       <>
         <path d='M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z' />
         <path d='M9 12l2 2 4-4' />
+      </>,
+    ),
+  },
+  {
+    id: 'privacy',
+    title: 'Приватность',
+    caption: 'Кто видит страницу и пишет вам',
+    icon: icon(
+      <>
+        <rect x='5' y='11' width='14' height='10' rx='2' />
+        <path d='M8 11V8a4 4 0 0 1 8 0v3' />
+      </>,
+    ),
+  },
+  {
+    id: 'blacklist',
+    title: 'Чёрный список',
+    caption: 'Заблокированные люди',
+    icon: icon(
+      <>
+        <circle cx='12' cy='12' r='9' />
+        <path d='M5.6 5.6l12.8 12.8' />
       </>,
     ),
   },
@@ -144,6 +168,8 @@ export const SettingsLayout = () => {
         {active === 'account' && <AccountSection />}
         {active === 'security' && <SecuritySection />}
         {active === 'notifications' && <NotificationsSection />}
+        {active === 'privacy' && <PrivacySection />}
+        {active === 'blacklist' && <BlacklistSection />}
       </main>
     </div>
   )

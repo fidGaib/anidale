@@ -27,6 +27,7 @@ import { MediaPreview } from './media-preview'
 import { ProfilePhotos } from './photos'
 import { ProfileSide } from './side'
 import cl from './ui.module.css'
+import { useProfileAccess } from './use-access'
 import { useOnline } from './use-online'
 import { ProfileVideos } from './videos'
 import { WallTabs } from './wall-tabs'
@@ -63,6 +64,9 @@ export const ArtWork = () => {
   const [refreshData] = useRefreshStore((state) => [state.refreshData])
   const isOwn = refreshData.id === id
   const presence = useOnline(id, isOwn)
+  // Чёрный список и приватность: что можно на этой странице (проверяет сервер, здесь — только вид)
+  const access = useProfileAccess(id, isOwn)
+  const restricted = !isOwn && (access.blocked || !access.canView)
 
   // Отношения с профилем: локальное состояние поверх ответа getFriendState,
   // чтобы кнопка и счётчики обновлялись сразу после подписки/отписки.
@@ -131,14 +135,34 @@ export const ArtWork = () => {
           { label: 'Изменить обложку', onClick: () => navigate('/settings'), svg: '/icons/add_photo.svg' },
         ]
       : [
-          { label: 'Написать сообщение', onClick: () => navigate(`/messages/${id}`), svg: '/icons/chat.svg' },
+          {
+            label: 'Написать сообщение',
+            onClick: () => navigate(`/messages/${id}`),
+            svg: '/icons/chat.svg',
+            hidden: !access.canMessage,
+          },
           {
             label: isFriend ? 'Удалить из друзей' : isFollowing ? 'Отписаться' : 'Подписаться',
             onClick: () => void toggleSubscription(),
             svg: isFollowing ? '/icons/unsubscribe_use.svg' : '/icons/friends.svg',
+            hidden: !access.canBefriend && !isFollowing,
           },
         ]),
     { label: 'Скопировать ссылку', onClick: copyProfileLink, svg: '/icons/copy.svg' },
+    ...(isOwn
+      ? []
+      : [
+          access.blockedByMe
+            ? { label: 'Разблокировать', onClick: () => void access.unblock(), svg: '/icons/friends.svg' }
+            : {
+                label: 'Заблокировать',
+                onClick: () => {
+                  void access.block().then((ok) => ok && setRelation(null))
+                },
+                svg: '/icons/unsubscribe_use.svg',
+                danger: true,
+              },
+        ]),
   ]
 
   const avatar = useSrcAvatar(user.avatar || '')
@@ -196,7 +220,7 @@ export const ArtWork = () => {
               className={`${cl.avatar} ${storyGroup ? (storyGroup.allSeen ? cl.storySeen : cl.storyNew) : ''}`}
               src={avatar}
             />
-            {presence.online && <span className={cl.onlineDot} title='В сети' />}
+            {presence.online && !restricted && <span className={cl.onlineDot} title='В сети' />}
           </div>
 
           <div className={cl.identity}>
@@ -208,10 +232,12 @@ export const ArtWork = () => {
                 </Link>
               )}
             </h1>
-            <span className={`${cl.presence} ${presence.online ? cl.presenceOnline : ''}`}>
-              {formatLastSeen(presence.online, presence.lastSeenAt)}
-            </span>
-            {user.status ? (
+            {!access.blocked && (
+              <span className={`${cl.presence} ${presence.online ? cl.presenceOnline : ''}`}>
+                {formatLastSeen(presence.online, presence.lastSeenAt, presence.hidden)}
+              </span>
+            )}
+            {restricted ? null : user.status ? (
               <p className={cl.status}>{user.status}</p>
             ) : isOwn ? (
               <Link to='/settings' className={cl.status}>
@@ -227,14 +253,22 @@ export const ArtWork = () => {
               <Link to='/settings'>
                 <ButtonUI>Редактировать профиль</ButtonUI>
               </Link>
+            ) : access.blockedByMe ? (
+              <ButtonUI onClick={() => void access.unblock()} disabled={access.loading}>
+                Разблокировать
+              </ButtonUI>
             ) : (
               <>
-                <Link to={`/messages/${id}`}>
-                  <ButtonUI>Написать сообщение</ButtonUI>
-                </Link>
-                <ButtonUI onClick={toggleSubscription} disabled={actionLoading}>
-                  {isFriend ? 'Удалить из друзей' : isFollowing ? 'Отписаться' : 'Подписаться'}
-                </ButtonUI>
+                {access.canMessage && (
+                  <Link to={`/messages/${id}`}>
+                    <ButtonUI>Написать сообщение</ButtonUI>
+                  </Link>
+                )}
+                {(access.canBefriend || isFollowing) && (
+                  <ButtonUI onClick={toggleSubscription} disabled={actionLoading}>
+                    {isFriend ? 'Удалить из друзей' : isFollowing ? 'Отписаться' : 'Подписаться'}
+                  </ButtonUI>
+                )}
               </>
             )}
             <button
@@ -252,78 +286,99 @@ export const ArtWork = () => {
             >
               ⋯
             </button>
-            {actionError && <p className={cl.actionError}>{actionError.message}</p>}
+            {(actionError || access.error) && (
+              <p className={cl.actionError}>{(actionError || access.error)?.message}</p>
+            )}
           </div>
         </div>
 
-        <div className={cl.counters}>
-          {counters.map((counter) => (
-            <button
-              key={counter.label}
-              type='button'
-              className={`${cl.counter} ${counter.layout ? cl.counterLink : ''}`}
-              disabled={!counter.layout}
-              onClick={() => counter.layout && isLayout(counter.layout)}
-            >
-              <b>{counter.value}</b>
-              <span>{counter.label}</span>
-            </button>
-          ))}
-        </div>
-        <ProfileDetails rows={buildDetails({ ...user, birth: birthLabel })} isOwn={isOwn} />
+        {restricted ? (
+          <div className={cl.restricted} data-testid='profile-restricted'>
+            <b>{access.blocked ? 'Пользователь ограничил доступ к своей странице' : 'Это закрытый профиль'}</b>
+            <span>
+              {access.blocked
+                ? 'Вы не можете смотреть страницу, писать сообщения и комментировать записи.'
+                : 'Записи, друзей и фото видят только друзья. Подпишитесь, чтобы стать другом.'}
+            </span>
+          </div>
+        ) : (
+          <>
+            <div className={cl.counters}>
+              {counters.map((counter) => (
+                <button
+                  key={counter.label}
+                  type='button'
+                  className={`${cl.counter} ${counter.layout ? cl.counterLink : ''}`}
+                  disabled={!counter.layout}
+                  onClick={() => counter.layout && isLayout(counter.layout)}
+                >
+                  <b>{counter.value}</b>
+                  <span>{counter.label}</span>
+                </button>
+              ))}
+            </div>
+            <ProfileDetails rows={buildDetails({ ...user, birth: birthLabel })} isOwn={isOwn} />
+          </>
+        )}
       </div>
 
-      <div className={cl.layout}>
-        <div className={cl.main}>
-          {layout !== 1 && (
-            <button type='button' className={cl.backToWall} onClick={() => isLayout(1)}>
-              ← К стене
-            </button>
-          )}
-          {layout === 1 && (
-            <>
-              <MediaPreview id={id} onShowAll={isLayout} />
-              {isOwn && (
-                <CreateButton
-                  onPost={() => setComposerOpen(true)}
-                  onVideo={videoUpload ? () => setVideoDialog(true) : undefined}
-                  onOpenTab={isLayout}
+      {!restricted && (
+        <div className={cl.layout}>
+          <div className={cl.main}>
+            {layout !== 1 && (
+              <button type='button' className={cl.backToWall} onClick={() => isLayout(1)}>
+                ← К стене
+              </button>
+            )}
+            {layout === 1 && (
+              <>
+                <MediaPreview id={id} onShowAll={isLayout} />
+                {isOwn && (
+                  <CreateButton
+                    onPost={() => setComposerOpen(true)}
+                    onVideo={videoUpload ? () => setVideoDialog(true) : undefined}
+                    onOpenTab={isLayout}
+                  />
+                )}
+                <WallTabs
+                  isOwn={isOwn}
+                  kind={wallKind}
+                  onKind={setWallKind}
+                  search={wallSearch}
+                  onSearch={setWallSearch}
                 />
-              )}
-              <WallTabs
+                <Posts kind={wallKind} search={wallSearch} fill />
+              </>
+            )}
+            {layout === 2 && <ProfileMusicList scope={id} canAdd={isOwn} />}
+            {layout === 5 && <ProfileAnime userId={id} isOwn={isOwn} />}
+            {layout === 4 && (
+              <ProfilePhotos
+                id={id}
                 isOwn={isOwn}
-                kind={wallKind}
-                onKind={setWallKind}
-                search={wallSearch}
-                onSearch={setWallSearch}
+                onCountChange={(delta) => setPhotosDelta((value) => value + delta)}
               />
-              <Posts kind={wallKind} search={wallSearch} fill />
-            </>
-          )}
-          {layout === 2 && <ProfileMusicList scope={id} canAdd={isOwn} />}
-          {layout === 5 && <ProfileAnime userId={id} isOwn={isOwn} />}
-          {layout === 4 && (
-            <ProfilePhotos id={id} isOwn={isOwn} onCountChange={(delta) => setPhotosDelta((value) => value + delta)} />
-          )}
-          {layout === 3 && (
-            <ProfileVideos
-              key={videosKey}
+            )}
+            {layout === 3 && (
+              <ProfileVideos
+                key={videosKey}
+                id={id}
+                isOwn={isOwn}
+                onAdd={videoUpload ? () => setVideoDialog(true) : undefined}
+                onCountChange={(delta) => setVideosDelta((value) => value + delta)}
+              />
+            )}
+          </div>
+          <aside className={cl.aside}>
+            <ProfileSide
               id={id}
               isOwn={isOwn}
-              onAdd={videoUpload ? () => setVideoDialog(true) : undefined}
-              onCountChange={(delta) => setVideosDelta((value) => value + delta)}
+              friendsCount={friendState?.friendsCount ?? 0}
+              subscriptionsCount={friendState?.subscriptionsCount ?? 0}
             />
-          )}
+          </aside>
         </div>
-        <aside className={cl.aside}>
-          <ProfileSide
-            id={id}
-            isOwn={isOwn}
-            friendsCount={friendState?.friendsCount ?? 0}
-            subscriptionsCount={friendState?.subscriptionsCount ?? 0}
-          />
-        </aside>
-      </div>
+      )}
       {isOwn && videoUpload && videoDialog && (
         <VideoUploadDialog
           onClose={() => setVideoDialog(false)}

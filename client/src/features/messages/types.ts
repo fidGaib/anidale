@@ -84,6 +84,8 @@ export interface ConversationItem {
 export interface Presence {
   online: boolean
   lastSeenAt: number
+  /** Человек скрыл «в сети»: показываем «был(а) недавно». */
+  hidden?: boolean
 }
 
 interface RawMessage {

@@ -9,6 +9,8 @@ export interface OnlineState {
   online: boolean
   /** Когда человек был в сети в последний раз (мс); 0, если неизвестно. */
   lastSeenAt: number
+  /** Человек скрыл, когда бывает в сети (сервер не отдаёт ни статус, ни время). */
+  hidden?: boolean
 }
 
 /**
@@ -45,5 +47,9 @@ export const useOnline = (userId: number, isOwn: boolean): OnlineState => {
 
   if (isOwn) return { online: isConnected, lastSeenAt: 0 }
   if (live) return live
-  return { online: !!data?.getPresence.online, lastSeenAt: toTimestamp(data?.getPresence.lastSeenAt) }
+  return {
+    online: !!data?.getPresence.online,
+    lastSeenAt: toTimestamp(data?.getPresence.lastSeenAt),
+    hidden: !!data?.getPresence.hidden,
+  }
 }

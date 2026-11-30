@@ -72,8 +72,12 @@ export const dayKey = (timestamp: number) => {
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
 }
 
-/** «в сети» или «был(а) 5 мин. назад», «был(а) вчера в 14:07», «был(а) 12 мая». */
-export const formatLastSeen = (online: boolean, lastSeenAt: number) => {
+/**
+ * «в сети» или «был(а) 5 мин. назад», «был(а) вчера в 14:07», «был(а) 12 мая».
+ * hidden — человек скрыл, когда бывает в сети: всегда «был(а) недавно».
+ */
+export const formatLastSeen = (online: boolean, lastSeenAt: number, hidden = false) => {
+  if (hidden) return 'был(а) недавно'
   if (online) return 'в сети'
   if (!lastSeenAt) return 'был(а) давно'
   const minutes = Math.floor((Date.now() - lastSeenAt) / 60_000)

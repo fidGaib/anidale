@@ -283,7 +283,7 @@ export const Chat = ({ userId }: { userId: number }) => {
               ) : (
                 peerPresence && (
                   <span className={`${cl.status} ${peerPresence.online ? cl.statusOnline : ''}`}>
-                    {formatLastSeen(peerPresence.online, peerPresence.lastSeenAt)}
+                    {formatLastSeen(peerPresence.online, peerPresence.lastSeenAt, peerPresence.hidden)}
                   </span>
                 )
               )}
