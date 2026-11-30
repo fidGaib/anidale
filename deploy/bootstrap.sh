@@ -14,7 +14,8 @@ LOG=/root/bootstrap.log
 export DEBIAN_FRONTEND=noninteractive
 export PATH=/usr/local/go/bin:/root/.cargo/bin:$PATH
 # Модули Go: proxy.golang.org из России доступен не всегда
-export GOPROXY=https://goproxy.io,https://goproxy.cn,https://proxy.golang.org,direct
+# «|» — переходить к следующему зеркалу при любой ошибке сети, а не только при 404
+export GOPROXY='https://goproxy.cn|https://goproxy.io|https://proxy.golang.org|direct'
 export GOTOOLCHAIN=local
 
 exec > >(tee -a "$LOG") 2>&1
@@ -81,6 +82,12 @@ code() {
 
 build() {
   step "сборка сервера (Go)"
+  # Зеркала модулей иногда обрывают соединение — докачиваем до 5 раз (скачанное не теряется)
+  local i
+  for i in 1 2 3 4 5; do
+    (cd "$APP/server-go" && go mod download) && break
+    echo "модули Go: попытка $i не удалась, повтор через 10 с"; sleep 10
+  done
   (cd "$APP/server-go" && go build -o bin/anidale ./cmd/anidale)
   for svc in media search render; do
     step "сборка $svc (Rust, это долго)"
