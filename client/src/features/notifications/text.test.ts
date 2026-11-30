@@ -35,6 +35,11 @@ describe('notificationText: текст уведомления без имени 
     expect(notificationText(make('comment'))).toBe('прокомментировал(а) ваш пост')
   })
 
+  it('ответ на комментарий с текстом и без', () => {
+    expect(notificationText(make('reply', 'согласен'))).toBe('ответил(а) на ваш комментарий: «согласен»')
+    expect(notificationText(make('reply'))).toBe('ответил(а) на ваш комментарий')
+  })
+
   it('трек с названием и без', () => {
     expect(notificationText(make('track', 'Песня'))).toBe('добавил(а) к себе ваш трек «Песня»')
     expect(notificationText(make('track'))).toBe('добавил(а) к себе ваш трек')

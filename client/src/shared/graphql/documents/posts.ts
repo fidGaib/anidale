@@ -698,34 +698,61 @@ export const SET_LIKE = graphql(`
   }
 `)
 
+export const COMMENT_FIELDS = graphql(`
+  fragment CommentFields on Comment {
+    id
+    text
+    date
+    postId
+    rootId
+    parentId
+    editedAt
+    deleted
+    repliesCount
+    user {
+      id
+      login
+      avatar
+    }
+    replyTo {
+      id
+      login
+      avatar
+    }
+  }
+`)
+
 export const COMMENTS = graphql(`
   query COMMENTS($postId: Int!, $limit: Int!, $page: Int!) {
     getComments(postId: $postId, limit: $limit, page: $page) {
-      id
-      text
-      date
-      postId
-      user {
-        id
-        login
-        avatar
+      ...CommentFields
+      replies {
+        ...CommentFields
       }
     }
   }
 `)
 
+export const COMMENT_REPLIES = graphql(`
+  query COMMENT_REPLIES($commentId: Int!, $limit: Int!, $page: Int!) {
+    getCommentReplies(commentId: $commentId, limit: $limit, page: $page) {
+      ...CommentFields
+    }
+  }
+`)
+
 export const ADD_COMMENT = graphql(`
-  mutation ADD_COMMENT($postId: Int!, $text: String!) {
-    addComment(postId: $postId, text: $text) {
-      id
-      text
-      date
-      postId
-      user {
-        id
-        login
-        avatar
-      }
+  mutation ADD_COMMENT($postId: Int!, $text: String!, $replyTo: Int) {
+    addComment(postId: $postId, text: $text, replyTo: $replyTo) {
+      ...CommentFields
+    }
+  }
+`)
+
+export const EDIT_COMMENT = graphql(`
+  mutation EDIT_COMMENT($id: Int!, $text: String!) {
+    editComment(id: $id, text: $text) {
+      ...CommentFields
     }
   }
 `)

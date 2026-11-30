@@ -16,6 +16,7 @@ import cl from './ui.module.css'
 const ICONS: Record<AppNotification['type'], string> = {
   like: '❤️',
   comment: '💬',
+  reply: '↩️',
   track: '🎵',
   repost: '↪',
   community_request: '👥',

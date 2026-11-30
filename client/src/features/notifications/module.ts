@@ -11,6 +11,7 @@ const TOAST_MS = 5000
 export type NotificationKind =
   | 'like'
   | 'comment'
+  | 'reply'
   | 'track'
   | 'repost'
   | 'community_request'
@@ -21,6 +22,7 @@ export type NotificationKind =
 
 const KINDS: NotificationKind[] = [
   'comment',
+  'reply',
   'track',
   'repost',
   'community_request',
