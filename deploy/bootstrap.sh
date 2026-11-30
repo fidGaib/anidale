@@ -94,7 +94,13 @@ build() {
     (cd "$APP/$svc" && CARGO_BUILD_JOBS=2 cargo build --release -q)
   done
   step "сборка клиента"
-  [ -f "$APP/client/.env.production" ] || cp "$APP/client/.env.production.example" "$APP/client/.env.production"
+  # Публичные файлы клиент берёт прямо из бакета, только если бакет настроен у сервера (S3_PUBLIC_URL в .env);
+  # иначе всё идёт через /storage этого же сервера
+  local public_url=""
+  public_url=$(grep -E '^S3_PUBLIC_URL=' "$APP/server-go/.env" 2>/dev/null | cut -d= -f2- | tr -d '"' || true)
+  printf 'VITE_API_URL=https://%s\nVITE_STATIC_URL=\nVITE_PUBLIC_STORAGE_URL=%s\n' "$DOMAIN" "$public_url" \
+    > "$APP/client/.env.production"
+  echo "файлы для клиента: ${public_url:-с этого сервера (/storage)}"
   # Типы GraphQL (src/shared/graphql/gql) не хранятся в git: генерируем из схемы сервера, без запущенного API
   (cd "$APP/client" && npm ci --no-audit --no-fund \
     && API_URL='../server-go/graph/schema/*.graphqls' npm run codegen:once \
@@ -149,7 +155,10 @@ services() {
   for u in anidale anidale-media anidale-search anidale-render; do
     cp "$APP/deploy/$u.service" /etc/systemd/system/
   done
-  sed -i "s|STORAGE_PUBLIC_URL=.*|STORAGE_PUBLIC_URL=$BUCKET_URL|" /etc/systemd/system/anidale-media.service
+  # media читает из бакета только при настроенном S3 (тот же S3_PUBLIC_URL, что у сервера)
+  local public_url=""
+  public_url=$(grep -E '^S3_PUBLIC_URL=' "$APP/server-go/.env" 2>/dev/null | cut -d= -f2- | tr -d '"' || true)
+  sed -i "s|STORAGE_PUBLIC_URL=.*|STORAGE_PUBLIC_URL=$public_url|" /etc/systemd/system/anidale-media.service
   sed -i "s|After=\(.*\)anidale-search.service|After=\1anidale-search.service anidale-render.service|" /etc/systemd/system/anidale.service
   systemctl daemon-reload
   systemctl enable anidale-media anidale-search anidale-render anidale
