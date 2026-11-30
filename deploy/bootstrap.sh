@@ -95,7 +95,10 @@ build() {
   done
   step "сборка клиента"
   [ -f "$APP/client/.env.production" ] || cp "$APP/client/.env.production.example" "$APP/client/.env.production"
-  (cd "$APP/client" && npm ci --no-audit --no-fund && npm run build)
+  # Типы GraphQL (src/shared/graphql/gql) не хранятся в git: генерируем из схемы сервера, без запущенного API
+  (cd "$APP/client" && npm ci --no-audit --no-fund \
+    && API_URL='../server-go/graph/schema/*.graphqls' npm run codegen:once \
+    && npm run build)
   chmod -R o+rX "$APP/client/dist" "$APP/client/public/icons"
 }
 
