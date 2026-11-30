@@ -13,6 +13,9 @@ BUCKET_URL=https://1afcb258-7a03-433e-8641-276d401f6a9a.selstorage.ru
 LOG=/root/bootstrap.log
 export DEBIAN_FRONTEND=noninteractive
 export PATH=/usr/local/go/bin:/root/.cargo/bin:$PATH
+# Модули Go: proxy.golang.org из России доступен не всегда
+export GOPROXY=https://goproxy.io,https://goproxy.cn,https://proxy.golang.org,direct
+export GOTOOLCHAIN=local
 
 exec > >(tee -a "$LOG") 2>&1
 step() { printf '\n==== %s ====\n' "$*"; }
@@ -32,7 +35,12 @@ packages() {
   apt-get install -y -q nginx postgresql redis-server ffmpeg certbot git build-essential pkg-config curl ca-certificates openssl
   if ! /usr/local/go/bin/go version 2>/dev/null | grep -q "go$GO_VERSION "; then
     step "Go $GO_VERSION"
-    curl -fsSL "https://go.dev/dl/go$GO_VERSION.linux-amd64.tar.gz" -o /tmp/go.tgz
+    # go.dev из России открывается не везде — пробуем зеркала по очереди
+    local got=""
+    for base in https://dl.google.com/go https://golang.google.cn/dl https://go.dev/dl; do
+      if curl -fsSL --max-time 300 "$base/go$GO_VERSION.linux-amd64.tar.gz" -o /tmp/go.tgz; then got=1; break; fi
+    done
+    [ -n "$got" ] || { echo "не удалось скачать Go"; exit 1; }
     rm -rf /usr/local/go && tar -C /usr/local -xzf /tmp/go.tgz && rm /tmp/go.tgz
   fi
   if ! command -v node >/dev/null || ! node -v | grep -q '^v22\.'; then
