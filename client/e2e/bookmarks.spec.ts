@@ -58,6 +58,8 @@ const post = ({ id, text, user, hoursAgo, images = [], article, community }: Pos
   community: community ? { __typename: 'CommunityBrief', avatar: '', ...community } : null,
   music: [],
   repostOf: null,
+  mentions: [],
+  poll: null,
 })
 
 const photo = (id: number, ownerId: number, postId: number | null, hoursAgo: number) => ({

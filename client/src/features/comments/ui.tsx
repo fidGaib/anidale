@@ -5,7 +5,6 @@ import { client } from '@/shared/api/apollo-client'
 import { ADD_COMMENT, COMMENTS, COMMENT_REPLIES, EDIT_COMMENT, REMOVE_COMMENT } from '@/shared/graphql/schema'
 import { useSocket } from '@/shared/hooks/useSocket'
 import ButtonUI from '@/shared/ui/button'
-import { MentionLink, RawMention, RichText, toMentions } from '@/shared/ui/rich-text'
 
 import { Comment, CommentInput } from './comment'
 import {

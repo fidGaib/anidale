@@ -16,6 +16,8 @@ type Group = 'posts' | 'anime' | 'music' | 'communities' | 'other'
 const KINDS: Record<string, { label: string; hint: string; group: Group }> = {
   like: { label: 'Отметки «Нравится»', hint: 'Кто-то оценил вашу запись', group: 'posts' },
   comment: { label: 'Комментарии', hint: 'Новые комментарии к вашим записям', group: 'posts' },
+  reply: { label: 'Ответы', hint: 'Ответили на ваш комментарий', group: 'posts' },
+  mention: { label: 'Упоминания', hint: 'Вас упомянули через @ в записи или комментарии', group: 'posts' },
   repost: { label: 'Репосты', hint: 'Кто-то поделился вашей записью', group: 'posts' },
   episode: { label: 'Новые серии', hint: 'Вышла серия аниме из «Смотрю» или «Запланировано»', group: 'anime' },
   track: { label: 'Ваши треки', hint: 'Кто-то добавил себе ваш трек', group: 'music' },
