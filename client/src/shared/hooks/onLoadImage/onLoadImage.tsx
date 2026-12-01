@@ -47,7 +47,17 @@ const ImageLoading = ({ srcSet, sizes, ...props }: ImageLoadingProps) => {
               <span className={cl.spinner}></span>
             </div>
           )}
-          {hasError && <div className={cl.errorMsg}>404 not found :(</div>}
+          {hasError && (
+            // Картинка не загрузилась (удалена, нет адреса) — спокойная заглушка вместо текста ошибки
+            <div className={cl.errorMsg} role='img' aria-label='Картинка недоступна'>
+              <svg viewBox='0 0 24 24' width='28' height='28' aria-hidden='true'>
+                <path
+                  fill='currentColor'
+                  d='M19 5v14H5V5h14m0-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm-4.86 8.86-3 3.87L9 13.14 6 17h12l-3.86-5.14z'
+                />
+              </svg>
+            </div>
+          )}
           <img
             src={props.src}
             srcSet={srcSet || undefined}

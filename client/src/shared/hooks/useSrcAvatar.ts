@@ -7,6 +7,8 @@ import { type ImageWidth, imageUrl } from '@/shared/lib/image-source'
  */
 export const useSrcAvatar = (avatar: string, width: ImageWidth | null = 480) => {
   if (!avatar) return avatar
+  // Свои картинки клиента (/avatars/default-1.svg) и полные ссылки — как есть
+  if (avatar.startsWith('/') || avatar.includes('://')) return avatar
   if (avatar.split('/').length === 3) return imageUrl(avatar, width ?? undefined)
   else return avatar
 }

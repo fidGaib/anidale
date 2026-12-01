@@ -23,3 +23,19 @@
   align-items: center;
   justify-content: center;
 }
+
+/* Заглушка вместо незагрузившейся картинки: заполняет блок, мягкий фон и значок */
+.errorMsg {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(128, 128, 140, 0.15);
+  color: rgba(128, 128, 140, 0.6);
+  border-radius: inherit;
+}
+#error {
+  position: relative;
+  overflow: hidden;
+}

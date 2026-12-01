@@ -92,11 +92,13 @@ const (
 	limitWebsite   = 200
 )
 
-// Аватары по умолчанию: новый пользователь получает случайный.
+// Аватары по умолчанию: новый пользователь получает случайный. Картинки лежат в собранном клиенте
+// (client/public/avatars) — свой адрес, без внешних сайтов, которые не пускает CSP.
 var defaultAvatars = []string{
-	"https://sun9-35.userapi.com/impg/ZDq7aIt2_AvyoQjL8fF2mq0yNCWw8rbAG0EFrw/yQ2nosHpruM.jpg?size=634x634&quality=95&sign=f7cb34cf2614d4427481cb18092ff4bb&type=album",
-	"https://sun9-79.userapi.com/impg/hYrbdXmHHIR3-cewlIN8_K7darJbFg0d7qrGkw/8uM6jNsLb-I.jpg?size=735x830&quality=95&sign=e878d4d597c73b8e0e959e37504dd8cf&type=album",
-	"https://sun9-18.userapi.com/impg/n4bF93v0Ut4_xbj3Oo_jS0Y4q285pSO7ia7QXw/rUvIKN1E_KA.jpg?size=393x416&quality=95&sign=cd443cf50a6d1faeda9ffa63ca09b04a&type=album",
+	"/avatars/default-1.svg",
+	"/avatars/default-2.svg",
+	"/avatars/default-3.svg",
+	"/avatars/default-4.svg",
 }
 
 const (
