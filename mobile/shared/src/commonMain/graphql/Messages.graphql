@@ -127,3 +127,19 @@ query PinnedMessages($userId: Int!) {
     ...MessageFields
   }
 }
+
+mutation DeleteMessages($ids: [Int!]!, $forEveryone: Boolean) {
+  deleteMessages(ids: $ids, forEveryone: $forEveryone)
+}
+
+mutation ForwardMessages($ids: [Int!]!, $to: [Int!]!) {
+  forwardMessages(ids: $ids, to: $to) { id }
+}
+
+query SearchMessages($userId: Int!, $query: String!, $beforeId: Int, $limit: Int!) {
+  searchMessages(userId: $userId, query: $query, beforeId: $beforeId, limit: $limit) { ...MessageFields }
+}
+
+query FriendsOnline($id: Int!, $limit: Int) {
+  getFriendsOnline(id: $id, limit: $limit) { id login avatar }
+}

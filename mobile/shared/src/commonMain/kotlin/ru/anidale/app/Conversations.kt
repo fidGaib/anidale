@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -213,6 +214,7 @@ fun ConversationsScreen(me: Me, vm: ConversationsViewModel, onOpen: (Peer) -> Un
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             } else {
                 LazyColumn(Modifier.fillMaxSize()) {
+                    if (!showArchive) item(key = "online") { FriendsOnline(me.id, onOpen) }
                     if (!showArchive && archivedCount > 0) {
                         item(key = "archive") {
                             Row(
@@ -361,5 +363,35 @@ fun Avatar(avatar: String, size: Dp) {
         if (url != null) {
             AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }
+    }
+}
+
+
+/** Друзья в сети — кружками над диалогами; нажатие открывает чат. */
+@Composable
+private fun FriendsOnline(myId: Int, onOpen: (Peer) -> Unit) {
+    var friends by remember { mutableStateOf<List<Peer>>(emptyList()) }
+    androidx.compose.runtime.LaunchedEffect(myId) {
+        friends = apollo.query(ru.anidale.app.graphql.FriendsOnlineQuery(myId, Optional.present(30))).execute()
+            .data?.getFriendsOnline?.map { Peer(it.id, it.login, it.avatar) }.orEmpty()
+    }
+    if (friends.isEmpty()) return
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        Text("В сети", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp))
+        androidx.compose.foundation.lazy.LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(friends, key = { it.id }) { p ->
+                Column(Modifier.requiredWidth(64.dp).clickable { onOpen(p) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box {
+                        Avatar(p.avatar, 52.dp)
+                        Box(
+                            Modifier.align(Alignment.BottomEnd).size(14.dp).clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surface).padding(2.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(0xFF3BB273)),
+                        )
+                    }
+                    Text(p.login, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        Divider()
     }
 }

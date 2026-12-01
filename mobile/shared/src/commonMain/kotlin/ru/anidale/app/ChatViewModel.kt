@@ -244,6 +244,35 @@ class ChatViewModel(private val myId: Int, private val peerId: Int) : ViewModel(
     }
 
     /** Переслать сообщение до 10 людям; onDone(true) — получилось. */
+    /** Удалить несколько сообщений разом. */
+    fun deleteMany(ids: List<Int>, forEveryone: Boolean, onDone: () -> Unit) {
+        viewModelScope.launch {
+            val r = apollo.mutation(ru.anidale.app.graphql.DeleteMessagesMutation(ids, Optional.present(forEveryone))).execute()
+            if (r.data?.deleteMessages == true) {
+                val gone = ids.toSet()
+                _state.update { s -> s.copy(messages = s.messages.filter { it.id !in gone }) }
+                onDone()
+            } else {
+                fail(r.errorText() ?: "Не удалилось")
+            }
+        }
+    }
+
+    /** Переслать несколько сообщений нескольким людям. */
+    fun forwardMany(ids: List<Int>, to: List<Int>, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val r = apollo.mutation(ru.anidale.app.graphql.ForwardMessagesMutation(ids.sorted(), to)).execute()
+            val ok = r.data?.forwardMessages != null
+            if (!ok) fail(r.errorText() ?: "Не переслалось")
+            onDone(ok)
+        }
+    }
+
+    /** Поиск по переписке с этим человеком, новые сверху. */
+    suspend fun search(query: String): List<ChatMessage> =
+        apollo.query(ru.anidale.app.graphql.SearchMessagesQuery(peerId, query, Optional.Absent, 50)).execute()
+            .data?.searchMessages?.map { it.messageFields.toChat() }.orEmpty()
+
     fun forward(id: Int, to: List<Int>, onDone: (Boolean) -> Unit) {
         viewModelScope.launch {
             val r = apollo.mutation(ForwardMessageMutation(id, to)).execute()

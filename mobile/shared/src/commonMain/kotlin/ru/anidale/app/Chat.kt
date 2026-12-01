@@ -117,6 +117,22 @@ fun ChatScreen(me: Me, peer: Peer, onBack: () -> Unit, onProfile: (Int) -> Unit 
 
     // Пересылаемое сообщение (выбор получателей) и подсвеченное после перехода
     var forwarding by remember { mutableStateOf<ChatMessage?>(null) }
+    // Выбор нескольких сообщений: удалить или переслать разом
+    val selected = remember { mutableStateListOf<Int>() }
+    var forwardSelected by remember { mutableStateOf(false) }
+    var deleteSelected by remember { mutableStateOf(false) }
+    // Поиск по переписке
+    var searching by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var searchResults by remember { mutableStateOf<List<ChatMessage>?>(null) }
+    LaunchedEffect(searchQuery, searching) {
+        if (!searching || searchQuery.trim().length < 2) {
+            searchResults = null
+            return@LaunchedEffect
+        }
+        kotlinx.coroutines.delay(350)
+        searchResults = vm.search(searchQuery.trim())
+    }
     var forwardBusy by remember { mutableStateOf(false) }
     var highlight by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(highlight) {
@@ -160,6 +176,41 @@ fun ChatScreen(me: Me, peer: Peer, onBack: () -> Unit, onProfile: (Int) -> Unit 
         }
     }
 
+    if (forwardSelected) {
+        ForwardSheet(myId = me.id, sending = forwardBusy, onDismiss = { forwardSelected = false }) { to ->
+            forwardBusy = true
+            vm.forwardMany(selected.toList(), to) { ok ->
+                forwardBusy = false
+                if (ok) {
+                    forwardSelected = false
+                    notice = "Переслано: ${selected.size}"
+                    selected.clear()
+                }
+            }
+        }
+    }
+    if (deleteSelected) {
+        val allMine = state.messages.filter { it.id in selected }.all { it.senderId == me.id }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { deleteSelected = false },
+            title = { Text("Удалить ${selected.size} сообщ.?") },
+            text = { Text(if (allMine) "Можно удалить только у себя или у обоих." else "Чужие сообщения удаляются только у вас.") },
+            confirmButton = {
+                Column(horizontalAlignment = Alignment.End) {
+                    if (allMine) androidx.compose.material3.TextButton(onClick = {
+                        deleteSelected = false
+                        vm.deleteMany(selected.toList(), true) { selected.clear() }
+                    }) { Text("Удалить у всех", color = MaterialTheme.colorScheme.error) }
+                    androidx.compose.material3.TextButton(onClick = {
+                        deleteSelected = false
+                        vm.deleteMany(selected.toList(), false) { selected.clear() }
+                    }) { Text("Удалить у себя", color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { deleteSelected = false }) { Text("Отмена") } },
+        )
+    }
+
     @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
     menuFor?.let { m ->
@@ -175,6 +226,7 @@ fun ChatScreen(me: Me, peer: Peer, onBack: () -> Unit, onProfile: (Int) -> Unit 
             pinned = state.pinned.any { it.id == m.id },
             onPin = { vm.pin(m.id, state.pinned.none { it.id == m.id }) },
             onForward = { forwarding = m },
+            onSelect = { selected.clear(); selected.add(m.id) },
         )
     }
 
@@ -190,8 +242,28 @@ fun ChatScreen(me: Me, peer: Peer, onBack: () -> Unit, onProfile: (Int) -> Unit 
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            if (selected.isNotEmpty()) TopAppBar(
+                navigationIcon = { IconButton(onClick = { selected.clear() }) { Text("✕", fontSize = 20.sp) } },
+                title = { Text("Выбрано: ${selected.size}", fontWeight = FontWeight.SemiBold) },
+                actions = {
+                    androidx.compose.material3.TextButton(onClick = { forwardSelected = true }) { Text("Переслать") }
+                    androidx.compose.material3.TextButton(onClick = { deleteSelected = true }) { Text("Удалить", color = MaterialTheme.colorScheme.error) }
+                },
+            ) else if (searching) TopAppBar(
+                navigationIcon = { IconButton(onClick = { searching = false; searchQuery = "" }) { Text("←", fontSize = 22.sp) } },
+                title = {
+                    androidx.compose.material3.OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = { Text("Поиск по переписке") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().padding(end = 12.dp),
+                    )
+                },
+            ) else TopAppBar(
                 navigationIcon = { IconButton(onClick = onBack) { Text("←", fontSize = 22.sp) } },
+                actions = { IconButton(onClick = { searching = true }) { Text("⌕", fontSize = 22.sp) } },
                 title = {
                     Row(
                         Modifier.clickable { onProfile(peer.id) },
@@ -225,7 +297,27 @@ fun ChatScreen(me: Me, peer: Peer, onBack: () -> Unit, onProfile: (Int) -> Unit 
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
+                val found = searchResults
                 when {
+                    searching -> LazyColumn(Modifier.fillMaxSize()) {
+                        when {
+                            searchQuery.trim().length < 2 -> item { Text("Введите хотя бы два символа", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp)) }
+                            found == null -> item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+                            found.isEmpty() -> item { Text("Ничего не нашлось", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp)) }
+                            else -> items(found, key = { "s" + it.id }) { m ->
+                                Column(
+                                    Modifier.fillMaxWidth().clickable {
+                                        searching = false
+                                        searchQuery = ""
+                                        jumpTo(m.id)
+                                    }.padding(horizontal = 16.dp, vertical = 10.dp),
+                                ) {
+                                    Text((if (m.senderId == me.id) "Вы" else peer.login) + " · " + shortTime(m.date), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(m.label(), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
                     state.loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                     state.messages.isEmpty() -> Text(
                         state.error ?: "Сообщений пока нет — напишите первым",
@@ -240,6 +332,8 @@ fun ChatScreen(me: Me, peer: Peer, onBack: () -> Unit, onProfile: (Int) -> Unit 
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     ) {
                         items(state.messages, key = { it.id }) { m ->
+                            val picked = m.id in selected
+                            Box(Modifier.fillMaxWidth().background(if (picked) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) else Color.Transparent)) {
                             MessageBubble(
                                 m,
                                 myId = me.id,
@@ -255,6 +349,11 @@ fun ChatScreen(me: Me, peer: Peer, onBack: () -> Unit, onProfile: (Int) -> Unit 
                                 highlighted = highlight == m.id,
                                 onReplyClick = { m.replyToId?.let { jumpTo(it) } },
                             )
+                            // В режиме выбора нажатие отмечает сообщение, а не открывает вложение
+                            if (selected.isNotEmpty()) {
+                                Box(Modifier.matchParentSize().clickable { if (picked) selected.remove(m.id) else selected.add(m.id) })
+                            }
+                            }
                         }
                         if (state.loadingOlder) {
                             item { Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(24.dp)) } }
@@ -465,6 +564,7 @@ private fun MessageMenu(
     pinned: Boolean,
     onPin: () -> Unit,
     onForward: () -> Unit,
+    onSelect: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Row(
@@ -489,6 +589,7 @@ private fun MessageMenu(
         )
         Action("Ответить", action = onReply)
         Action("Переслать", action = onForward)
+        Action("Выбрать несколько", action = onSelect)
         Action(if (pinned) "Открепить" else "Закрепить", action = onPin)
         if (m.text.isNotBlank()) Action("Копировать текст", action = onCopy)
         if (mine && m.text.isNotBlank()) Action("Изменить", action = onEdit)
