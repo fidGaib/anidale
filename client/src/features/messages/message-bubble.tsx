@@ -10,7 +10,7 @@ import { formatDateTime, formatFileSize } from '@/shared/lib/time'
 import { OriginalBadge } from '@/shared/ui/original-badge'
 import { RichText } from '@/shared/ui/rich-text'
 
-import { LONG_PRESS_MS, replyLabel } from './helpers'
+import { LONG_PRESS_MS, albumTileStyle, replyLabel } from './helpers'
 import { Attachment, ChatMessage, Reaction, useMessagesStore } from './module'
 import cl from './ui.module.css'
 
@@ -168,11 +168,12 @@ export const MessageBubble = ({
           </div>
         )}
         {images.length > 0 && (
-          <div className={cl.images}>
+          <div className={`${cl.images} ${images.length === 1 ? cl.imagesSingle : ''}`}>
             {images.map((a, index) => (
               <a
                 key={a.id}
                 className={cl.imageLink}
+                style={albumTileStyle(images.length, index, a.width, a.height)}
                 href={a.original ? storageUrl(a.original) : `${storageUrl(a.file)}.webp`}
                 target='_blank'
                 rel='noreferrer'
