@@ -81,10 +81,10 @@ class StoriesViewModel : ViewModel() {
         viewModelScope.launch { apollo.mutation(ViewStoryMutation(story.id)).execute() }
     }
 
-    fun create(image: PickedMedia, text: String, done: () -> Unit) {
+    fun create(image: PickedMedia, text: String, communityId: Int? = null, done: () -> Unit) {
         _state.update { it.copy(uploading = true, error = null) }
         viewModelScope.launch {
-            val r = apollo.mutation(CreateStoryMutation(image.upload, Optional.presentIfNotNull(text.trim().ifBlank { null }))).execute()
+            val r = apollo.mutation(CreateStoryMutation(image.upload, Optional.presentIfNotNull(text.trim().ifBlank { null }), Optional.presentIfNotNull(communityId))).execute()
             _state.update { it.copy(uploading = false, error = if (r.data == null) r.errorText() ?: "Не загрузилось" else null) }
             if (r.data != null) {
                 load()
@@ -278,7 +278,7 @@ fun StoryViewer(me: Me, vm: StoriesViewModel, startGroup: Int, onAdd: () -> Unit
 
 /** Новая история: картинка из галереи и подпись. */
 @Composable
-fun AddStoryDialog(vm: StoriesViewModel, onClose: () -> Unit) {
+fun AddStoryDialog(vm: StoriesViewModel, communityId: Int? = null, onClose: () -> Unit) {
     val s by vm.state.collectAsStateWithLifecycle()
     var image by remember { mutableStateOf<PickedMedia?>(null) }
     var text by remember { mutableStateOf("") }
@@ -301,7 +301,7 @@ fun AddStoryDialog(vm: StoriesViewModel, onClose: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(enabled = image != null && !s.uploading, onClick = { image?.let { vm.create(it, text, onClose) } }) {
+            TextButton(enabled = image != null && !s.uploading, onClick = { image?.let { vm.create(it, text, communityId, onClose) } }) {
                 if (s.uploading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Опубликовать")
             }
         },

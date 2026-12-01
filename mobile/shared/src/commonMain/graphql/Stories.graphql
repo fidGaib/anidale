@@ -18,8 +18,8 @@ query Stories {
   }
 }
 
-mutation CreateStory($image: File!, $text: String) {
-  createStory(image: $image, text: $text) { ...StoryFields }
+mutation CreateStory($image: File!, $text: String, $communityId: Int) {
+  createStory(image: $image, text: $text, communityId: $communityId) { ...StoryFields }
 }
 
 mutation ViewStory($id: Int!) {

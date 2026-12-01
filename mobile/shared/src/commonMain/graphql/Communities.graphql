@@ -106,7 +106,7 @@ query DiscussionTopics($id: Int!, $limit: Int!, $offset: Int!) {
 }
 
 query DiscussionTopic($topicId: Int!) {
-  getDiscussionTopic(topicId: $topicId) { id title closed communityId }
+  getDiscussionTopic(topicId: $topicId) { id title closed pinned communityId }
 }
 
 query DiscussionMessages($topicId: Int!, $limit: Int!, $offset: Int!) {
@@ -133,4 +133,44 @@ mutation AddDiscussionMessage($topicId: Int!, $text: String!) {
 
 mutation RemoveDiscussionMessage($messageId: Int!) {
   removeDiscussionMessage(messageId: $messageId)
+}
+
+mutation InviteToCommunity($id: Int!, $userId: Int!) {
+  inviteToCommunity(id: $id, userId: $userId)
+}
+
+mutation SetCommunityLinks($id: Int!, $links: [CommunityLinkInput!]!) {
+  setCommunityLinks(id: $id, links: $links) { ...CommunityFull }
+}
+
+mutation SetCommunityContacts($id: Int!, $contacts: [CommunityContactInput!]!) {
+  setCommunityContacts(id: $id, contacts: $contacts) { ...CommunityFull }
+}
+
+query CommunityBans($id: Int!, $limit: Int!, $offset: Int!) {
+  getCommunityBans(id: $id, limit: $limit, offset: $offset) {
+    reason
+    date
+    user { ...OwnerFields }
+  }
+}
+
+mutation UnbanCommunityMember($id: Int!, $userId: Int!) {
+  unbanCommunityMember(id: $id, userId: $userId)
+}
+
+mutation RemoveCommunity($id: Int!) {
+  removeCommunity(id: $id)
+}
+
+mutation SetTopicFlags($topicId: Int!, $pinned: Boolean, $closed: Boolean) {
+  setDiscussionTopicFlags(topicId: $topicId, pinned: $pinned, closed: $closed)
+}
+
+mutation RemoveDiscussionTopic($topicId: Int!) {
+  removeDiscussionTopic(topicId: $topicId)
+}
+
+query CommunityStories($id: Int!) {
+  getCommunityStories(id: $id) { ...StoryFields }
 }

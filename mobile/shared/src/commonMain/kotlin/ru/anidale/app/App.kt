@@ -278,7 +278,7 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
             "notification" -> openNotification(notificationFromData(d))
         }
     }
-    CompositionLocalProvider(LocalOpener provides opener) {
+    CompositionLocalProvider(LocalOpener provides opener, LocalMeId provides me.id) {
     NavHost(nav, startDestination = MainRoute) {
         composable<MainRoute> {
             MainTabs(
@@ -354,7 +354,9 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
         composable<CreateCommunityRoute> {
             CreateCommunityScreen(onBack = { nav.popBackStack() }, onCreated = { nav.navigate(CommunityRoute(it)) { popUpTo(CommunitiesRoute) } })
         }
-        composable<EditCommunityRoute> { entry -> EditCommunityScreen(entry.toRoute<EditCommunityRoute>().id, onBack = { nav.popBackStack() }) }
+        composable<EditCommunityRoute> { entry ->
+            EditCommunityScreen(entry.toRoute<EditCommunityRoute>().id, onBack = { nav.popBackStack() }, onRemoved = { nav.popBackStack(CommunitiesRoute, inclusive = false) || nav.popBackStack(MainRoute, inclusive = false) })
+        }
         composable<TopicRoute> { entry -> TopicScreen(me, entry.toRoute<TopicRoute>().id, onBack = { nav.popBackStack() }, onProfile = { nav.navigate(ProfileRoute(it)) }) }
         composable<SuggestedRoute> { entry -> SuggestedScreen(entry.toRoute<SuggestedRoute>().id, onBack = { nav.popBackStack() }, onProfile = { nav.navigate(ProfileRoute(it)) }) }
         composable<RequestsRoute> { entry -> RequestsScreen(entry.toRoute<RequestsRoute>().id, onBack = { nav.popBackStack() }, onProfile = { nav.navigate(ProfileRoute(it)) }) }
