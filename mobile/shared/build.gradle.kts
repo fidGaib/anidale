@@ -1,0 +1,48 @@
+// Общий модуль: интерфейс на Compose Multiplatform, GraphQL (Apollo), логика. Собирается под Android и iOS.
+plugins {
+    alias(libs.plugins.kotlinMultiplatform)
+    alias(libs.plugins.androidKmpLibrary)
+    alias(libs.plugins.composeMultiplatform)
+    alias(libs.plugins.composeCompiler)
+    alias(libs.plugins.apollo)
+}
+
+kotlin {
+    android {
+        namespace = "ru.anidale.shared"
+        compileSdk = libs.versions.android.compileSdk.get().toInt()
+        minSdk = libs.versions.android.minSdk.get().toInt()
+    }
+
+    // iOS собирается только на Mac; на Windows эти цели пропускаются
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        target.binaries.framework {
+            baseName = "Shared"
+            isStatic = true
+        }
+    }
+
+    sourceSets {
+        commonMain.dependencies {
+            implementation(libs.compose.runtime)
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.material3)
+            implementation(libs.compose.ui)
+            implementation(libs.androidx.lifecycle.viewmodel.compose)
+            implementation(libs.apollo.runtime)
+            implementation(libs.kotlinx.coroutines.core)
+        }
+        androidMain.dependencies {
+            implementation(libs.okhttp)
+        }
+    }
+}
+
+// Типы и запросы GraphQL генерируются из той же схемы, что у сервера и сайта
+apollo {
+    service("anidale") {
+        packageName.set("ru.anidale.app.graphql")
+        schemaFiles.from(fileTree("../../server-go/graph/schema") { include("*.graphqls") })
+        mapScalarToUpload("File")
+    }
+}

@@ -1,0 +1,26 @@
+# Вход и текущий пользователь. Сессия — в cookie refreshToken/accessToken, как у сайта.
+
+mutation Login($email: String!, $pass: String!) {
+  login(user: { email: $email, pass: $pass }) {
+    id
+    login
+    avatar
+    email
+    isActivated
+  }
+}
+
+query Me {
+  refresh {
+    id
+    login
+    avatar
+    email
+    isActivated
+    isAdmin
+  }
+}
+
+query Logout {
+  logout
+}

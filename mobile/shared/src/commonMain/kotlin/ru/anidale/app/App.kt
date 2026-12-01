@@ -1,0 +1,119 @@
+package ru.anidale.app
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+
+// Цвета сайта: тёплый красно-коричневый акцент, как на обложке профиля
+private val Accent = Color(0xFFB2452F)
+private val LightColors = lightColorScheme(primary = Accent, secondary = Color(0xFFE7925A))
+private val DarkColors = darkColorScheme(primary = Color(0xFFE7925A), secondary = Accent)
+
+@Composable
+fun App() {
+    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors) {
+        Surface(Modifier.fillMaxSize()) {
+            val session: SessionViewModel = viewModel { SessionViewModel() }
+            val state by session.state.collectAsStateWithLifecycle()
+            Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), contentAlignment = Alignment.Center) {
+                when (val s = state) {
+                    SessionState.Checking -> CircularProgressIndicator()
+                    is SessionState.Guest -> LoginScreen(s, session::login)
+                    is SessionState.SignedIn -> HomeScreen(s.me, session::logout)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LoginScreen(state: SessionState.Guest, onLogin: (String, String) -> Unit) {
+    var email by remember { mutableStateOf("") }
+    var pass by remember { mutableStateOf("") }
+    Column(
+        Modifier.widthIn(max = 420.dp).fillMaxWidth().padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("AniDale", fontSize = 36.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        Text("Вход", style = MaterialTheme.typography.titleMedium)
+        OutlinedTextField(
+            value = email,
+            onValueChange = { email = it },
+            label = { Text("Почта") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = pass,
+            onValueChange = { pass = it },
+            label = { Text("Пароль") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { onLogin(email, pass) }),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        Spacer(Modifier.height(4.dp))
+        Button(
+            onClick = { onLogin(email, pass) },
+            enabled = !state.busy,
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+        ) {
+            if (state.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text("Войти")
+        }
+    }
+}
+
+@Composable
+private fun HomeScreen(me: Me, onLogout: () -> Unit) {
+    Column(
+        Modifier.padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("Привет, ${me.login}!", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text(me.email, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (me.isAdmin) Text("Администратор", color = MaterialTheme.colorScheme.primary)
+        if (!me.isActivated) Text("Почта не подтверждена", color = MaterialTheme.colorScheme.error)
+        OutlinedButton(onClick = onLogout) { Text("Выйти") }
+    }
+}
