@@ -70,6 +70,8 @@ user_and_dirs() {
   id anidale >/dev/null 2>&1 || useradd --system --create-home --shell /usr/sbin/nologin anidale
   mkdir -p "$APP/storage" "$APP/search/index"
   chown -R anidale:anidale "$APP/storage" "$APP/search/index"
+  # поиск пересоздаёт папку индекса сам — ему нужна запись в родительский каталог (только сам каталог, не исходники)
+  chown anidale:anidale "$APP/search"
   # nginx (www-data) читает собранный клиент, иконки и файлы
   chmod o+x "$APP" "$APP/client" "$APP/client/public" 2>/dev/null || true
 }
@@ -200,7 +202,7 @@ check() {
 
 case "${1:-all}" in
   all)    swap; packages; user_and_dirs; code; database; env_file; build; user_and_dirs; services; web; check ;;
-  update) code; build; services; check ;;
+  update) code; user_and_dirs; build; services; check ;;
   cert)   cert; check ;;
   *)      echo "использование: bootstrap.sh [all|update|cert]"; exit 1 ;;
 esac

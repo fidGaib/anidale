@@ -16,7 +16,8 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/srv/anidale/search/index
+# Запись в родительский каталог: при смене схемы индекс удаляет и создаёт свою папку заново
+ReadWritePaths=/srv/anidale/search
 
 [Install]
 WantedBy=multi-user.target
