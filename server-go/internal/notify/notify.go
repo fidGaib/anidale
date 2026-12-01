@@ -15,6 +15,7 @@ import (
 	"anidale/internal/content"
 	"anidale/internal/notify/notifydb"
 	"anidale/internal/platform/db"
+	"anidale/internal/push"
 	"anidale/internal/realtime"
 	"anidale/internal/user"
 )
@@ -44,6 +45,8 @@ type Service struct {
 	hub   *realtime.Hub
 	users *user.Service
 	log   *slog.Logger
+	// push — уведомления на телефоны; nil — только сокет
+	push *push.Service
 }
 
 func NewService(pool *pgxpool.Pool, hub *realtime.Hub, users *user.Service, log *slog.Logger) *Service {
@@ -102,6 +105,7 @@ func (s *Service) Notify(ctx context.Context, userID, actorID int, kind string, 
 		return
 	}
 	s.hub.ToUsers(ctx, "notification", map[string]any{"notification": n}, userID)
+	s.push.Send(userID, pushMessage(n))
 }
 
 // notMuted — SQL-условие «вид kind не выключен у пользователя user». Единственное место, где
@@ -201,6 +205,7 @@ func (s *Service) NotifyEpisode(ctx context.Context, actorID, releaseID, episode
 		var userID int
 		if err := s.db.QueryRow(ctx, `SELECT "userId" FROM "Notification" WHERE id = $1`, n.ID).Scan(&userID); err == nil {
 			s.hub.ToUsers(ctx, "notification", map[string]any{"notification": n}, userID)
+			s.push.Send(userID, pushMessage(n))
 		}
 	}
 }

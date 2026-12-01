@@ -31,3 +31,9 @@ type NotificationSetting {
   type: String!
   enabled: Boolean!
 }
+extend type Mutation {
+  "Запомнить токен устройства для push-уведомлений (приложение после входа). platform: android | ios"
+  registerPushToken(token: String!, platform: String!): Boolean!
+  "Забыть токен устройства (выход из аккаунта в приложении)"
+  unregisterPushToken(token: String!): Boolean!
+}

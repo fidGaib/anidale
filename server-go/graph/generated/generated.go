@@ -424,6 +424,7 @@ type ComplexityRoot struct {
 		PinMessage                func(childComplexity int, id int, pinned bool) int
 		PinPost                   func(childComplexity int, id int, pinned bool) int
 		ReactMessage              func(childComplexity int, id int, emoji *string) int
+		RegisterPushToken         func(childComplexity int, token string, platform string) int
 		Registration              func(childComplexity int, user model.Registration) int
 		RemoveComment             func(childComplexity int, id int) int
 		RemoveCommunity           func(childComplexity int, id int) int
@@ -464,6 +465,7 @@ type ComplexityRoot struct {
 		SyncWatchParty            func(childComplexity int, code string, episodeID int, position float64, paused bool) int
 		UnbanCommunityMember      func(childComplexity int, id int, userID int) int
 		UnblockUser               func(childComplexity int, userID int) int
+		UnregisterPushToken       func(childComplexity int, token string) int
 		Unsubscribe               func(childComplexity int, userID int) int
 		UpdateCommunity           func(childComplexity int, id int, name *string, description *string, status *string, website *string, isClosed *bool, avatar *graphql.Upload, cover *graphql.Upload, removeCover *bool) int
 		UpdatePrivacy             func(childComplexity int, input model.PrivacyInput) int
@@ -910,6 +912,8 @@ type MutationResolver interface {
 	RemoveMyMusic(ctx context.Context, file string) (bool, error)
 	MarkNotificationsRead(ctx context.Context) (bool, error)
 	SetNotificationSetting(ctx context.Context, typeArg string, enabled bool) (*notify.Setting, error)
+	RegisterPushToken(ctx context.Context, token string, platform string) (bool, error)
+	UnregisterPushToken(ctx context.Context, token string) (bool, error)
 	CreatePhoto(ctx context.Context, image graphql.Upload, communityID *int) (*photo.Photo, error)
 	RemovePhoto(ctx context.Context, id int) (bool, error)
 	SavePhoto(ctx context.Context, source string, id int, saved bool) (bool, error)
@@ -2934,6 +2938,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.ReactMessage(childComplexity, args["id"].(int), args["emoji"].(*string)), true
+	case "Mutation.registerPushToken":
+		if e.ComplexityRoot.Mutation.RegisterPushToken == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_registerPushToken_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.RegisterPushToken(childComplexity, args["token"].(string), args["platform"].(string)), true
 	case "Mutation.registration":
 		if e.ComplexityRoot.Mutation.Registration == nil {
 			break
@@ -3369,6 +3384,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.UnblockUser(childComplexity, args["userId"].(int)), true
+	case "Mutation.unregisterPushToken":
+		if e.ComplexityRoot.Mutation.UnregisterPushToken == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_unregisterPushToken_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.UnregisterPushToken(childComplexity, args["token"].(string)), true
 	case "Mutation.unsubscribe":
 		if e.ComplexityRoot.Mutation.Unsubscribe == nil {
 			break
@@ -6410,6 +6436,12 @@ type NotificationSetting {
   type: String!
   enabled: Boolean!
 }
+extend type Mutation {
+  "Запомнить токен устройства для push-уведомлений (приложение после входа). platform: android | ios"
+  registerPushToken(token: String!, platform: String!): Boolean!
+  "Забыть токен устройства (выход из аккаунта в приложении)"
+  unregisterPushToken(token: String!): Boolean!
+}
 `, BuiltIn: false},
 	{Name: "../schema/photo.graphqls", Input: `# Фотография профиля: из поста или из отдельного альбома. Пути без расширения, клиент добавляет .webp
 type Photo {
@@ -9217,6 +9249,28 @@ func (ec *executionContext) field_Mutation_reactMessage_args(ctx context.Context
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_registerPushToken_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "token",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["token"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "platform",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["platform"] = arg1
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_registration_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -10024,6 +10078,20 @@ func (ec *executionContext) field_Mutation_unblockUser_args(ctx context.Context,
 		return nil, err
 	}
 	args["userId"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_unregisterPushToken_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "token",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["token"] = arg0
 	return args, nil
 }
 
@@ -19816,6 +19884,94 @@ func (ec *executionContext) fieldContext_Mutation_setNotificationSetting(ctx con
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Mutation_setNotificationSetting_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_registerPushToken(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_registerPushToken(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().RegisterPushToken(ctx, fc.Args["token"].(string), fc.Args["platform"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_registerPushToken(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_registerPushToken_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_unregisterPushToken(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_unregisterPushToken(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().UnregisterPushToken(ctx, fc.Args["token"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_unregisterPushToken(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_unregisterPushToken_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -34649,6 +34805,20 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 		case "setNotificationSetting":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_setNotificationSetting(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "registerPushToken":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_registerPushToken(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "unregisterPushToken":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_unregisterPushToken(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++

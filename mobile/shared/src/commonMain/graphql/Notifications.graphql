@@ -30,3 +30,11 @@ query NotificationSettings {
 mutation SetNotificationSetting($type: String!, $enabled: Boolean!) {
   setNotificationSetting(type: $type, enabled: $enabled) { type enabled }
 }
+
+mutation RegisterPushToken($token: String!, $platform: String!) {
+  registerPushToken(token: $token, platform: $platform)
+}
+
+mutation UnregisterPushToken($token: String!) {
+  unregisterPushToken(token: $token)
+}

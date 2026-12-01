@@ -39,7 +39,8 @@ import ru.anidale.app.graphql.fragment.NotificationFields
  * Показать системное уведомление (в шторке). На Android — канал «Уведомления AniDale»;
  * без разрешения POST_NOTIFICATIONS молча ничего не делает.
  */
-expect fun showSystemNotification(id: Int, title: String, text: String)
+/** data — куда вести по нажатию (как у push с сервера). */
+expect fun showSystemNotification(id: Int, title: String, text: String, data: Map<String, String> = emptyMap())
 
 /** Приложение на экране (тогда в шторку не шлём — и так видно). */
 expect fun appInForeground(): Boolean
@@ -90,6 +91,34 @@ fun parseWsNotification(data: JsonElement): AppNotification? = runCatching {
     )
 }.getOrNull()
 
+/** Данные для перехода по нажатию — те же ключи, что в push сервера. */
+fun notificationData(n: AppNotification): Map<String, String> = buildMap {
+    put("kind", "notification")
+    put("type", n.type)
+    put("id", n.id.toString())
+    put("actorId", n.actorId.toString())
+    n.postId?.let { put("postId", it.toString()) }
+    n.communityId?.let { put("communityId", it.toString()) }
+    n.releaseId?.let { put("releaseId", it.toString()) }
+    n.episodeId?.let { put("episodeId", it.toString()) }
+}
+
+/** Уведомление из данных нажатого push (поля, которых нет, — пустые). */
+fun notificationFromData(d: Map<String, String>) = AppNotification(
+    id = d["id"]?.toIntOrNull() ?: 0,
+    type = d["type"].orEmpty(),
+    text = "",
+    date = 0,
+    read = true,
+    postId = d["postId"]?.toIntOrNull(),
+    communityId = d["communityId"]?.toIntOrNull(),
+    releaseId = d["releaseId"]?.toIntOrNull(),
+    episodeId = d["episodeId"]?.toIntOrNull(),
+    actorId = d["actorId"]?.toIntOrNull() ?: 0,
+    actorLogin = "",
+    actorAvatar = "",
+)
+
 /** Текст без имени автора — как на сайте (имя показывается отдельно). */
 fun notificationText(n: AppNotification): String {
     val name = if (n.text.isNotBlank()) "«${n.text}»" else "сообщество"
@@ -139,7 +168,7 @@ class NotificationsViewModel : ViewModel() {
                         _state.update { s -> s.copy(items = listOf(n) + s.items.filter { it.id != n.id }, unread = s.unread + 1) }
                         if (!appInForeground()) {
                             val title = if (n.type == "episode") "AniDale" else n.actorLogin
-                            showSystemNotification(n.id, title, notificationText(n).replaceFirstChar { it.uppercase() })
+                            showSystemNotification(n.id, title, notificationText(n).replaceFirstChar { it.uppercase() }, notificationData(n))
                         }
                     }
                     "notificationsRead" -> _state.update { s -> s.copy(unread = 0, items = s.items.map { it.copy(read = true) }) }

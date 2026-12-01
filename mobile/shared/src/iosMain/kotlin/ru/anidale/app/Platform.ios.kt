@@ -90,9 +90,14 @@ actual fun prefSet(key: String, value: String?) {
 actual fun rememberFilePicker(mime: String, onPicked: (List<PickedMedia>) -> Unit): () -> Unit = {}
 
 // Уведомления на iOS (UNUserNotificationCenter, APNs) — вместе с проектом Xcode
-actual fun showSystemNotification(id: Int, title: String, text: String) = Unit
+actual fun showSystemNotification(id: Int, title: String, text: String, data: Map<String, String>) = Unit
 
 actual fun appInForeground(): Boolean = true
 
 @Composable
 actual fun RequestNotificationPermission() = Unit
+
+// Push на iOS (APNs через Firebase) — вместе с проектом Xcode
+actual suspend fun pushToken(): String? = null
+
+actual fun pushPlatform(): String = "ios"

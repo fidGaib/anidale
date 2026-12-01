@@ -13,6 +13,7 @@ datetime = "0.7.1"
 coil = "3.6.2"
 navigation = "2.10.0"
 media3 = "1.11.0"
+firebase-messaging = "25.0.0"
 
 android-compileSdk = "37"
 android-targetSdk = "36"
@@ -38,6 +39,7 @@ media3-ui = { module = "androidx.media3:media3-ui", version.ref = "media3" }
 media3-datasource-okhttp = { module = "androidx.media3:media3-datasource-okhttp", version.ref = "media3" }
 media3-hls = { module = "androidx.media3:media3-exoplayer-hls", version.ref = "media3" }
 media3-session = { module = "androidx.media3:media3-session", version.ref = "media3" }
+firebase-messaging = { module = "com.google.firebase:firebase-messaging", version.ref = "firebase-messaging" }
 navigation-compose = { module = "org.jetbrains.androidx.navigation:navigation-compose", version.ref = "navigation" }
 
 [plugins]

@@ -25,8 +25,10 @@ import (
 	"anidale/internal/platform/seal"
 	"anidale/internal/platform/storage"
 	"anidale/internal/privacy"
+	"anidale/internal/push"
 	"anidale/internal/realtime"
 	"anidale/internal/user"
+	"strconv"
 )
 
 type Service struct {
@@ -41,6 +43,35 @@ type Service struct {
 	log     *slog.Logger
 	// privacy — кто может писать и видеть «в сети»; nil — без ограничений
 	privacy *privacy.Service
+	// push — уведомление на телефон получателя; nil — только сокет
+	push *push.Service
+}
+
+// SetPush подключает push-уведомления о новых сообщениях.
+func (s *Service) SetPush(p *push.Service) { s.push = p }
+
+// notifyPush — новое сообщение на телефон получателя, если диалог не приглушён. Текст сообщения
+// в push не кладём: переписка хранится зашифрованной и не должна уходить через сервера Google.
+func (s *Service) notifyPush(ctx context.Context, from, to int) {
+	if !s.push.Enabled() {
+		return
+	}
+	a, b := pair(from, to)
+	var login string
+	var muted bool
+	err := s.db.QueryRow(ctx, `
+		SELECT u.login, CASE WHEN c."userAId" = $2 THEN c."mutedA" ELSE c."mutedB" END
+		FROM "User" u JOIN "Conversation" c ON c."userAId" = $3 AND c."userBId" = $4
+		WHERE u.id = $1`, from, to, a, b).Scan(&login, &muted)
+	if err != nil || muted {
+		return
+	}
+	s.push.Send(to, push.Message{
+		Title: login,
+		Body:  "Новое сообщение",
+		Tag:   "m" + strconv.Itoa(from),
+		Data:  map[string]string{"kind": "message", "peerId": strconv.Itoa(from), "login": login},
+	})
 }
 
 // SetPrivacy подключает чёрный список и настройки приватности.
@@ -257,6 +288,7 @@ func (s *Service) persist(ctx context.Context, from, to int, data newMessage) (*
 	}
 	// Получателю и остальным вкладкам отправителя
 	s.hub.ToUsers(ctx, "newMessage", map[string]any{"message": m}, to, from)
+	s.notifyPush(ctx, from, to)
 	return m, nil
 }
 

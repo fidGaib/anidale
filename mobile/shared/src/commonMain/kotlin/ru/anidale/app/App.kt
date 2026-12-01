@@ -189,6 +189,7 @@ fun App() {
                 ) { AuthScreen(s, session) }
                 is SessionState.SignedIn -> SignedIn(s.me) {
                     MusicPlayer.stop()
+                    Push.unregister()
                     session.logout()
                 }
             }
@@ -217,7 +218,12 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
             if (m.senderId == me.id) return@collect
             val row = conversations.state.value.rows.firstOrNull { it.peer.id == m.senderId }
             if (row?.muted == true) return@collect
-            showSystemNotification(1_000_000 + m.senderId, row?.peer?.login ?: "Новое сообщение", m.label())
+            showSystemNotification(
+                1_000_000 + m.senderId,
+                row?.peer?.login ?: "Новое сообщение",
+                m.label(),
+                mapOf("kind" to "message", "peerId" to m.senderId.toString(), "login" to row?.peer?.login.orEmpty(), "avatar" to row?.peer?.avatar.orEmpty()),
+            )
         }
     }
     val stories: StoriesViewModel = viewModel { StoriesViewModel() }
@@ -239,6 +245,17 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
         }
     }
     val opener = remember(nav) { Opener(community = { nav.navigate(CommunityRoute(it)) }, article = { nav.navigate(ArticleRoute(it)) }) }
+    // Push: токен телефона — серверу; нажатое уведомление — на нужный экран
+    LaunchedEffect(me.id) { Push.register() }
+    val pushed by Push.opened.collectAsStateWithLifecycle()
+    LaunchedEffect(pushed) {
+        val d = pushed ?: return@LaunchedEffect
+        Push.consumed()
+        when (d["kind"]) {
+            "message" -> d["peerId"]?.toIntOrNull()?.let { nav.navigate(ChatRoute(it, d["login"].orEmpty(), d["avatar"].orEmpty())) }
+            "notification" -> openNotification(notificationFromData(d))
+        }
+    }
     CompositionLocalProvider(LocalOpener provides opener) {
     NavHost(nav, startDestination = MainRoute) {
         composable<MainRoute> {

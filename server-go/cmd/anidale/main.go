@@ -28,6 +28,7 @@ import (
 	"anidale/internal/message"
 	"anidale/internal/music"
 	"anidale/internal/notify"
+	"anidale/internal/push"
 	"anidale/internal/photo"
 	"anidale/internal/platform/db"
 	"anidale/internal/platform/filehash"
@@ -173,6 +174,16 @@ func run() error {
 	}()
 	go hub.Run(ctx)
 	notifications := notify.NewService(pool, hub, users, log)
+	// Push в приложение: без FCM_CREDENTIALS уведомления идут только по сокету, как раньше
+	pusher, err := push.NewService(pool, users, cfg.FCMCredentials, log)
+	if err != nil {
+		return err
+	}
+	if pusher.Enabled() {
+		notifications.SetPush(pusher)
+		messages.SetPush(pusher)
+		log.Info("push-уведомления включены")
+	}
 	animeService.SetNotifier(notifications)
 	animeService.SetRealtime(hub)
 	videos := video.NewService(pool, users, communities, limiter, files)
@@ -239,6 +250,7 @@ func run() error {
 		Articles:      article.NewService(pool, users, communities, posts, limiter, files, images, log),
 		Stories:       story.NewService(pool, users, communities, hub, files, images, limiter, log),
 		Privacy:       privacyService,
+		Push:          pusher,
 	}
 
 	// Пост, релиз, серия и статья по ссылке: содержимое отрисовывает сервис render (Rust, Dioxus), сервер

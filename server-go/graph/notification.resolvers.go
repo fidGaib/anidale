@@ -24,6 +24,16 @@ func (r *mutationResolver) SetNotificationSetting(ctx context.Context, typeArg s
 	return &setting, nil
 }
 
+// RegisterPushToken is the resolver for the registerPushToken field.
+func (r *mutationResolver) RegisterPushToken(ctx context.Context, token string, platform string) (bool, error) {
+	return r.Push.Register(ctx, token, platform)
+}
+
+// UnregisterPushToken is the resolver for the unregisterPushToken field.
+func (r *mutationResolver) UnregisterPushToken(ctx context.Context, token string) (bool, error) {
+	return r.Push.Unregister(ctx, token)
+}
+
 // GetNotifications is the resolver for the getNotifications field.
 func (r *queryResolver) GetNotifications(ctx context.Context, limit int, beforeID *int) ([]notify.Notification, error) {
 	return r.Notifications.List(ctx, limit, beforeID)

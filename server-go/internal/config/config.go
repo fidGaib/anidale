@@ -62,6 +62,9 @@ type Config struct {
 	// VideoUpload — пользователи могут загружать видео (VIDEO_UPLOAD=on). По умолчанию выключено:
 	// на маленьком сервере без отдельной машины для видео загрузки не принимаются, старые ролики смотрятся.
 	VideoUpload bool
+	// FCMCredentials — путь к файлу сервисного аккаунта Firebase (JSON) для push-уведомлений
+	// в приложение. Пусто — push выключен.
+	FCMCredentials string
 }
 
 type SMTP struct {
@@ -99,6 +102,7 @@ func Load() (*Config, error) {
 		ClientDist:       env("CLIENT_DIST", "../client/dist"),
 		TrustProxy:       env("TRUST_PROXY", "") == "1",
 		AnimePlayback:    on(env("ANIME_PLAYBACK", "")),
+		FCMCredentials:   env("FCM_CREDENTIALS", ""),
 		VideoUpload:      on(env("VIDEO_UPLOAD", "")),
 	}
 
