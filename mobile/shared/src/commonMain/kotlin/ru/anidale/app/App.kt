@@ -47,10 +47,44 @@ import androidx.navigation.toRoute
 import coil3.compose.setSingletonImageLoaderFactory
 import kotlinx.serialization.Serializable
 
-// Цвета сайта: тёплый красно-коричневый акцент, как на обложке профиля
+// Цвета сайта: тёплый красно-коричневый акцент, как на обложке профиля. Палитра задана целиком —
+// иначе Material достраивает недостающие цвета сам (сиреневые подложки и фон)
 private val Accent = Color(0xFFB2452F)
-private val LightColors = lightColorScheme(primary = Accent, secondary = Color(0xFFE7925A))
-private val DarkColors = darkColorScheme(primary = Color(0xFFE7925A), secondary = Accent)
+private val LightColors = lightColorScheme(
+    primary = Accent,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFF6DED8),
+    onPrimaryContainer = Color(0xFF3B0D04),
+    secondary = Color(0xFFE7925A),
+    onSecondary = Color.White,
+    background = Color(0xFFFFFBFA),
+    onBackground = Color(0xFF221A18),
+    surface = Color(0xFFFFFBFA),
+    onSurface = Color(0xFF221A18),
+    surfaceVariant = Color(0xFFF1E9E7),
+    onSurfaceVariant = Color(0xFF6B5E5B),
+    surfaceContainer = Color(0xFFF7F1EF),
+    surfaceContainerHigh = Color(0xFFF1EBE9),
+    outline = Color(0xFF9C8D8A),
+    outlineVariant = Color(0xFFDCCFCC),
+)
+private val DarkColors = darkColorScheme(
+    primary = Color(0xFFFFB4A3),
+    onPrimary = Color(0xFF5C1A0E),
+    primaryContainer = Color(0xFF7A2E20),
+    onPrimaryContainer = Color(0xFFFFDAD2),
+    secondary = Color(0xFFE7925A),
+    background = Color(0xFF181212),
+    onBackground = Color(0xFFEDE0DD),
+    surface = Color(0xFF181212),
+    onSurface = Color(0xFFEDE0DD),
+    surfaceVariant = Color(0xFF2C2321),
+    onSurfaceVariant = Color(0xFFC9BBB8),
+    surfaceContainer = Color(0xFF221B1A),
+    surfaceContainerHigh = Color(0xFF2C2524),
+    outline = Color(0xFF948683),
+    outlineVariant = Color(0xFF4A3F3D),
+)
 
 @Serializable private data object ConversationsRoute
 
