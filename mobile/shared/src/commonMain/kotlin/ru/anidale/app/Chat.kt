@@ -89,6 +89,16 @@ fun ChatScreen(me: Me, peer: Peer, onBack: () -> Unit) {
     var menuFor by remember { mutableStateOf<ChatMessage?>(null) }
     // Короткая подсказка внизу: «Скопировано», «Скачивается…»
     var notice by remember { mutableStateOf<String?>(null) }
+    // Голосовое: идёт ли запись и сколько секунд
+    val voice = rememberVoiceRecorder()
+    var recording by remember { mutableStateOf(false) }
+    var recSeconds by remember { mutableStateOf(0) }
+    LaunchedEffect(recording) {
+        while (recording) {
+            delay(1000)
+            recSeconds++
+        }
+    }
     LaunchedEffect(notice) {
         if (notice != null) {
             delay(2500)
@@ -205,7 +215,18 @@ fun ChatScreen(me: Me, peer: Peer, onBack: () -> Unit) {
                 ContextBar("Изменение", e.label()) { editing = null; draft = "" }
             }
             if (pending.isNotEmpty() && editing == null) PendingRow(pending, enabled = !state.sending) { pending.remove(it) }
-            Composer(
+            if (recording) {
+                RecordingBar(
+                    seconds = recSeconds,
+                    onCancel = { voice.cancel(); recording = false },
+                    onSend = {
+                        val file = voice.stop()
+                        recording = false
+                        if (file == null) notice = "Запись слишком короткая"
+                        else vm.send("", listOf(file), replyTo?.id) { replyTo = null }
+                    },
+                )
+            } else Composer(
                 text = draft,
                 onText = {
                     if (it.length > draft.length && editing == null) vm.onTyping()
@@ -215,6 +236,14 @@ fun ChatScreen(me: Me, peer: Peer, onBack: () -> Unit) {
                 sending = state.sending,
                 canAttach = editing == null,
                 onAttach = pick,
+                // Поле пустое — вместо «отправить» микрофон
+                onMic = if (editing == null) {
+                    {
+                        voice.start { ok ->
+                            if (ok) { recSeconds = 0; recording = true } else notice = "Нет доступа к микрофону"
+                        }
+                    }
+                } else null,
             ) {
                 val e = editing
                 if (e != null) {
@@ -255,9 +284,11 @@ private fun Composer(
     sending: Boolean,
     canAttach: Boolean,
     onAttach: () -> Unit,
+    onMic: (() -> Unit)?,
     onSend: () -> Unit,
 ) {
     val canSend = (text.isNotBlank() || hasFiles) && !sending
+    val showMic = onMic != null && text.isBlank() && !hasFiles && !sending
     Row(
         Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 4.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -273,10 +304,32 @@ private fun Composer(
             maxLines = 5,
             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
         )
-        IconButton(onClick = onSend, enabled = canSend) {
-            if (sending) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-            else Text("➤", fontSize = 22.sp, color = if (canSend) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+        if (showMic) {
+            IconButton(onClick = onMic) { Text("🎤", fontSize = 22.sp) }
+        } else {
+            IconButton(onClick = onSend, enabled = canSend) {
+                if (sending) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                else Text("➤", fontSize = 22.sp, color = if (canSend) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
+    }
+}
+
+/** Идёт запись голосового: мигающая точка, время, «Отмена» и «Отправить». */
+@Composable
+private fun RecordingBar(seconds: Int, onCancel: () -> Unit, onSend: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            Modifier.size(12.dp).clip(CircleShape)
+                .background(MaterialTheme.colorScheme.error.copy(alpha = if (seconds % 2 == 0) 1f else 0.4f)),
+        )
+        Text("Запись  ${recordTime(seconds)}", fontSize = 16.sp, modifier = Modifier.weight(1f))
+        androidx.compose.material3.TextButton(onClick = onCancel) { Text("Отмена") }
+        IconButton(onClick = onSend) { Text("➤", fontSize = 22.sp, color = MaterialTheme.colorScheme.primary) }
     }
 }
 

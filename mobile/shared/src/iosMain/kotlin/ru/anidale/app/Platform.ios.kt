@@ -41,5 +41,13 @@ actual fun rememberMediaPicker(onPicked: (List<PickedMedia>) -> Unit): () -> Uni
 // Скачивание на iOS — через общий доступ (UIActivityViewController), вместе с проектом Xcode
 actual fun downloadFile(url: String, name: String): Boolean = false
 
+// Запись голосовых на iOS (AVAudioRecorder) — вместе с проектом Xcode
+@Composable
+actual fun rememberVoiceRecorder(): VoiceRecorder = object : VoiceRecorder {
+    override fun start(onStarted: (Boolean) -> Unit) = onStarted(false)
+    override fun stop(): PickedMedia? = null
+    override fun cancel() = Unit
+}
+
 /** Экран приложения для iOS: подключается из Swift (iosApp) — когда будет Mac. */
 fun MainViewController(): UIViewController = ComposeUIViewController { App() }
