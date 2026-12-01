@@ -36,6 +36,8 @@ data class ChatMessage(
     val attachments: List<ChatAttachment>,
     /** Реакции: кто и каким эмодзи. */
     val reactions: List<Reaction> = emptyList(),
+    /** id сообщения, на которое это ответ (для перехода к нему). */
+    val replyToId: Int? = null,
 )
 
 data class Reaction(val userId: Int, val emoji: String)
@@ -72,6 +74,7 @@ fun MessageFields.toChat() = ChatMessage(
     replyText = replyTo?.let { it.text.ifBlank { kindLabel(it.attachmentKind) ?: it.attachmentName ?: "Вложение" } },
     attachments = attachments.map { ChatAttachment(it.id, it.kind, it.name, it.size, it.file, it.thumb, it.width, it.height) },
     reactions = reactions.map { Reaction(it.userId, it.emoji) },
+    replyToId = replyToId,
 )
 
 // ---------- Сообщение из WebSocket ----------
@@ -108,6 +111,7 @@ private data class WsMessage(
     val recipientId: Int,
     val editedAt: JsonElement? = null,
     val forwardedFrom: String? = null,
+    val replyToId: Int? = null,
     val replyTo: WsReply? = null,
     val attachments: List<WsAttachment>? = null,
     val reactions: List<WsReaction>? = null,
@@ -136,6 +140,7 @@ fun parseWsMessage(data: JsonElement): ChatMessage? = runCatching {
             ChatAttachment(it.id, it.kind, it.name, it.size, it.file, it.thumb, it.width, it.height)
         },
         reactions = m.reactions.orEmpty().map { Reaction(it.userId, it.emoji) },
+        replyToId = m.replyToId,
     )
 }.getOrNull()
 

@@ -48,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,6 +66,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Быстрые реакции в меню сообщения — те же, что на сайте чаще всего ставят. */
 private val QuickReactions = listOf("👍", "❤️", "😂", "😮", "😢", "🔥")
@@ -113,6 +115,51 @@ fun ChatScreen(me: Me, peer: Peer, onBack: () -> Unit) {
     video?.let { VideoViewer(it) { video = null } }
     audio?.let { a -> AudioViewer(a.name, storageUrl(a.file)) { audio = null } }
 
+    // Пересылаемое сообщение (выбор получателей) и подсвеченное после перехода
+    var forwarding by remember { mutableStateOf<ChatMessage?>(null) }
+    var forwardBusy by remember { mutableStateOf(false) }
+    var highlight by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(highlight) {
+        if (highlight != null) {
+            delay(1600)
+            highlight = null
+        }
+    }
+    val scope = rememberCoroutineScope()
+
+    // Перейти к сообщению: догрузить историю до него, прокрутить и мигнуть подсветкой
+    fun jumpTo(id: Int) {
+        scope.launch {
+            val index = vm.ensureLoaded(id)
+            if (index == null) {
+                notice = "Сообщение не найдено"
+            } else {
+                list.animateScrollToItem(index)
+                highlight = id
+            }
+        }
+    }
+    // Какой закреп показан в полосе: с самого нового, по нажатию — следующий, более старый
+    var pinIndex by remember { mutableStateOf(0) }
+    LaunchedEffect(state.pinned.size) { pinIndex = 0 }
+
+    forwarding?.let { m ->
+        ForwardSheet(
+            myId = me.id,
+            sending = forwardBusy,
+            onDismiss = { forwarding = null },
+        ) { to ->
+            forwardBusy = true
+            vm.forward(m.id, to) { ok ->
+                forwardBusy = false
+                if (ok) {
+                    forwarding = null
+                    notice = if (to.size == 1) "Переслано" else "Переслано ${to.size} получателям"
+                }
+            }
+        }
+    }
+
     @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
     menuFor?.let { m ->
@@ -125,6 +172,9 @@ fun ChatScreen(me: Me, peer: Peer, onBack: () -> Unit) {
             onCopy = { clipboard.setText(AnnotatedString(m.text)); notice = "Скопировано" },
             onEdit = { editing = m; replyTo = null; draft = m.text },
             onDelete = { forEveryone -> vm.delete(m.id, forEveryone) },
+            pinned = state.pinned.any { it.id == m.id },
+            onPin = { vm.pin(m.id, state.pinned.none { it.id == m.id }) },
+            onForward = { forwarding = m },
         )
     }
 
@@ -162,6 +212,14 @@ fun ChatScreen(me: Me, peer: Peer, onBack: () -> Unit) {
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
+            if (state.pinned.isNotEmpty()) {
+                val pins = state.pinned.reversed() // новые первыми
+                val at = pinIndex.coerceIn(0, pins.lastIndex)
+                PinnedBar(message = pins[at], position = at + 1, total = pins.size) {
+                    jumpTo(pins[at].id)
+                    pinIndex = (at + 1) % pins.size
+                }
+            }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
                     state.loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
@@ -190,6 +248,8 @@ fun ChatScreen(me: Me, peer: Peer, onBack: () -> Unit) {
                                 },
                                 onReact = { vm.react(m.id, it) },
                                 onMenu = { menuFor = m },
+                                highlighted = highlight == m.id,
+                                onReplyClick = { m.replyToId?.let { jumpTo(it) } },
                             )
                         }
                         if (state.loadingOlder) {
@@ -257,6 +317,30 @@ fun ChatScreen(me: Me, peer: Peer, onBack: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+/** Закреплённое сообщение над перепиской: «Закреплённое 1 из 3» и текст; нажатие — перейти к нему. */
+@Composable
+private fun PinnedBar(message: ChatMessage, position: Int, total: Int, onClick: () -> Unit) {
+    Column {
+        Row(
+            Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.width(3.dp).height(34.dp).background(MaterialTheme.colorScheme.primary))
+            Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                Text(
+                    if (total > 1) "Закреплённое $position из $total" else "Закреплённое сообщение",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(message.label(), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text("📌", fontSize = 16.sp)
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
     }
 }
 
@@ -374,6 +458,9 @@ private fun MessageMenu(
     onCopy: () -> Unit,
     onEdit: () -> Unit,
     onDelete: (forEveryone: Boolean) -> Unit,
+    pinned: Boolean,
+    onPin: () -> Unit,
+    onForward: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Row(
@@ -397,6 +484,8 @@ private fun MessageMenu(
             modifier = Modifier.fillMaxWidth().clickable { action(); onDismiss() }.padding(horizontal = 24.dp, vertical = 14.dp),
         )
         Action("Ответить", action = onReply)
+        Action("Переслать", action = onForward)
+        Action(if (pinned) "Открепить" else "Закрепить", action = onPin)
         if (m.text.isNotBlank()) Action("Копировать текст", action = onCopy)
         if (mine && m.text.isNotBlank()) Action("Изменить", action = onEdit)
         Action("Удалить у себя", danger = true) { onDelete(false) }
@@ -417,13 +506,19 @@ private fun MessageBubble(
     onFile: (ChatAttachment) -> Unit,
     onReact: (String) -> Unit,
     onMenu: () -> Unit,
+    highlighted: Boolean,
+    onReplyClick: () -> Unit,
 ) {
     val mine = m.senderId == myId
     val images = m.attachments.filter { it.kind == "image" }
     val videos = m.attachments.filter { it.kind == "video" }
     val audios = m.attachments.filter { it.kind == "audio" }
     val files = m.attachments.filter { it.kind != "image" && it.kind != "video" && it.kind != "audio" }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+            .background(if (highlighted) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent),
+        horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start,
+    ) {
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
@@ -433,7 +528,8 @@ private fun MessageBubble(
                 m.forwardedFrom?.let { Text("↪ Переслано от $it", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary) }
                 m.replyText?.let {
                     Row(
-                        Modifier.clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)),
+                        Modifier.clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))
+                            .clickable(onClick = onReplyClick),
                     ) {
                         Box(Modifier.width(3.dp).height(34.dp).background(MaterialTheme.colorScheme.primary))
                         Text(

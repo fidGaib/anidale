@@ -110,3 +110,20 @@ query SearchUsers($search: String, $limit: Int) {
     isDeleted
   }
 }
+
+mutation ForwardMessage($id: Int!, $to: [Int!]!) {
+  forwardMessage(id: $id, to: $to) {
+    id
+  }
+}
+
+mutation PinMessage($id: Int!, $pinned: Boolean!) {
+  pinMessage(id: $id, pinned: $pinned)
+}
+
+# Закреплённые сообщения диалога (новые закрепы последними)
+query PinnedMessages($userId: Int!) {
+  getPinnedMessages(userId: $userId) {
+    ...MessageFields
+  }
+}

@@ -12,9 +12,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import ru.anidale.app.graphql.DeleteMessageMutation
 import ru.anidale.app.graphql.EditMessageMutation
+import ru.anidale.app.graphql.ForwardMessageMutation
 import ru.anidale.app.graphql.MarkReadMutation
 import ru.anidale.app.graphql.MessagesQuery
 import ru.anidale.app.graphql.PeerReadQuery
+import ru.anidale.app.graphql.PinMessageMutation
+import ru.anidale.app.graphql.PinnedMessagesQuery
 import ru.anidale.app.graphql.PresenceQuery
 import ru.anidale.app.graphql.ReactMessageMutation
 import ru.anidale.app.graphql.SendMessageMutation
@@ -32,6 +35,8 @@ data class ChatState(
     val presence: String = "",
     /** Собеседник набирает сообщение. */
     val typing: Boolean = false,
+    /** Закреплённые сообщения, новые последними (видны обоим). */
+    val pinned: List<ChatMessage> = emptyList(),
     val sending: Boolean = false,
     val error: String? = null,
 )
@@ -55,6 +60,7 @@ class ChatViewModel(private val myId: Int, private val peerId: Int) : ViewModel(
             }
             markRead()
         }
+        loadPinned()
         viewModelScope.launch {
             val read = apollo.query(PeerReadQuery(peerId)).execute().data?.getPeerRead ?: 0
             _state.update { it.copy(peerRead = maxOf(it.peerRead, read)) }
@@ -100,6 +106,11 @@ class ChatViewModel(private val myId: Int, private val peerId: Int) : ViewModel(
                         if (id != null && reactions != null) {
                             _state.update { s -> s.copy(messages = s.messages.map { if (it.id == id) it.copy(reactions = reactions) else it }) }
                         }
+                    }
+                    "messagePinned" -> {
+                        val a = e.data.intField("userA")
+                        val b = e.data.intField("userB")
+                        if ((a == myId && b == peerId) || (a == peerId && b == myId)) loadPinned()
                     }
                     "messagesRead" -> if (e.data.intField("reader") == peerId) {
                         val upTo = e.data.intField("upTo") ?: 0
@@ -215,6 +226,51 @@ class ChatViewModel(private val myId: Int, private val peerId: Int) : ViewModel(
             if (r.data?.deleteMessage == true) _state.update { s -> s.copy(messages = s.messages.filter { it.id != id }) }
             else fail(r.errorText() ?: "Не удалилось")
         }
+    }
+
+    private fun loadPinned() {
+        viewModelScope.launch {
+            val list = apollo.query(PinnedMessagesQuery(peerId)).execute().data?.getPinnedMessages
+            if (list != null) _state.update { it.copy(pinned = list.map { m -> m.messageFields.toChat() }) }
+        }
+    }
+
+    /** Закрепить или открепить (в диалоге до 10 закреплённых, видно обоим). */
+    fun pin(id: Int, pinned: Boolean) {
+        viewModelScope.launch {
+            val r = apollo.mutation(PinMessageMutation(id, pinned)).execute()
+            if (r.data?.pinMessage == true) loadPinned() else fail(r.errorText() ?: "Не получилось")
+        }
+    }
+
+    /** Переслать сообщение до 10 людям; onDone(true) — получилось. */
+    fun forward(id: Int, to: List<Int>, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val r = apollo.mutation(ForwardMessageMutation(id, to)).execute()
+            val ok = r.data?.forwardMessage != null
+            if (!ok) fail(r.errorText() ?: "Не переслалось")
+            onDone(ok)
+        }
+    }
+
+    /**
+     * Догрузить историю, пока не найдётся сообщение id (для перехода к закреплённому или к оригиналу ответа).
+     * Возвращает его место в списке или null, если так и не нашлось.
+     */
+    suspend fun ensureLoaded(id: Int): Int? {
+        repeat(25) {
+            val index = _state.value.messages.indexOfFirst { it.id == id }
+            if (index >= 0) return index
+            val s = _state.value
+            if (!s.hasMore || s.messages.isEmpty() || s.messages.last().id < id) return null
+            val r = apollo.query(MessagesQuery(peerId, Optional.present(s.messages.last().id), PAGE)).execute()
+            val older = r.data?.getMessages?.map { it.messageFields.toChat() } ?: return null
+            _state.update { st ->
+                val known = st.messages.map { it.id }.toSet()
+                st.copy(messages = st.messages + older.filter { it.id !in known }, hasMore = older.size == PAGE)
+            }
+        }
+        return null
     }
 
     /** Реакция; та же ещё раз — снимает её. */
