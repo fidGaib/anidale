@@ -1219,3 +1219,14 @@
     right: 12px;
   }
 }
+
+/* Видео во вложении: той же ширины, что альбом фото */
+.video {
+  display: block;
+  width: 320px;
+  max-width: calc(100% + 12px);
+  max-height: 420px;
+  margin: 2px -6px 4px;
+  border-radius: 12px;
+  background: #000;
+}

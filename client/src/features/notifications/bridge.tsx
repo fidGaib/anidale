@@ -65,6 +65,8 @@ export const NotificationsBridge = () => {
           ? 'Фото'
           : first.kind === 'audio'
           ? 'Аудио'
+          : first.kind === 'video'
+          ? 'Видео'
           : first.name ?? 'Файл'
         : ''
       store().pushToast({

@@ -17,7 +17,7 @@ export const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🔥', '�
 
 export interface Attachment {
   id: number
-  kind: 'image' | 'audio' | 'file'
+  kind: 'image' | 'audio' | 'video' | 'file'
   name: string
   size: number
   /** image: путь без расширения (.webp добавляет интерфейс); audio/file: путь файла. */
@@ -146,7 +146,7 @@ export const toMessage = (m: RawMessage): ChatMessage => ({
       ? [
           {
             id: a.id ?? 0,
-            kind: a.kind === 'image' || a.kind === 'audio' ? a.kind : 'file',
+            kind: a.kind === 'image' || a.kind === 'audio' || a.kind === 'video' ? a.kind : 'file',
             name: a.name ?? 'file',
             size: a.size ?? 0,
             file: a.file ?? '',

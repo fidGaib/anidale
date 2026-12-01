@@ -195,6 +195,17 @@ export const MessageBubble = ({
         {others.map((a) =>
           a.kind === 'audio' ? (
             <AudioAttachment key={a.id} attachment={a} senderId={message.senderId} />
+          ) : a.kind === 'video' ? (
+            // Видео — встроенный плеер; файл отдаёт сервер (расшифровка на лету, с перемоткой через Range)
+            <video
+              key={a.id}
+              className={cl.video}
+              src={storageUrl(a.file)}
+              controls
+              playsInline
+              preload='metadata'
+              onClick={(e) => e.stopPropagation()}
+            />
           ) : (
             <a
               key={a.id}

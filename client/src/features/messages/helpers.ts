@@ -11,7 +11,8 @@ export const preview = (message: ChatMessage | null, myId: number) => {
   if (message.text) return prefix + message.text
   const first = message.attachments[0]
   if (!first) return prefix
-  const label = first.kind === 'image' ? 'Фото' : first.kind === 'audio' ? 'Аудио' : first.name
+  const label =
+    first.kind === 'image' ? 'Фото' : first.kind === 'audio' ? 'Аудио' : first.kind === 'video' ? 'Видео' : first.name
   return `${prefix}${label}${message.attachments.length > 1 ? ` и ещё ${message.attachments.length - 1}` : ''}`
 }
 
@@ -20,6 +21,7 @@ export const replyLabel = (reply: ReplyPreview) => {
   if (reply.text) return reply.text
   if (reply.attachmentKind === 'image') return 'Фото'
   if (reply.attachmentKind === 'audio') return 'Аудио'
+  if (reply.attachmentKind === 'video') return 'Видео'
   return reply.attachmentName || 'Вложение'
 }
 

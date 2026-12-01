@@ -305,6 +305,18 @@ func (s *Service) saveAttachment(ctx context.Context, f File) (Attachment, error
 	n, _ := io.ReadFull(f.Reader, head)
 	head = head[:n]
 	body := io.MultiReader(bytes.NewReader(head), f.Reader)
+	// Видео: MP4 и WebM по первым байтам не отличить от аудио M4A и WebM, поэтому смотрим ещё и на тип
+	// от браузера. Тип только выбирает ветку — сам файл всё равно проверяется по сигнатуре.
+	if strings.HasPrefix(f.ContentType, "video/") {
+		if _, isVideo := detectVideo(head); isVideo {
+			saved, err := s.files.Save(body, "messages/video", maxAttachment, detectVideo, tooLarge, "Не удалось сохранить видео")
+			if err != nil {
+				return Attachment{}, err
+			}
+			s.files.PublishAsync(saved.File)
+			return Attachment{Kind: "video", Name: name, Size: int(saved.Size), File: saved.File}, nil
+		}
+	}
 	if _, isAudio := music.DetectAudio(head); isAudio {
 		saved, err := s.files.Save(body, "messages/audio", maxAttachment, music.DetectAudio, tooLarge, "Не удалось сохранить аудио")
 		if err != nil {
@@ -320,6 +332,18 @@ func (s *Service) saveAttachment(ctx context.Context, f File) (Attachment, error
 	}
 	s.files.PublishAsync(saved.File)
 	return Attachment{Kind: "file", Name: name, Size: int(saved.Size), File: saved.File}, nil
+}
+
+// detectVideo — видео во вложении: MP4 (кроме чистого аудио M4A) или WebM, по первым байтам.
+func detectVideo(head []byte) (storage.Format, bool) {
+	f, ok := media.Detect(head)
+	if !ok || f.Ext == "ogv" {
+		return storage.Format{}, false
+	}
+	if f.Ext == "mp4" && len(head) >= 12 && string(head[8:12]) == "M4A " {
+		return storage.Format{}, false
+	}
+	return storage.Format{Ext: f.Ext, Type: f.Type}, true
 }
 
 func orNil(s string) *string {
