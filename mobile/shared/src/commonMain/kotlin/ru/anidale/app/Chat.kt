@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -34,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -160,12 +162,20 @@ class ChatViewModel(private val myId: Int, private val peerId: Int) : ViewModel(
         }
     }
 
-    fun send(text: String, onSent: () -> Unit) {
+    /** Текст и/или фото и видео (до 10); файлы уходят потоком в одном запросе multipart. */
+    fun send(text: String, files: List<PickedMedia>, onSent: () -> Unit) {
         val clean = text.trim()
-        if (clean.isEmpty() || _state.value.sending) return
+        if ((clean.isEmpty() && files.isEmpty()) || _state.value.sending) return
         _state.update { it.copy(sending = true, error = null) }
         viewModelScope.launch {
-            val r = apollo.mutation(SendMessageMutation(peerId, Optional.present(clean), Optional.Absent, Optional.Absent)).execute()
+            val r = apollo.mutation(
+                SendMessageMutation(
+                    to = peerId,
+                    text = if (clean.isEmpty()) Optional.Absent else Optional.present(clean),
+                    files = if (files.isEmpty()) Optional.Absent else Optional.present(files.map { it.upload }),
+                    replyTo = Optional.Absent,
+                ),
+            ).execute()
             val m = r.data?.sendMessage?.messageFields?.toChat()
             if (m != null) {
                 add(m)
@@ -183,6 +193,12 @@ fun ChatScreen(me: Me, peer: Peer, onBack: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val list = rememberLazyListState()
     var draft by remember { mutableStateOf("") }
+    // Выбранные фото и видео, ещё не отправленные
+    val pending = remember { mutableStateListOf<PickedMedia>() }
+    val pick = rememberMediaPicker { picked ->
+        val room = MAX_ATTACHMENTS - pending.size
+        pending.addAll(picked.filter { p -> pending.none { it.key == p.key } }.take(room))
+    }
     // Открытые на весь экран фото (адреса альбома и с какого начать) или видео
     var photos by remember { mutableStateOf<Pair<List<String>, Int>?>(null) }
     var video by remember { mutableStateOf<String?>(null) }
@@ -255,17 +271,40 @@ fun ChatScreen(me: Me, peer: Peer, onBack: () -> Unit) {
             state.error?.takeIf { state.messages.isNotEmpty() }?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp))
             }
-            Composer(draft, { draft = it }, sending = state.sending) { vm.send(draft) { draft = "" } }
+            if (pending.isNotEmpty()) PendingRow(pending, enabled = !state.sending) { pending.remove(it) }
+            Composer(
+                text = draft,
+                onText = { draft = it },
+                hasFiles = pending.isNotEmpty(),
+                sending = state.sending,
+                onAttach = pick,
+            ) {
+                vm.send(draft, pending.toList()) {
+                    draft = ""
+                    pending.clear()
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun Composer(text: String, onText: (String) -> Unit, sending: Boolean, onSend: () -> Unit) {
+private fun Composer(
+    text: String,
+    onText: (String) -> Unit,
+    hasFiles: Boolean,
+    sending: Boolean,
+    onAttach: () -> Unit,
+    onSend: () -> Unit,
+) {
+    val canSend = (text.isNotBlank() || hasFiles) && !sending
     Row(
-        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp),
+        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 4.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        IconButton(onClick = onAttach, enabled = !sending) {
+            Text("＋", fontSize = 26.sp, color = MaterialTheme.colorScheme.primary)
+        }
         OutlinedTextField(
             value = text,
             onValueChange = onText,
@@ -274,9 +313,38 @@ private fun Composer(text: String, onText: (String) -> Unit, sending: Boolean, o
             maxLines = 5,
             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
         )
-        IconButton(onClick = onSend, enabled = text.isNotBlank() && !sending) {
+        IconButton(onClick = onSend, enabled = canSend) {
             if (sending) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-            else Text("➤", fontSize = 22.sp, color = if (text.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+            else Text("➤", fontSize = 22.sp, color = if (canSend) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** Выбранные, но не отправленные фото и видео: миниатюры с крестиком «убрать». */
+@Composable
+private fun PendingRow(files: List<PickedMedia>, enabled: Boolean, onRemove: (PickedMedia) -> Unit) {
+    LazyRow(
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+    ) {
+        items(files, key = { it.key }) { f ->
+            Box(Modifier.size(72.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                if (f.isVideo) {
+                    Box(Modifier.fillMaxSize().background(Color(0xFF1B1B1B)), contentAlignment = Alignment.Center) {
+                        Text("▶", color = Color.White, fontSize = 20.sp)
+                    }
+                } else {
+                    AsyncImage(model = f.preview, contentDescription = f.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                }
+                if (enabled) {
+                    Box(
+                        Modifier.align(Alignment.TopEnd).padding(3.dp).size(22.dp).clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.6f)).clickable { onRemove(f) },
+                        contentAlignment = Alignment.Center,
+                    ) { Text("✕", color = Color.White, fontSize = 12.sp) }
+                }
+            }
         }
     }
 }

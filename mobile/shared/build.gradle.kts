@@ -50,6 +50,8 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.okhttp)
+            // Системный выбор фото и видео (ActivityResult)
+            implementation(libs.androidx.activity.compose)
             implementation(libs.coil.network.okhttp)
             // Видео: родной плеер Android (ExoPlayer), сеть — тот же OkHttp с cookie сессии
             implementation(libs.media3.exoplayer)

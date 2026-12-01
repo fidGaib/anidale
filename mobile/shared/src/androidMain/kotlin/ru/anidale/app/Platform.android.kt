@@ -40,6 +40,9 @@ internal val sharedOkHttp: OkHttpClient by lazy {
     OkHttpClient.Builder()
         .cookieJar(PersistentCookieJar(appContext))
         .pingInterval(25, TimeUnit.SECONDS)
+        // Видео до 2 ГБ: сервер проверяет файл после загрузки, ответ может идти не сразу
+        .readTimeout(3, TimeUnit.MINUTES)
+        .writeTimeout(1, TimeUnit.MINUTES)
         .build()
 }
 

@@ -33,5 +33,9 @@ actual fun VideoPlayer(url: String, modifier: Modifier) {
     Box(modifier, contentAlignment = Alignment.Center) { Text("Видео пока недоступно на iOS", color = Color.White) }
 }
 
+// Выбор фото на iOS (PHPickerViewController) — вместе с проектом Xcode
+@Composable
+actual fun rememberMediaPicker(onPicked: (List<PickedMedia>) -> Unit): () -> Unit = {}
+
 /** Экран приложения для iOS: подключается из Swift (iosApp) — когда будет Mac. */
 fun MainViewController(): UIViewController = ComposeUIViewController { App() }
