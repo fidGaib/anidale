@@ -121,6 +121,10 @@ private val DarkColors = darkColorScheme(
 
 @Serializable private data object CreatePostRoute
 
+@Serializable private data class ProfileRoute(val id: Int)
+
+@Serializable private data class PeopleRoute(val id: Int, val tab: Int)
+
 /** Нижние вкладки — как на сайте. */
 private enum class Tab(val title: String, val icon: String) {
     Feed("Лента", "▤"),
@@ -171,12 +175,15 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
                 onNewChat = { nav.navigate(NewChatRoute) },
                 onComments = { nav.navigate(CommentsRoute(it.id, it.comments)) },
                 onCreatePost = { nav.navigate(CreatePostRoute) },
+                onProfile = { nav.navigate(ProfileRoute(it)) },
+                onPeople = { id, tab -> nav.navigate(PeopleRoute(id, tab)) },
+                onMessage = { nav.navigate(ChatRoute(it.id, it.login, it.avatar)) },
                 onLogout = onLogout,
             )
         }
         composable<ChatRoute> { entry ->
             val r = entry.toRoute<ChatRoute>()
-            ChatScreen(me, Peer(r.id, r.login, r.avatar), onBack = { nav.popBackStack() })
+            ChatScreen(me, Peer(r.id, r.login, r.avatar), onBack = { nav.popBackStack() }, onProfile = { nav.navigate(ProfileRoute(it)) })
         }
         composable<NewChatRoute> {
             NewChatScreen(
@@ -195,6 +202,22 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
                 onBack = { nav.popBackStack() },
                 onCount = { feed.setCommentsCount(r.postId, it) },
             )
+        }
+        composable<ProfileRoute> { entry ->
+            val r = entry.toRoute<ProfileRoute>()
+            ProfileScreen(
+                me,
+                userId = r.id,
+                onBack = { nav.popBackStack() },
+                onMessage = { nav.navigate(ChatRoute(it.id, it.login, it.avatar)) },
+                onPeople = { id, tab -> nav.navigate(PeopleRoute(id, tab)) },
+                onComments = { nav.navigate(CommentsRoute(it.id, it.comments)) },
+                onProfile = { nav.navigate(ProfileRoute(it)) },
+            )
+        }
+        composable<PeopleRoute> { entry ->
+            val r = entry.toRoute<PeopleRoute>()
+            PeopleScreen(r.id, r.tab, onBack = { nav.popBackStack() }, onProfile = { nav.navigate(ProfileRoute(it)) })
         }
         composable<CreatePostRoute> {
             CreatePostScreen(
@@ -218,6 +241,9 @@ private fun MainTabs(
     onNewChat: () -> Unit,
     onComments: (FeedPost) -> Unit,
     onCreatePost: () -> Unit,
+    onProfile: (Int) -> Unit,
+    onPeople: (Int, Int) -> Unit,
+    onMessage: (Peer) -> Unit,
     onLogout: () -> Unit,
 ) {
     var tab by rememberSaveable { mutableStateOf(Tab.Feed) }
@@ -228,11 +254,11 @@ private fun MainTabs(
         // Нижняя панель сама отступает от системной полосы навигации — экраны над ней её не учитывают
         Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(WindowInsets.navigationBars)) {
             when (tab) {
-                Tab.Feed -> FeedScreen(me, feed, onComments = onComments, onCreate = onCreatePost)
+                Tab.Feed -> FeedScreen(me, feed, onComments = onComments, onCreate = onCreatePost, onProfile = onProfile)
                 Tab.Anime -> SoonScreen("Аниме", "Каталог, релизы и просмотр серий", "$SITE_URL/anime")
                 Tab.Messenger -> ConversationsScreen(me, conversations, onOpen = onOpenChat, onNewChat = onNewChat, onLogout = onLogout)
                 Tab.Music -> SoonScreen("Музыка", "Ваша музыка и плеер в фоне", "$SITE_URL/music")
-                Tab.Services -> ServicesScreen(me, onLogout)
+                Tab.Services -> ServicesScreen(me, onProfile = { onProfile(me.id) }, onFriends = { onPeople(me.id, 0) }, onLogout = onLogout)
             }
         }
         NavigationBar {
@@ -275,11 +301,9 @@ private fun SoonScreen(title: String, text: String, url: String) {
 /** «Сервисы» — как шторка на сайте: остальные разделы и выход. Пока они открываются на сайте. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ServicesScreen(me: Me, onLogout: () -> Unit) {
+private fun ServicesScreen(me: Me, onProfile: () -> Unit, onFriends: () -> Unit, onLogout: () -> Unit) {
     val uri = LocalUriHandler.current
     val items = buildList {
-        add("Мой профиль" to "$SITE_URL/profile/${me.id}")
-        add("Друзья" to "$SITE_URL/friends")
         add("Сообщества" to "$SITE_URL/communities")
         add("Закладки" to "$SITE_URL/bookmarks")
         if (me.isAdmin) add("Админка" to "$SITE_URL/admin/anime")
@@ -306,6 +330,9 @@ private fun ServicesScreen(me: Me, onLogout: () -> Unit) {
                 )
             }
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            // Уже в приложении
+            MenuAction("Мой профиль", action = onProfile)
+            MenuAction("Друзья и подписчики", action = onFriends)
             items.forEach { (title, url) ->
                 Row(
                     Modifier.fillMaxWidth().clickable { uri.openUri(url) }.padding(horizontal = 24.dp, vertical = 14.dp),

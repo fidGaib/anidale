@@ -1,0 +1,85 @@
+# Профиль, друзья и подписки, записи человека, правка своего профиля.
+
+query Profile($id: Int!) {
+  getUser(id: $id) {
+    id
+    login
+    avatar
+    backgroundImage
+    status
+    city
+    work
+    education
+    about
+    website
+    birthDate
+    isActivated
+    isDeleted
+    createdAt
+  }
+  getFriendState(id: $id) {
+    status
+    friendsCount
+    subscribersCount
+    subscriptionsCount
+  }
+}
+
+query UserPosts($id: Int!, $limit: Int!, $page: Int!) {
+  getPostsByUser(id: $id, limit: $limit, page: $page) {
+    ...PostFields
+  }
+}
+
+mutation Subscribe($userId: Int!) {
+  subscribe(userId: $userId) {
+    status
+    friendsCount
+    subscribersCount
+    subscriptionsCount
+  }
+}
+
+mutation Unsubscribe($userId: Int!) {
+  unsubscribe(userId: $userId) {
+    status
+    friendsCount
+    subscribersCount
+    subscriptionsCount
+  }
+}
+
+fragment PersonFields on User {
+  id
+  login
+  avatar
+  status
+  isDeleted
+}
+
+query Friends($id: Int!, $limit: Int, $offset: Int) {
+  getFriends(id: $id, limit: $limit, offset: $offset) {
+    ...PersonFields
+  }
+}
+
+query Subscribers($id: Int!, $limit: Int, $offset: Int) {
+  getSubscribers(id: $id, limit: $limit, offset: $offset) {
+    ...PersonFields
+  }
+}
+
+query Subscriptions($id: Int!, $limit: Int, $offset: Int) {
+  getSubscriptions(id: $id, limit: $limit, offset: $offset) {
+    ...PersonFields
+  }
+}
+
+mutation UpdateProfile($user: UpdateUser) {
+  updateUser(user: $user) {
+    login
+    avatar
+    status
+    backgroundImage
+  }
+}

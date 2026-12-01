@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -69,7 +70,39 @@ private val ReportReasons = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FeedScreen(me: Me, vm: FeedViewModel, onComments: (FeedPost) -> Unit, onCreate: () -> Unit) {
+fun FeedScreen(me: Me, vm: FeedViewModel, onComments: (FeedPost) -> Unit, onCreate: () -> Unit, onProfile: (Int) -> Unit) {
+    Scaffold(
+        topBar = { TopAppBar(title = { Text("Лента", fontWeight = FontWeight.Bold) }) },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = onCreate,
+                text = { Text("Запись") },
+                icon = { Text("✎", fontSize = 18.sp) },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            )
+        },
+    ) { padding ->
+        PostList(me, vm, Modifier.padding(padding), onComments = onComments, onProfile = onProfile, emptyText = "Записей пока нет")
+    }
+}
+
+/**
+ * Записи списком: подгрузка страниц, обновление свайпом, просмотр фото и видео, меню записи.
+ * header — то, что стоит над записями (например, шапка профиля).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PostList(
+    me: Me,
+    vm: PostListViewModel,
+    modifier: Modifier = Modifier,
+    onComments: (FeedPost) -> Unit,
+    onProfile: (Int) -> Unit,
+    emptyText: String,
+    onRefresh: () -> Unit = {},
+    header: LazyListScope.() -> Unit = {},
+) {
     val state by vm.state.collectAsStateWithLifecycle()
     val list = rememberLazyListState()
     var photos by remember { mutableStateOf<Pair<List<String>, Int>?>(null) }
@@ -136,60 +169,51 @@ fun FeedScreen(me: Me, vm: FeedViewModel, onComments: (FeedPost) -> Unit, onCrea
         )
     }
 
-    Scaffold(
-        topBar = { TopAppBar(title = { Text("Лента", fontWeight = FontWeight.Bold) }) },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onCreate,
-                text = { Text("Запись") },
-                icon = { Text("✎", fontSize = 18.sp) },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            )
-        },
-    ) { padding ->
-        PullToRefreshBox(
-            isRefreshing = state.refreshing,
-            onRefresh = vm::refresh,
-            modifier = Modifier.fillMaxSize().padding(padding),
+    PullToRefreshBox(
+        isRefreshing = state.refreshing,
+        onRefresh = { vm.refresh(); onRefresh() },
+        modifier = modifier.fillMaxSize(),
+    ) {
+        LazyColumn(
+            state = list,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 88.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            header()
             when {
-                state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                state.posts.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(state.error ?: "Записей пока нет", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                else -> LazyColumn(
-                    state = list,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 88.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    items(state.posts, key = { it.id }) { post ->
-                        PostCard(
-                            post,
-                            onLike = { vm.like(post) },
-                            onComments = { onComments(post) },
-                            onRepost = { repostFor = post },
-                            onMenu = { menuFor = post },
-                            onPhoto = { urls, i -> photos = urls to i },
-                            onVideo = { video = it },
-                            onTrack = { track = it },
-                            onVote = { poll, ids -> vm.vote(post, poll, ids) },
-                            onRetract = { poll -> vm.retract(post, poll) },
-                        )
-                    }
-                    if (state.loadingMore) {
-                        item { Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(26.dp)) } }
+                state.loading -> item { Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+                state.posts.isEmpty() -> item {
+                    Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
+                        Text(state.error ?: emptyText, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
+                else -> items(state.posts, key = { it.id }) { post ->
+                    PostCard(
+                        post,
+                        onLike = { vm.like(post) },
+                        onComments = { onComments(post) },
+                        onRepost = { repostFor = post },
+                        onMenu = { menuFor = post },
+                        onPhoto = { urls, i -> photos = urls to i },
+                        onVideo = { video = it },
+                        onTrack = { track = it },
+                        onVote = { poll, ids -> vm.vote(post, poll, ids) },
+                        onRetract = { poll -> vm.retract(post, poll) },
+                        onProfile = onProfile,
+                    )
+                }
             }
-            state.notice?.let {
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.inverseSurface,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp),
-                ) { Text(it, color = MaterialTheme.colorScheme.inverseOnSurface, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+            if (state.loadingMore) {
+                item { Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(26.dp)) } }
             }
+        }
+        state.notice?.let {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.inverseSurface,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp),
+            ) { Text(it, color = MaterialTheme.colorScheme.inverseOnSurface, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
         }
     }
 }
@@ -206,13 +230,18 @@ fun PostCard(
     onTrack: (PostTrack) -> Unit,
     onVote: (PollModel, List<Int>) -> Unit,
     onRetract: (PollModel) -> Unit,
+    onProfile: (Int) -> Unit = {},
 ) {
     val uri = LocalUriHandler.current
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, tonalElevation = 1.dp) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // Шапка: сообщество или автор, время, меню
             val head = post.community ?: post.author
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                Modifier.clickable(enabled = post.community == null && post.author != null) { post.author?.let { onProfile(it.id) } },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 Avatar(head?.avatar.orEmpty(), 42.dp)
                 Column(Modifier.weight(1f)) {
                     Text(head?.login ?: "Удалённый пользователь", fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)

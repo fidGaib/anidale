@@ -73,7 +73,7 @@ private val QuickReactions = listOf("👍", "❤️", "😂", "😮", "😢", "�
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ChatScreen(me: Me, peer: Peer, onBack: () -> Unit) {
+fun ChatScreen(me: Me, peer: Peer, onBack: () -> Unit, onProfile: (Int) -> Unit = {}) {
     val vm: ChatViewModel = viewModel(key = "chat-${peer.id}") { ChatViewModel(me.id, peer.id) }
     val state by vm.state.collectAsStateWithLifecycle()
     val list = rememberLazyListState()
@@ -193,7 +193,11 @@ fun ChatScreen(me: Me, peer: Peer, onBack: () -> Unit) {
             TopAppBar(
                 navigationIcon = { IconButton(onClick = onBack) { Text("←", fontSize = 22.sp) } },
                 title = {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        Modifier.clickable { onProfile(peer.id) },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
                         Avatar(peer.avatar, 38.dp)
                         Column {
                             Text(peer.login, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -15,9 +15,10 @@ import ru.anidale.app.graphql.ReportPostMutation
 import ru.anidale.app.graphql.RepostPostMutation
 import ru.anidale.app.graphql.RetractPollVoteMutation
 import ru.anidale.app.graphql.SetLikeMutation
+import ru.anidale.app.graphql.UserPostsQuery
 import ru.anidale.app.graphql.VotePollMutation
 
-private const val FEED_PAGE = 15
+internal const val FEED_PAGE = 15
 
 data class FeedState(
     val posts: List<FeedPost> = emptyList(),
@@ -31,7 +32,11 @@ data class FeedState(
     val notice: String? = null,
 )
 
-class FeedViewModel : ViewModel() {
+/**
+ * Список записей со страницами и действиями над ними (лайк, закладка, опрос, репост, удаление, жалоба).
+ * fetch отдаёт страницу записей или текст ошибки — так один код служит и ленте, и странице человека.
+ */
+open class PostListViewModel(private val fetch: suspend (page: Int) -> Pair<List<FeedPost>?, String?>) : ViewModel() {
     private val _state = MutableStateFlow(FeedState())
     val state: StateFlow<FeedState> = _state.asStateFlow()
     private var page = 1
@@ -55,11 +60,10 @@ class FeedViewModel : ViewModel() {
     private fun load(reset: Boolean) {
         val next = if (reset) 1 else page + 1
         viewModelScope.launch {
-            val r = apollo.query(FeedQuery(FEED_PAGE, next)).execute()
-            val list = r.data?.getPosts?.map { it.postFields.toModel() }
+            val (list, error) = fetch(next)
             _state.update { s ->
                 if (list == null) {
-                    s.copy(loading = false, loadingMore = false, refreshing = false, error = r.errorText())
+                    s.copy(loading = false, loadingMore = false, refreshing = false, error = error)
                 } else {
                     page = next
                     val known = if (reset) emptySet() else s.posts.map { it.id }.toSet()
@@ -158,3 +162,15 @@ class FeedViewModel : ViewModel() {
     /** После комментариев: обновить счётчик у поста. */
     fun setCommentsCount(postId: Int, count: Int) = change(postId) { it.copy(comments = count) }
 }
+
+/** Общая лента. */
+class FeedViewModel : PostListViewModel({ page ->
+    val r = apollo.query(FeedQuery(FEED_PAGE, page)).execute()
+    r.data?.getPosts?.map { it.postFields.toModel() } to r.errorText()
+})
+
+/** Записи на странице человека (с репостами), закреплённая — первой. */
+class UserPostsViewModel(userId: Int) : PostListViewModel({ page ->
+    val r = apollo.query(UserPostsQuery(userId, FEED_PAGE, page)).execute()
+    r.data?.getPostsByUser?.map { it.postFields.toModel() } to r.errorText()
+})
