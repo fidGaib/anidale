@@ -8,7 +8,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import ru.anidale.app.graphql.ArchivePostMutation
 import ru.anidale.app.graphql.BookmarkPostMutation
+import ru.anidale.app.graphql.EditPostMutation
+import ru.anidale.app.graphql.PinPostMutation
+import ru.anidale.app.graphql.PostsByTagQuery
+import ru.anidale.app.graphql.SinglePostQuery
+import ru.anidale.app.graphql.ViewPostsMutation
 import ru.anidale.app.graphql.FeedQuery
 import ru.anidale.app.graphql.RemovePostMutation
 import ru.anidale.app.graphql.ReportPostMutation
@@ -159,6 +165,59 @@ open class PostListViewModel(private val fetch: suspend (page: Int) -> Pair<List
         }
     }
 
+    /** Править текст своей записи. */
+    fun edit(post: FeedPost, text: String) {
+        viewModelScope.launch {
+            val r = apollo.mutation(EditPostMutation(post.id, text.trim())).execute()
+            val p = r.data?.editPost?.postFields?.toModel()
+            if (p != null) change(post.id) { p } else _state.update { it.copy(notice = r.errorText() ?: "Не сохранилось") }
+        }
+    }
+
+    /** Закрепить на своей странице (закреплённая может быть одна) или открепить. */
+    fun pin(post: FeedPost) {
+        val want = !post.pinned
+        viewModelScope.launch {
+            val r = apollo.mutation(PinPostMutation(post.id, want)).execute()
+            if (r.data?.pinPost == true) {
+                _state.update { s ->
+                    s.copy(
+                        posts = s.posts.map { if (it.id == post.id) it.copy(pinned = want) else if (want) it.copy(pinned = false) else it },
+                        notice = if (want) "Запись закреплена" else "Запись откреплена",
+                    )
+                }
+            } else {
+                _state.update { it.copy(notice = r.errorText() ?: "Не получилось") }
+            }
+        }
+    }
+
+    /** В архив (видна только вам) или обратно: из текущего списка запись уходит. */
+    fun archive(post: FeedPost) {
+        val want = !post.archived
+        viewModelScope.launch {
+            val r = apollo.mutation(ArchivePostMutation(post.id, want)).execute()
+            if (r.data?.archivePost == true) {
+                _state.update { s -> s.copy(posts = s.posts.filter { it.id != post.id }, notice = if (want) "Запись в архиве" else "Запись вернулась на страницу") }
+            } else {
+                _state.update { it.copy(notice = r.errorText() ?: "Не получилось") }
+            }
+        }
+    }
+
+    private val viewed = mutableSetOf<Int>()
+
+    /** Засчитать просмотры показанных записей (каждую — один раз за экран) и обновить счётчики. */
+    fun markViewed(ids: List<Int>) {
+        val fresh = ids.filter { viewed.add(it) }.take(50)
+        if (fresh.isEmpty()) return
+        viewModelScope.launch {
+            val r = apollo.mutation(ViewPostsMutation(fresh)).execute().data?.viewPosts ?: return@launch
+            val map = r.associate { it.id to it.views }
+            _state.update { s -> s.copy(posts = s.posts.map { p -> map[p.id]?.let { v -> p.copy(views = v) } ?: p }) }
+        }
+    }
+
     /** После комментариев: обновить счётчик у поста. */
     fun setCommentsCount(postId: Int, count: Int) = change(postId) { it.copy(comments = count) }
 }
@@ -170,7 +229,24 @@ class FeedViewModel : PostListViewModel({ page ->
 })
 
 /** Записи на странице человека (с репостами), закреплённая — первой. */
-class UserPostsViewModel(userId: Int) : PostListViewModel({ page ->
-    val r = apollo.query(UserPostsQuery(userId, FEED_PAGE, page)).execute()
+class UserPostsViewModel(userId: Int, kind: String? = null) : PostListViewModel({ page ->
+    val r = apollo.query(UserPostsQuery(userId, FEED_PAGE, page, Optional.presentIfNotNull(kind))).execute()
     r.data?.getPostsByUser?.map { it.postFields.toModel() } to r.errorText()
+})
+
+/** Записи с хэштегом. */
+class TagPostsViewModel(tag: String) : PostListViewModel({ page ->
+    val r = apollo.query(PostsByTagQuery(tag, FEED_PAGE, page)).execute()
+    r.data?.getPostsByTag?.map { it.postFields.toModel() } to r.errorText()
+})
+
+/** Одна запись (по ссылке или из уведомления). */
+class SinglePostViewModel(id: Int) : PostListViewModel({ page ->
+    if (page > 1) {
+        emptyList<FeedPost>() to null
+    } else {
+        val r = apollo.query(SinglePostQuery(id)).execute()
+        val p = r.data?.getPost?.postFields?.toModel()
+        (if (p != null) listOf(p) else if (r.exception == null && r.errors.isNullOrEmpty()) emptyList() else null) to (r.errorText() ?: "Запись удалена или недоступна")
+    }
 })

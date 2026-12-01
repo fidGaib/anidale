@@ -66,6 +66,10 @@ data class FeedPost(
     val repostOf: RepostModel?,
     /** Репост, у которого оригинал удалён. */
     val repostDeleted: Boolean,
+    /** В архиве: видна только автору. */
+    val archived: Boolean = false,
+    /** Упоминания в тексте: логин в нижнем регистре → id человека (ссылкой становятся только они). */
+    val mentions: Map<String, Int> = emptyMap(),
 )
 
 fun OwnerFields.toPeer() = Peer(id ?: 0, login ?: "", avatar ?: "")
@@ -119,6 +123,8 @@ fun PostFields.toModel() = FeedPost(
         )
     },
     repostDeleted = repostDeleted == true,
+    archived = archived == true,
+    mentions = mentions.associate { it.login.lowercase() to (it.user.id ?: 0) },
 )
 
 data class CommentModel(

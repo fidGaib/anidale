@@ -58,7 +58,16 @@ import ru.anidale.app.graphql.fragment.CommunityCard
 import ru.anidale.app.graphql.fragment.CommunityFull
 
 /** Переходы, нужные карточке записи где угодно: сообщество и статья (без проброса через все экраны). */
-class Opener(val community: (Int) -> Unit = {}, val article: (Int) -> Unit = {})
+class Opener(
+    val community: (Int) -> Unit = {},
+    val article: (Int) -> Unit = {},
+    val tag: (String) -> Unit = {},
+    val profile: (Int) -> Unit = {},
+    val post: (Int) -> Unit = {},
+    val photos: (Int) -> Unit = {},
+    val videos: (Int) -> Unit = {},
+    val animeLists: (Int) -> Unit = {},
+)
 
 val LocalOpener = staticCompositionLocalOf { Opener() }
 

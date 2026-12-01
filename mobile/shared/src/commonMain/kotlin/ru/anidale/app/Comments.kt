@@ -143,6 +143,24 @@ class CommentsViewModel(private val postId: Int, initialTotal: Int) : ViewModel(
         }
     }
 
+    /** Править свой комментарий. */
+    fun edit(c: CommentModel, text: String) {
+        viewModelScope.launch {
+            val r = apollo.mutation(ru.anidale.app.graphql.EditCommentMutation(c.id, text.trim())).execute()
+            val e = r.data?.editComment?.commentFields?.toModel()
+            if (e == null) {
+                _state.update { it.copy(error = r.errorText() ?: "Не сохранилось") }
+                return@launch
+            }
+            _state.update { s ->
+                s.copy(threads = s.threads.map { t ->
+                    if (t.root.id == e.id) t.copy(root = e.copy(repliesCount = t.root.repliesCount))
+                    else t.copy(replies = t.replies.map { if (it.id == e.id) e else it })
+                })
+            }
+        }
+    }
+
     fun remove(c: CommentModel) {
         viewModelScope.launch {
             val r = apollo.mutation(RemoveCommentMutation(c.id)).execute()
@@ -175,12 +193,26 @@ fun CommentsScreen(me: Me, postId: Int, initialCount: Int, onBack: () -> Unit, o
     var replyTo by remember { mutableStateOf<CommentModel?>(null) }
     var menuFor by remember { mutableStateOf<CommentModel?>(null) }
     var removeFor by remember { mutableStateOf<CommentModel?>(null) }
+    var editFor by remember { mutableStateOf<CommentModel?>(null) }
+    editFor?.let { c ->
+        var text by remember(c.id) { mutableStateOf(c.text) }
+        AlertDialog(
+            onDismissRequest = { editFor = null },
+            title = { Text("Изменить комментарий") },
+            text = { OutlinedTextField(value = text, onValueChange = { text = it }, minLines = 2, maxLines = 8) },
+            confirmButton = { TextButton(onClick = { vm.edit(c, text); editFor = null }, enabled = text.isNotBlank()) { Text("Сохранить") } },
+            dismissButton = { TextButton(onClick = { editFor = null }) { Text("Отмена") } },
+        )
+    }
     androidx.compose.runtime.LaunchedEffect(state.total) { onCount(state.total) }
 
     menuFor?.let { c ->
         ModalBottomSheet(onDismissRequest = { menuFor = null }) {
             MenuAction("Ответить") { replyTo = c; menuFor = null }
-            if (c.author?.id == me.id) MenuAction("Удалить", danger = true) { removeFor = c; menuFor = null }
+            if (c.author?.id == me.id) {
+                MenuAction("Изменить") { editFor = c; menuFor = null }
+                MenuAction("Удалить", danger = true) { removeFor = c; menuFor = null }
+            }
             Spacer(Modifier.navigationBarsPadding().height(12.dp))
         }
     }
@@ -236,6 +268,7 @@ fun CommentsScreen(me: Me, postId: Int, initialCount: Int, onBack: () -> Unit, o
                 }
             }
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp)) }
+            MentionSuggestions(draft, { draft = it })
             replyTo?.let { r ->
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Ответ ${r.author?.login.orEmpty()}", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))

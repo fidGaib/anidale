@@ -51,6 +51,8 @@ fragment PostFields on Post {
   repostsCount
   bookmarked
   repostDeleted
+  archived
+  mentions { login user { id } }
   user {
     ...OwnerFields
   }
@@ -189,4 +191,53 @@ mutation AddComment($postId: Int!, $text: String!, $replyTo: Int) {
 
 mutation RemoveComment($id: Int!) {
   removeComment(id: $id)
+}
+
+query SinglePost($id: Int!) {
+  getPost(id: $id) { ...PostFields }
+}
+
+mutation EditPost($id: Int!, $description: String!) {
+  editPost(id: $id, description: $description) { ...PostFields }
+}
+
+mutation PinPost($id: Int!, $pinned: Boolean!) {
+  pinPost(id: $id, pinned: $pinned)
+}
+
+mutation ArchivePost($id: Int!, $archived: Boolean!) {
+  archivePost(id: $id, archived: $archived)
+}
+
+mutation ViewPosts($ids: [Int!]!) {
+  viewPosts(ids: $ids) { id views }
+}
+
+query PostsByTag($tag: String!, $limit: Int!, $page: Int!) {
+  getPostsByTag(tag: $tag, limit: $limit, page: $page) { ...PostFields }
+}
+
+query PollVoters($optionId: Int!, $limit: Int, $offset: Int) {
+  pollVoters(optionId: $optionId, limit: $limit, offset: $offset) { ...OwnerFields }
+}
+
+query MentionSuggestions($search: String!, $limit: Int) {
+  mentionSuggestions(search: $search, limit: $limit) { ...OwnerFields }
+}
+
+mutation EditComment($id: Int!, $text: String!) {
+  editComment(id: $id, text: $text) { ...CommentFields }
+}
+
+query Search($query: String!, $type: String, $limit: Int!, $page: Int!) {
+  search(query: $query, type: $type, limit: $limit, page: $page) {
+    users { id login avatar status }
+    posts { ...PostFields }
+    music { ...TrackFields }
+    communities { ...CommunityCard }
+    usersTotal
+    postsTotal
+    musicTotal
+    communitiesTotal
+  }
 }

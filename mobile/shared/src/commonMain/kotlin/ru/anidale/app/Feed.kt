@@ -80,12 +80,14 @@ fun FeedScreen(
     unread: Int = 0,
     onNotifications: () -> Unit = {},
     header: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {},
+    onSearch: () -> Unit = {},
 ) {
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Лента", fontWeight = FontWeight.Bold) },
                 actions = {
+                    IconButton(onClick = onSearch) { Text("⌕", fontSize = 24.sp) }
                     IconButton(onClick = onNotifications) {
                         if (unread > 0) {
                             androidx.compose.material3.BadgedBox(badge = { androidx.compose.material3.Badge { Text(if (unread > 99) "99+" else unread.toString()) } }) {
@@ -137,6 +139,17 @@ fun PostList(
     var reportFor by remember { mutableStateOf<FeedPost?>(null) }
     var repostFor by remember { mutableStateOf<FeedPost?>(null) }
     var removeFor by remember { mutableStateOf<FeedPost?>(null) }
+    var editFor by remember { mutableStateOf<FeedPost?>(null) }
+    editFor?.let { post ->
+        var text by remember(post.id) { mutableStateOf(post.text) }
+        AlertDialog(
+            onDismissRequest = { editFor = null },
+            title = { Text("Изменить запись") },
+            text = { OutlinedTextField(value = text, onValueChange = { text = it }, minLines = 4, maxLines = 12) },
+            confirmButton = { TextButton(onClick = { vm.edit(post, text); editFor = null }, enabled = text.isNotBlank() || post.images.isNotEmpty() || post.videos.isNotEmpty() || post.poll != null) { Text("Сохранить") } },
+            dismissButton = { TextButton(onClick = { editFor = null }) { Text("Отмена") } },
+        )
+    }
     photos?.let { (urls, start) -> PhotoViewer(urls, start) { photos = null } }
     video?.let { VideoViewer(it) { video = null } }
     // Трек из записи — в общий плеер (играет в фоне), остальные треки записи — следом
@@ -158,12 +171,27 @@ fun PostList(
     // Почти долистали до конца — следующая страница
     val nearEnd by remember { derivedStateOf { (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= list.layoutInfo.totalItemsCount - 4 } }
     LaunchedEffect(nearEnd, state.posts.size) { if (nearEnd && state.posts.isNotEmpty()) vm.loadMore() }
+    // Просмотры: записи, которые побыли на экране, засчитываются пачкой
+    LaunchedEffect(list) {
+        androidx.compose.runtime.snapshotFlow { list.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? Int } }
+            .collect { ids ->
+                delay(1500)
+                vm.markViewed(ids)
+            }
+    }
 
     menuFor?.let { post ->
         ModalBottomSheet(onDismissRequest = { menuFor = null }) {
             MenuAction(if (post.bookmarked) "Убрать из закладок" else "В закладки") { vm.bookmark(post); menuFor = null }
             MenuAction("Репост к себе") { repostFor = post; menuFor = null }
-            if (post.author?.id == me.id) MenuAction("Удалить запись", danger = true) { removeFor = post; menuFor = null }
+            if (post.author?.id == me.id) {
+                MenuAction("Изменить текст") { editFor = post; menuFor = null }
+                if (post.community == null) {
+                    MenuAction(if (post.pinned) "Открепить" else "Закрепить на странице") { vm.pin(post); menuFor = null }
+                    MenuAction(if (post.archived) "Вернуть из архива" else "В архив") { vm.archive(post); menuFor = null }
+                }
+                MenuAction("Удалить запись", danger = true) { removeFor = post; menuFor = null }
+            }
             else MenuAction("Пожаловаться", danger = true) { reportFor = post; menuFor = null }
             Spacer(Modifier.navigationBarsPadding().height(12.dp))
         }
@@ -291,7 +319,7 @@ fun PostCard(
                 }
                 TextButton(onClick = onMenu) { Text("⋯", fontSize = 20.sp) }
             }
-            if (post.text.isNotBlank()) ExpandableText(post.text)
+            if (post.text.isNotBlank()) ExpandableText(post.text, post.mentions)
             if (post.images.isNotEmpty()) PostAlbum(post.images, onPhoto)
             post.videos.forEach { v -> PostVideoTile(v) { onVideo(storageUrl(v.file)) } }
             post.tracks.forEach { t -> TrackRow(t) { onTrack(t) } }
@@ -339,12 +367,15 @@ private fun Counter(icon: String, count: Int, active: Boolean = false, onClick: 
 
 /** Длинный текст: первые 8 строк и «Показать полностью». */
 @Composable
-private fun ExpandableText(text: String) {
+private fun ExpandableText(text: String, mentions: Map<String, Int> = emptyMap()) {
     var expanded by remember { mutableStateOf(false) }
     var overflow by remember { mutableStateOf(false) }
+    val open = LocalOpener.current
+    val link = MaterialTheme.colorScheme.primary
+    val rich = remember(text, mentions, link) { linkify(text, mentions, link, open) }
     Column {
         Text(
-            text,
+            rich,
             fontSize = 15.sp,
             maxLines = if (expanded) Int.MAX_VALUE else 8,
             overflow = TextOverflow.Ellipsis,
@@ -355,6 +386,25 @@ private fun ExpandableText(text: String) {
         }
     }
 }
+
+private val TagRegex = Regex("#[\\p{L}\\p{N}_]{1,64}")
+private val MentionRegex = Regex("@[^\\s,!?;:()«»\"']{1,64}")
+
+/** #хэштеги и @упоминания — ссылками: тег открывает записи с ним, упоминание — страницу человека. */
+fun linkify(text: String, mentions: Map<String, Int>, color: androidx.compose.ui.graphics.Color, open: Opener) =
+    androidx.compose.ui.text.buildAnnotatedString {
+        append(text)
+        val style = androidx.compose.ui.text.TextLinkStyles(androidx.compose.ui.text.SpanStyle(color = color))
+        TagRegex.findAll(text).forEach { m ->
+            val tag = m.value.drop(1)
+            addLink(androidx.compose.ui.text.LinkAnnotation.Clickable("tag:$tag", style) { open.tag(tag) }, m.range.first, m.range.last + 1)
+        }
+        MentionRegex.findAll(text).forEach { m ->
+            val login = m.value.drop(1).trimEnd('.')
+            val id = mentions[login.lowercase()] ?: return@forEach
+            addLink(androidx.compose.ui.text.LinkAnnotation.Clickable("user:$id", style) { open.profile(id) }, m.range.first, m.range.first + 1 + login.length)
+        }
+    }
 
 /** Фото записи плиткой во всю ширину карточки (раскладка как в сообщениях). */
 @Composable
@@ -474,6 +524,8 @@ private fun RepostCard(
 @Composable
 fun PollView(poll: PollModel, onVote: (List<Int>) -> Unit, onRetract: () -> Unit) {
     val chosen = remember(poll.id, poll.myVotes) { mutableStateListOf<Int>() }
+    var votersOf by remember { mutableStateOf<PollOptionModel?>(null) }
+    votersOf?.let { o -> PollVotersDialog(o) { votersOf = null } }
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f)).padding(12.dp),
@@ -485,7 +537,11 @@ fun PollView(poll: PollModel, onVote: (List<Int>) -> Unit, onRetract: () -> Unit
             if (poll.showResults) {
                 val share = o.votes.toFloat() / total
                 val mine = o.id in poll.myVotes
-                Box(Modifier.fillMaxWidth().heightIn(min = 36.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                // В открытом опросе по нажатию — кто выбрал вариант
+                Box(
+                    Modifier.fillMaxWidth().heightIn(min = 36.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+                        .clickable(enabled = !poll.anonymous && o.votes > 0) { votersOf = o },
+                ) {
                     Box(
                         Modifier.fillMaxWidth(share).height(36.dp)
                             .background(MaterialTheme.colorScheme.primary.copy(alpha = if (mine) 0.35f else 0.18f)),
@@ -528,6 +584,37 @@ fun PollView(poll: PollModel, onVote: (List<Int>) -> Unit, onRetract: () -> Unit
             }
         }
     }
+}
+
+@Composable
+private fun PollVotersDialog(option: PollOptionModel, onClose: () -> Unit) {
+    var voters by remember { mutableStateOf<List<ru.anidale.app.graphql.fragment.OwnerFields>?>(null) }
+    val open = LocalOpener.current
+    LaunchedEffect(option.id) {
+        voters = apollo.query(ru.anidale.app.graphql.PollVotersQuery(option.id, com.apollographql.apollo.api.Optional.present(200), com.apollographql.apollo.api.Optional.present(0)))
+            .execute().data?.pollVoters?.map { it.ownerFields } ?: emptyList()
+    }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(option.text, maxLines = 2) },
+        text = {
+            val list = voters
+            if (list == null) CircularProgressIndicator()
+            else androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                items(list.size) { i ->
+                    val u = list[i]
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onClose(); u.id?.let(open.profile) }.padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Avatar(u.avatar.orEmpty(), 32.dp)
+                        Text(u.login.orEmpty(), modifier = Modifier.padding(start = 10.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("Закрыть") } },
+    )
 }
 
 /** «1 голос», «3 голоса», «5 голосов». */

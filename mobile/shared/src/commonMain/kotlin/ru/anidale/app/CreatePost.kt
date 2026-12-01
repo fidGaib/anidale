@@ -32,6 +32,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -76,11 +78,17 @@ fun CreatePostScreen(
     var multiple by remember { mutableStateOf(false) }
     var anonymous by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    // Вложения из своего: треки «моей музыки» и свои видео (к записи прикрепляются копии)
+    val tracks = remember { mutableStateListOf<Track>() }
+    val myVideos = remember { mutableStateListOf<Pair<Int, String>>() }
+    var uncompressed by remember { mutableStateOf(false) }
+    var pickTracks by remember { mutableStateOf(false) }
+    var pickVideos by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     val pollReady = !withPoll || (question.isNotBlank() && options.count { it.isNotBlank() } >= 2)
-    val canPublish = !busy && pollReady && (text.isNotBlank() || media.isNotEmpty() || withPoll)
+    val canPublish = !busy && pollReady && (text.isNotBlank() || media.isNotEmpty() || withPoll || tracks.isNotEmpty() || myVideos.isNotEmpty())
 
     fun publish() {
         busy = true
@@ -91,6 +99,9 @@ fun CreatePostScreen(
             val input = CreatePost(
                 owner = me.id,
                 communityId = Optional.presentIfNotNull(communityId),
+                uncompressed = if (uncompressed && photos.isNotEmpty()) Optional.present(true) else Optional.Absent,
+                musicIds = if (tracks.isEmpty()) Optional.Absent else Optional.present(tracks.map { it.id }),
+                videoIds = if (myVideos.isEmpty()) Optional.Absent else Optional.present(myVideos.map { it.first }),
                 description = Optional.presentIfNotNull(text.trim().ifBlank { null }),
                 images = if (photos.isEmpty()) Optional.Absent else Optional.present(photos),
                 videos = if (videos.isEmpty()) Optional.Absent else Optional.present(videos),
@@ -154,9 +165,37 @@ fun CreatePostScreen(
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MentionSuggestions(text, { text = it })
+            tracks.forEach { t ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TrackCover(t, 36.dp)
+                    Text(t.label.ifBlank { "Без названия" }, modifier = Modifier.weight(1f).padding(start = 8.dp), maxLines = 1)
+                    if (!busy) IconButton(onClick = { tracks.remove(t) }) { Text("✕") }
+                }
+            }
+            myVideos.forEach { v ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("▶  " + v.second.ifBlank { "Видео" }, modifier = Modifier.weight(1f), maxLines = 1)
+                    if (!busy) IconButton(onClick = { myVideos.remove(v) }) { Text("✕") }
+                }
+            }
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = pick, enabled = !busy && media.size < MAX_ATTACHMENTS) { Text("＋ Фото или видео") }
                 OutlinedButton(onClick = { withPoll = !withPoll }, enabled = !busy) { Text(if (withPoll) "Убрать опрос" else "＋ Опрос") }
+                OutlinedButton(onClick = { pickTracks = true }, enabled = !busy) { Text("♪ Из моей музыки") }
+                OutlinedButton(onClick = { pickVideos = true }, enabled = !busy) { Text("▶ Из моих видео") }
+            }
+            if (media.any { !it.isVideo }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = uncompressed, onCheckedChange = { uncompressed = it })
+                    Text("Фото без сжатия (оригинал откроется по нажатию)", fontSize = 14.sp)
+                }
+            }
+            if (pickTracks) MyTracksSheet(me.id, chosen = tracks.map { it.id }.toSet(), onClose = { pickTracks = false }) { t ->
+                if (tracks.none { it.id == t.id }) tracks.add(t) else tracks.removeAll { it.id == t.id }
+            }
+            if (pickVideos) MyVideosSheet(me.id, chosen = myVideos.map { it.first }.toSet(), onClose = { pickVideos = false }) { id, title ->
+                if (myVideos.none { it.first == id }) myVideos.add(id to title) else myVideos.removeAll { it.first == id }
             }
             if (withPoll) {
                 Column(
@@ -193,5 +232,62 @@ fun CreatePostScreen(
             }
             Button(onClick = ::publish, enabled = canPublish, modifier = Modifier.fillMaxWidth()) { Text("Опубликовать") }
         }
+    }
+}
+
+
+/** Выбор треков из своей музыки для записи. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MyTracksSheet(meId: Int, chosen: Set<Int>, onClose: () -> Unit, onToggle: (Track) -> Unit) {
+    var list by remember { mutableStateOf<List<Track>?>(null) }
+    LaunchedEffect(meId) {
+        list = apollo.query(ru.anidale.app.graphql.MyMusicQuery(meId, 200, 1)).execute().data?.getMusic
+            ?.map { m -> m.trackFields.let { Track(it.id ?: 0, it.title.orEmpty(), it.artist.orEmpty(), it.file.orEmpty()) } } ?: emptyList()
+    }
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onClose) {
+        Text("Из моей музыки", fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+        val l = list
+        when {
+            l == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            l.isEmpty() -> Text("В вашей музыке пока нет треков", modifier = Modifier.padding(24.dp))
+            else -> androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 480.dp)) {
+                items(l, key = { it.id }) { t ->
+                    Row(Modifier.fillMaxWidth().clickable { onToggle(t) }.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = t.id in chosen, onCheckedChange = { onToggle(t) })
+                        Text(t.label.ifBlank { "Без названия" }, maxLines = 1)
+                    }
+                }
+            }
+        }
+        TextButton(onClick = onClose, modifier = Modifier.align(Alignment.End).padding(end = 16.dp).navigationBarsPadding()) { Text("Готово") }
+    }
+}
+
+/** Выбор своих видео для записи. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MyVideosSheet(meId: Int, chosen: Set<Int>, onClose: () -> Unit, onToggle: (Int, String) -> Unit) {
+    var list by remember { mutableStateOf<List<Pair<Int, String>>?>(null) }
+    LaunchedEffect(meId) {
+        list = apollo.query(ru.anidale.app.graphql.VideosQuery(meId, Optional.present(100), Optional.present(0))).execute().data?.getVideos
+            ?.map { it.userVideoFields.id to it.userVideoFields.title } ?: emptyList()
+    }
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onClose) {
+        Text("Из моих видео", fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+        val l = list
+        when {
+            l == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            l.isEmpty() -> Text("У вас пока нет видео", modifier = Modifier.padding(24.dp))
+            else -> androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 480.dp)) {
+                items(l, key = { it.first }) { (id, title) ->
+                    Row(Modifier.fillMaxWidth().clickable { onToggle(id, title) }.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = id in chosen, onCheckedChange = { onToggle(id, title) })
+                        Text(title.ifBlank { "Видео" }, maxLines = 1)
+                    }
+                }
+            }
+        }
+        TextButton(onClick = onClose, modifier = Modifier.align(Alignment.End).padding(end = 16.dp).navigationBarsPadding()) { Text("Готово") }
     }
 }

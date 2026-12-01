@@ -164,6 +164,16 @@ private val DarkColors = darkColorScheme(
 
 @Serializable private data class SettingsPageRoute(val page: String)
 
+@Serializable private data object SearchRoute
+
+@Serializable private data class TagRoute(val tag: String)
+
+@Serializable private data class PostRoute(val id: Int)
+
+@Serializable private data class PhotosRoute(val userId: Int)
+
+@Serializable private data class VideosRoute(val userId: Int? = null)
+
 /** Нижние вкладки — как на сайте. */
 private enum class Tab(val title: String, val icon: String) {
     Feed("Лента", "▤"),
@@ -240,11 +250,23 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
             n.type == "community_request" && n.communityId != null -> nav.navigate(RequestsRoute(n.communityId))
             n.type == "community_suggest" && n.communityId != null -> nav.navigate(SuggestedRoute(n.communityId))
             n.type.startsWith("community_") && n.communityId != null -> nav.navigate(CommunityRoute(n.communityId))
-            n.postId != null -> nav.navigate(CommentsRoute(n.postId, 0))
+            n.postId != null && n.type in setOf("comment", "reply") -> nav.navigate(CommentsRoute(n.postId, 0))
+            n.postId != null -> nav.navigate(PostRoute(n.postId))
             else -> nav.navigate(ProfileRoute(n.actorId))
         }
     }
-    val opener = remember(nav) { Opener(community = { nav.navigate(CommunityRoute(it)) }, article = { nav.navigate(ArticleRoute(it)) }) }
+    val opener = remember(nav) {
+        Opener(
+            community = { nav.navigate(CommunityRoute(it)) },
+            article = { nav.navigate(ArticleRoute(it)) },
+            tag = { nav.navigate(TagRoute(it)) },
+            profile = { nav.navigate(ProfileRoute(it)) },
+            post = { nav.navigate(PostRoute(it)) },
+            photos = { nav.navigate(PhotosRoute(it)) },
+            videos = { nav.navigate(VideosRoute(it)) },
+            animeLists = { nav.navigate(AnimeListsRoute(it)) },
+        )
+    }
     // Push: токен телефона — серверу; нажатое уведомление — на нужный экран
     LaunchedEffect(me.id) { Push.register() }
     val pushed by Push.opened.collectAsStateWithLifecycle()
@@ -283,10 +305,33 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
                         "bookmarks" -> nav.navigate(BookmarksRoute)
                         "settings" -> nav.navigate(SettingsRoute)
                         "lists" -> nav.navigate(AnimeListsRoute(me.id))
+                        "videos" -> nav.navigate(VideosRoute(null))
+                        "search" -> nav.navigate(SearchRoute)
                     }
                 },
                 onLogout = onLogout,
             )
+        }
+        composable<SearchRoute> {
+            SearchScreen(
+                me,
+                onBack = { nav.popBackStack() },
+                onProfile = { nav.navigate(ProfileRoute(it)) },
+                onCommunity = { nav.navigate(CommunityRoute(it)) },
+                onComments = { nav.navigate(CommentsRoute(it.id, it.comments)) },
+            )
+        }
+        composable<TagRoute> { entry ->
+            TagScreen(me, entry.toRoute<TagRoute>().tag, onBack = { nav.popBackStack() }, onComments = { nav.navigate(CommentsRoute(it.id, it.comments)) }, onProfile = { nav.navigate(ProfileRoute(it)) })
+        }
+        composable<PostRoute> { entry ->
+            PostScreen(me, entry.toRoute<PostRoute>().id, onBack = { nav.popBackStack() }, onComments = { nav.navigate(CommentsRoute(it.id, it.comments)) }, onProfile = { nav.navigate(ProfileRoute(it)) })
+        }
+        composable<PhotosRoute> { entry ->
+            PhotosScreen(me, entry.toRoute<PhotosRoute>().userId, onBack = { nav.popBackStack() }, onPost = { nav.navigate(PostRoute(it)) })
+        }
+        composable<VideosRoute> { entry ->
+            VideosScreen(me, entry.toRoute<VideosRoute>().userId, onBack = { nav.popBackStack() }, onPost = { nav.navigate(PostRoute(it)) }, onProfile = { nav.navigate(ProfileRoute(it)) })
         }
         composable<CommunitiesRoute> {
             CommunitiesScreen(onBack = { nav.popBackStack() }, onOpen = { nav.navigate(CommunityRoute(it)) }, onCreate = { nav.navigate(CreateCommunityRoute) })
@@ -454,7 +499,7 @@ private fun MainTabs(
         // Нижняя панель сама отступает от системной полосы навигации — экраны над ней её не учитывают
         Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(WindowInsets.navigationBars)) {
             when (tab) {
-                Tab.Feed -> FeedScreen(me, feed, onComments = onComments, onCreate = onCreatePost, onProfile = onProfile, unread = unreadNotifications, onNotifications = onNotifications, header = feedHeader)
+                Tab.Feed -> FeedScreen(me, feed, onComments = onComments, onCreate = onCreatePost, onProfile = onProfile, unread = unreadNotifications, onNotifications = onNotifications, header = feedHeader, onSearch = { onServices("search") })
                 Tab.Anime -> AnimeScreen(me, onRelease = onRelease, onCatalog = onCatalog, onWatch = onWatch, onLists = onAnimeLists)
                 Tab.Messenger -> ConversationsScreen(me, conversations, onOpen = onOpenChat, onNewChat = onNewChat, onLogout = onLogout)
                 Tab.Music -> MusicScreen(me)
@@ -516,7 +561,9 @@ private fun ServicesScreen(me: Me, onProfile: () -> Unit, onFriends: () -> Unit,
             // Уже в приложении
             MenuAction("Мой профиль", action = onProfile)
             MenuAction("Друзья и подписчики", action = onFriends)
+            MenuAction("Поиск") { onOpen("search") }
             MenuAction("Сообщества") { onOpen("communities") }
+            MenuAction("Видео") { onOpen("videos") }
             MenuAction("Закладки") { onOpen("bookmarks") }
             MenuAction("Списки аниме") { onOpen("lists") }
             MenuAction("Настройки") { onOpen("settings") }

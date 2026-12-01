@@ -25,8 +25,8 @@ query Profile($id: Int!) {
   }
 }
 
-query UserPosts($id: Int!, $limit: Int!, $page: Int!) {
-  getPostsByUser(id: $id, limit: $limit, page: $page) {
+query UserPosts($id: Int!, $limit: Int!, $page: Int!, $kind: String) {
+  getPostsByUser(id: $id, limit: $limit, page: $page, kind: $kind) {
     ...PostFields
   }
 }

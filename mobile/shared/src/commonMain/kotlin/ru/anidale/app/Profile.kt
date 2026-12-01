@@ -3,6 +3,8 @@ package ru.anidale.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -176,6 +178,8 @@ fun ProfileScreen(
 ) {
     val vm: ProfileViewModel = viewModel(key = "profile-$userId") { ProfileViewModel(userId) }
     val posts: UserPostsViewModel = viewModel(key = "posts-$userId") { UserPostsViewModel(userId) }
+    val archived: UserPostsViewModel = viewModel(key = "archive-$userId") { UserPostsViewModel(userId, "archive") }
+    var showArchive by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val state by vm.state.collectAsStateWithLifecycle()
     val mine = userId == me.id
     var picking by remember { mutableStateOf<Boolean?>(null) } // true — обложка, false — аватар
@@ -255,11 +259,11 @@ fun ProfileScreen(
         }
         PostList(
             me,
-            posts,
+            if (showArchive) archived else posts,
             Modifier.padding(padding),
             onComments = onComments,
             onProfile = { if (it != userId) onProfile(it) },
-            emptyText = if (mine) "У вас пока нет записей" else "Записей пока нет",
+            emptyText = if (showArchive) "Архив пуст" else if (mine) "У вас пока нет записей" else "Записей пока нет",
             onRefresh = vm::load,
         ) {
             item(key = "header") {
@@ -279,6 +283,14 @@ fun ProfileScreen(
                         onChangeAvatar = { picking = false; pick() },
                         onChangeCover = { picking = true; pick() },
                     )
+                }
+            }
+            if (state.info != null) {
+                item(key = "extras") {
+                    ProfileExtras(userId, mine, showArchive) {
+                        showArchive = it
+                        if (it) archived.refresh()
+                    }
                 }
             }
         }
@@ -425,6 +437,36 @@ fun PeopleScreen(userId: Int, startTab: Int, onBack: () -> Unit, onProfile: (Int
                                 if (status.isNotBlank()) Text(status, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+/** Под шапкой профиля: фото, видео, аниме, сообщества и (на своей странице) архив записей. */
+@androidx.compose.runtime.Composable
+private fun ProfileExtras(userId: Int, mine: Boolean, archive: Boolean, onArchive: (Boolean) -> Unit) {
+    val open = LocalOpener.current
+    var counts by remember { mutableStateOf<ru.anidale.app.graphql.MediaCountsQuery.Data?>(null) }
+    androidx.compose.runtime.LaunchedEffect(userId) { counts = apollo.query(ru.anidale.app.graphql.MediaCountsQuery(userId)).execute().data }
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.material3.AssistChip(onClick = { open.photos(userId) }, label = { Text("Фото" + (counts?.photosCount?.takeIf { it > 0 }?.let { " · $it" } ?: "")) })
+            androidx.compose.material3.AssistChip(onClick = { open.videos(userId) }, label = { Text("Видео" + (counts?.videosCount?.takeIf { it > 0 }?.let { " · $it" } ?: "")) })
+            androidx.compose.material3.AssistChip(onClick = { open.animeLists(userId) }, label = { Text("Аниме") })
+            if (mine) androidx.compose.material3.FilterChip(selected = archive, onClick = { onArchive(!archive) }, label = { Text("Архив") })
+        }
+        val c = counts?.getUserCommunities
+        if (c != null && c.total > 0) {
+            Text("Сообщества · ${c.total}", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
+            Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                c.items.forEach { item ->
+                    val card = item.communityCard
+                    Column(Modifier.width(72.dp).clickable { open.community(card.id) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                        Avatar(card.avatar, 56.dp)
+                        Text(card.name, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

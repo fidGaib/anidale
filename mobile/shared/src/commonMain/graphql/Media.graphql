@@ -1,0 +1,85 @@
+fragment PhotoFields on Photo {
+  id
+  source
+  postId
+  ownerId
+  high
+  medium
+  small
+  date
+  saved
+}
+
+fragment UserVideoFields on Video {
+  id
+  title
+  file
+  hls
+  size
+  date
+  postId
+  saved
+  user { ...OwnerFields }
+}
+
+query Photos($id: Int!, $limit: Int, $offset: Int) {
+  getPhotos(id: $id, limit: $limit, offset: $offset) { ...PhotoFields }
+  photosCount(id: $id)
+}
+
+query SavedPhotos($limit: Int, $offset: Int) {
+  getSavedPhotos(limit: $limit, offset: $offset) { ...PhotoFields }
+}
+
+mutation CreatePhoto($image: File!) {
+  createPhoto(image: $image) { ...PhotoFields }
+}
+
+mutation RemovePhoto($id: Int!) {
+  removePhoto(id: $id)
+}
+
+mutation SavePhoto($source: String!, $id: Int!, $saved: Boolean!) {
+  savePhoto(source: $source, id: $id, saved: $saved)
+}
+
+query Videos($id: Int!, $limit: Int, $offset: Int) {
+  getVideos(id: $id, limit: $limit, offset: $offset) { ...UserVideoFields }
+  videosCount(id: $id)
+  videoUpload
+}
+
+query AllVideos($limit: Int, $offset: Int) {
+  getAllVideos(limit: $limit, offset: $offset) { ...UserVideoFields }
+}
+
+query SavedVideos($limit: Int, $offset: Int) {
+  getSavedVideos(limit: $limit, offset: $offset) { ...UserVideoFields }
+}
+
+mutation CreateVideo($file: File!, $title: String) {
+  createVideo(file: $file, title: $title) { ...UserVideoFields }
+}
+
+mutation RemoveVideo($id: Int!) {
+  removeVideo(id: $id)
+}
+
+mutation SaveVideo($id: Int!, $saved: Boolean!) {
+  saveVideo(id: $id, saved: $saved)
+}
+
+query MediaCounts($id: Int!) {
+  photosCount(id: $id)
+  videosCount(id: $id)
+  getUserCommunities(userId: $id, limit: 6) {
+    total
+    items { ...CommunityCard }
+  }
+}
+
+query CommunityMedia($id: Int!) {
+  getCommunityPhotos(id: $id, limit: 60, offset: 0) { ...PhotoFields }
+  getCommunityVideos(id: $id, limit: 30, offset: 0) { ...UserVideoFields }
+  getCommunityMusic(id: $id, limit: 100, page: 1) { ...TrackFields }
+}
