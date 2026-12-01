@@ -64,3 +64,27 @@ actual fun EpisodePlayer(
 ) {
     Box(modifier, contentAlignment = Alignment.Center) { Text("Видео пока недоступно на iOS", color = Color.White) }
 }
+
+// Музыка в фоне на iOS (AVPlayer + MPNowPlayingInfoCenter) — вместе с проектом Xcode
+actual object MusicPlayer {
+    private val _state = kotlinx.coroutines.flow.MutableStateFlow(PlayerState())
+    actual val state: kotlinx.coroutines.flow.StateFlow<PlayerState> = _state
+    actual fun play(queue: List<Track>, index: Int) = Unit
+    actual fun toggle() = Unit
+    actual fun next() = Unit
+    actual fun previous() = Unit
+    actual fun seek(ms: Long) = Unit
+    actual fun setShuffle(on: Boolean) = Unit
+    actual fun setRepeat(mode: Int) = Unit
+    actual fun stop() = Unit
+}
+
+actual fun prefGet(key: String): String? = platform.Foundation.NSUserDefaults.standardUserDefaults.stringForKey(key)
+
+actual fun prefSet(key: String, value: String?) {
+    val d = platform.Foundation.NSUserDefaults.standardUserDefaults
+    if (value == null) d.removeObjectForKey(key) else d.setObject(value, key)
+}
+
+@Composable
+actual fun rememberFilePicker(mime: String, onPicked: (List<PickedMedia>) -> Unit): () -> Unit = {}

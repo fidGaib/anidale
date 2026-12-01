@@ -33,3 +33,7 @@ expect fun rememberMediaPicker(onPicked: (List<PickedMedia>) -> Unit): () -> Uni
  * false — скачать не получилось.
  */
 expect fun downloadFile(url: String, name: String): Boolean
+
+/** Выбор файлов из системы по типу (например, аудио для музыки). */
+@Composable
+expect fun rememberFilePicker(mime: String, onPicked: (List<PickedMedia>) -> Unit): () -> Unit

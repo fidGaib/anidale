@@ -156,7 +156,10 @@ fun App() {
                     Modifier.fillMaxSize().safeDrawingPadding().imePadding(),
                     contentAlignment = Alignment.Center,
                 ) { AuthScreen(s, session) }
-                is SessionState.SignedIn -> SignedIn(s.me, session::logout)
+                is SessionState.SignedIn -> SignedIn(s.me) {
+                    MusicPlayer.stop()
+                    session.logout()
+                }
             }
         }
     }
@@ -299,10 +302,12 @@ private fun MainTabs(
                 Tab.Feed -> FeedScreen(me, feed, onComments = onComments, onCreate = onCreatePost, onProfile = onProfile)
                 Tab.Anime -> AnimeScreen(me, onRelease = onRelease, onCatalog = onCatalog, onWatch = onWatch, onLists = onAnimeLists)
                 Tab.Messenger -> ConversationsScreen(me, conversations, onOpen = onOpenChat, onNewChat = onNewChat, onLogout = onLogout)
-                Tab.Music -> SoonScreen("Музыка", "Ваша музыка и плеер в фоне", "$SITE_URL/music")
+                Tab.Music -> MusicScreen(me)
                 Tab.Services -> ServicesScreen(me, onProfile = { onProfile(me.id) }, onFriends = { onPeople(me.id, 0) }, onLogout = onLogout)
             }
         }
+        // Что играет — над вкладками, как плеер внизу сайта
+        MiniPlayer()
         NavigationBar {
             Tab.entries.forEach { t ->
                 NavigationBarItem(

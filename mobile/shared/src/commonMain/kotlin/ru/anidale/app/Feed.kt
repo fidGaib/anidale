@@ -114,7 +114,15 @@ fun PostList(
     var removeFor by remember { mutableStateOf<FeedPost?>(null) }
     photos?.let { (urls, start) -> PhotoViewer(urls, start) { photos = null } }
     video?.let { VideoViewer(it) { video = null } }
-    track?.let { t -> AudioViewer(listOf(t.artist, t.title).filter { it.isNotBlank() }.joinToString(" — "), storageUrl(t.file)) { track = null } }
+    // Трек из записи — в общий плеер (играет в фоне), остальные треки записи — следом
+    LaunchedEffect(track) {
+        track?.let { t ->
+            val post = state.posts.firstOrNull { p -> p.tracks.any { it.id == t.id } }
+            val list = (post?.tracks ?: listOf(t)).map { Track(it.id, it.title, it.artist, it.file) }
+            MusicPlayer.play(list, list.indexOfFirst { it.file == t.file }.coerceAtLeast(0))
+            track = null
+        }
+    }
 
     LaunchedEffect(state.notice) {
         if (state.notice != null) {

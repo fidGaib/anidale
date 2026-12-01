@@ -1,0 +1,28 @@
+fragment TrackFields on Music {
+  id
+  title
+  artist
+  file
+  size
+  user { id login }
+}
+
+query MyMusic($id: Int!, $limit: Int!, $page: Int!) {
+  getMusic(id: $id, limit: $limit, page: $page) { ...TrackFields }
+}
+
+query AllMusic($limit: Int!, $page: Int!) {
+  getAllMusic(limit: $limit, page: $page) { ...TrackFields }
+}
+
+mutation UploadMusic($title: String!, $artist: String, $file: File!) {
+  createMusic(music: { title: $title, artist: $artist, file: $file }) { ...TrackFields }
+}
+
+mutation AddMusic($id: Int!) {
+  addMusic(id: $id) { ...TrackFields }
+}
+
+mutation RemoveMyMusic($file: String!) {
+  removeMyMusic(file: $file)
+}

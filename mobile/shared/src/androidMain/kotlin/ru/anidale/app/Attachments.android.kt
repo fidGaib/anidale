@@ -26,6 +26,15 @@ actual fun rememberMediaPicker(onPicked: (List<PickedMedia>) -> Unit): () -> Uni
     return { launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) }
 }
 
+@Composable
+actual fun rememberFilePicker(mime: String, onPicked: (List<PickedMedia>) -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) onPicked(uris.mapNotNull { describe(context, it) })
+    }
+    return { launcher.launch(arrayOf(mime)) }
+}
+
 /** Имя, тип и размер файла из системы; null — файл недоступен. */
 private fun describe(context: Context, uri: Uri): PickedMedia? {
     val resolver = context.contentResolver
