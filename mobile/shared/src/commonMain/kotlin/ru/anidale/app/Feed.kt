@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -70,9 +71,33 @@ private val ReportReasons = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FeedScreen(me: Me, vm: FeedViewModel, onComments: (FeedPost) -> Unit, onCreate: () -> Unit, onProfile: (Int) -> Unit) {
+fun FeedScreen(
+    me: Me,
+    vm: FeedViewModel,
+    onComments: (FeedPost) -> Unit,
+    onCreate: () -> Unit,
+    onProfile: (Int) -> Unit,
+    unread: Int = 0,
+    onNotifications: () -> Unit = {},
+    header: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {},
+) {
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Лента", fontWeight = FontWeight.Bold) }) },
+        topBar = {
+            TopAppBar(
+                title = { Text("Лента", fontWeight = FontWeight.Bold) },
+                actions = {
+                    IconButton(onClick = onNotifications) {
+                        if (unread > 0) {
+                            androidx.compose.material3.BadgedBox(badge = { androidx.compose.material3.Badge { Text(if (unread > 99) "99+" else unread.toString()) } }) {
+                                Text("🔔", fontSize = 20.sp)
+                            }
+                        } else {
+                            Text("🔔", fontSize = 20.sp)
+                        }
+                    }
+                },
+            )
+        },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = onCreate,
@@ -83,7 +108,7 @@ fun FeedScreen(me: Me, vm: FeedViewModel, onComments: (FeedPost) -> Unit, onCrea
             )
         },
     ) { padding ->
-        PostList(me, vm, Modifier.padding(padding), onComments = onComments, onProfile = onProfile, emptyText = "Записей пока нет")
+        PostList(me, vm, Modifier.padding(padding), onComments = onComments, onProfile = onProfile, emptyText = "Записей пока нет", header = header)
     }
 }
 

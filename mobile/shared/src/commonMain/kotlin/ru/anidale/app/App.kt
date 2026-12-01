@@ -34,6 +34,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -133,6 +134,10 @@ private val DarkColors = darkColorScheme(
 
 @Serializable private data class AnimeListsRoute(val userId: Int)
 
+@Serializable private data object NotificationsRoute
+
+@Serializable private data object NotificationSettingsRoute
+
 /** Нижние вкладки — как на сайте. */
 private enum class Tab(val title: String, val icon: String) {
     Feed("Лента", "▤"),
@@ -175,7 +180,28 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
     // Общие для вкладок и экранов поверх: лента (новая запись встаёт сверху), диалоги (счётчик на вкладке)
     val feed: FeedViewModel = viewModel { FeedViewModel() }
     val conversations: ConversationsViewModel = viewModel { ConversationsViewModel() }
+    val notifications: NotificationsViewModel = viewModel { NotificationsViewModel() }
+    val notify by notifications.state.collectAsStateWithLifecycle()
+    RequestNotificationPermission()
+    // Новое сообщение, пока приложение свёрнуто, — в шторку (кроме своих и приглушённых диалогов)
+    LaunchedEffect(me.id) {
+        Realtime.events.collect { e ->
+            if (e.type != "newMessage" || appInForeground()) return@collect
+            val m = parseWsMessage(e.data) ?: return@collect
+            if (m.senderId == me.id) return@collect
+            val row = conversations.state.value.rows.firstOrNull { it.peer.id == m.senderId }
+            if (row?.muted == true) return@collect
+            showSystemNotification(1_000_000 + m.senderId, row?.peer?.login ?: "Новое сообщение", m.label())
+        }
+    }
     val nav = rememberNavController()
+    val openNotification: (AppNotification) -> Unit = { n ->
+        when {
+            n.type == "episode" && n.releaseId != null -> nav.navigate(ReleaseRoute(n.releaseId))
+            n.postId != null && !n.type.startsWith("community_") -> nav.navigate(CommentsRoute(n.postId, 0))
+            else -> nav.navigate(ProfileRoute(n.actorId))
+        }
+    }
     NavHost(nav, startDestination = MainRoute) {
         composable<MainRoute> {
             MainTabs(
@@ -193,9 +219,21 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
                 onCatalog = { nav.navigate(AnimeCatalogRoute(it.genreId, it.genreName, it.franchise)) },
                 onWatch = { r, e -> nav.navigate(WatchRoute(r, e)) },
                 onAnimeLists = { nav.navigate(AnimeListsRoute(me.id)) },
+                unreadNotifications = notify.unread,
+                onNotifications = { nav.navigate(NotificationsRoute) },
                 onLogout = onLogout,
             )
         }
+        composable<NotificationsRoute> {
+            NotificationsScreen(
+                notifications,
+                onBack = { nav.popBackStack() },
+                onOpen = openNotification,
+                onProfile = { nav.navigate(ProfileRoute(it)) },
+                onSettings = { nav.navigate(NotificationSettingsRoute) },
+            )
+        }
+        composable<NotificationSettingsRoute> { NotificationSettingsScreen(onBack = { nav.popBackStack() }) }
         composable<ReleaseRoute> { entry ->
             val r = entry.toRoute<ReleaseRoute>()
             ReleaseScreen(
@@ -289,6 +327,8 @@ private fun MainTabs(
     onCatalog: (CatalogFilter) -> Unit,
     onWatch: (Int, Int?) -> Unit,
     onAnimeLists: () -> Unit,
+    unreadNotifications: Int,
+    onNotifications: () -> Unit,
     onLogout: () -> Unit,
 ) {
     var tab by rememberSaveable { mutableStateOf(Tab.Feed) }
@@ -299,7 +339,7 @@ private fun MainTabs(
         // Нижняя панель сама отступает от системной полосы навигации — экраны над ней её не учитывают
         Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(WindowInsets.navigationBars)) {
             when (tab) {
-                Tab.Feed -> FeedScreen(me, feed, onComments = onComments, onCreate = onCreatePost, onProfile = onProfile)
+                Tab.Feed -> FeedScreen(me, feed, onComments = onComments, onCreate = onCreatePost, onProfile = onProfile, unread = unreadNotifications, onNotifications = onNotifications)
                 Tab.Anime -> AnimeScreen(me, onRelease = onRelease, onCatalog = onCatalog, onWatch = onWatch, onLists = onAnimeLists)
                 Tab.Messenger -> ConversationsScreen(me, conversations, onOpen = onOpenChat, onNewChat = onNewChat, onLogout = onLogout)
                 Tab.Music -> MusicScreen(me)

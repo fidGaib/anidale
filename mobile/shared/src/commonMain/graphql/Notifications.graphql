@@ -1,0 +1,32 @@
+fragment NotificationFields on Notification {
+  id
+  type
+  text
+  date
+  read
+  postId
+  communityId
+  releaseId
+  episodeId
+  actor { ...OwnerFields }
+}
+
+query Notifications($limit: Int!, $beforeId: Int) {
+  getNotifications(limit: $limit, beforeId: $beforeId) { ...NotificationFields }
+}
+
+query UnreadNotifications {
+  unreadNotificationsCount
+}
+
+mutation MarkNotificationsRead {
+  markNotificationsRead
+}
+
+query NotificationSettings {
+  notificationSettings { type enabled }
+}
+
+mutation SetNotificationSetting($type: String!, $enabled: Boolean!) {
+  setNotificationSetting(type: $type, enabled: $enabled) { type enabled }
+}

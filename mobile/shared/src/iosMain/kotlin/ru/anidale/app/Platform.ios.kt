@@ -88,3 +88,11 @@ actual fun prefSet(key: String, value: String?) {
 
 @Composable
 actual fun rememberFilePicker(mime: String, onPicked: (List<PickedMedia>) -> Unit): () -> Unit = {}
+
+// Уведомления на iOS (UNUserNotificationCenter, APNs) — вместе с проектом Xcode
+actual fun showSystemNotification(id: Int, title: String, text: String) = Unit
+
+actual fun appInForeground(): Boolean = true
+
+@Composable
+actual fun RequestNotificationPermission() = Unit
