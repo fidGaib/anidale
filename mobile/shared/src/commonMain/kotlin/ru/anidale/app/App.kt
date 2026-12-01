@@ -125,6 +125,14 @@ private val DarkColors = darkColorScheme(
 
 @Serializable private data class PeopleRoute(val id: Int, val tab: Int)
 
+@Serializable private data class ReleaseRoute(val id: Int)
+
+@Serializable private data class WatchRoute(val releaseId: Int, val episodeId: Int? = null)
+
+@Serializable private data class AnimeCatalogRoute(val genreId: Int? = null, val genreName: String? = null, val franchise: String? = null)
+
+@Serializable private data class AnimeListsRoute(val userId: Int)
+
 /** Нижние вкладки — как на сайте. */
 private enum class Tab(val title: String, val icon: String) {
     Feed("Лента", "▤"),
@@ -178,8 +186,38 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
                 onProfile = { nav.navigate(ProfileRoute(it)) },
                 onPeople = { id, tab -> nav.navigate(PeopleRoute(id, tab)) },
                 onMessage = { nav.navigate(ChatRoute(it.id, it.login, it.avatar)) },
+                onRelease = { nav.navigate(ReleaseRoute(it)) },
+                onCatalog = { nav.navigate(AnimeCatalogRoute(it.genreId, it.genreName, it.franchise)) },
+                onWatch = { r, e -> nav.navigate(WatchRoute(r, e)) },
+                onAnimeLists = { nav.navigate(AnimeListsRoute(me.id)) },
                 onLogout = onLogout,
             )
+        }
+        composable<ReleaseRoute> { entry ->
+            val r = entry.toRoute<ReleaseRoute>()
+            ReleaseScreen(
+                r.id,
+                onBack = { nav.popBackStack() },
+                onWatch = { rel, ep -> nav.navigate(WatchRoute(rel, ep)) },
+                onRelease = { nav.navigate(ReleaseRoute(it)) },
+                onGenre = { nav.navigate(AnimeCatalogRoute(it.genreId, it.genreName, it.franchise)) },
+            )
+        }
+        composable<WatchRoute> { entry ->
+            val r = entry.toRoute<WatchRoute>()
+            WatchScreen(me, r.releaseId, r.episodeId, onBack = { nav.popBackStack() }, onProfile = { nav.navigate(ProfileRoute(it)) })
+        }
+        composable<AnimeCatalogRoute> { entry ->
+            val r = entry.toRoute<AnimeCatalogRoute>()
+            AnimeCatalogScreen(
+                CatalogFilter(genreId = r.genreId, genreName = r.genreName, franchise = r.franchise),
+                onBack = { nav.popBackStack() },
+                onRelease = { nav.navigate(ReleaseRoute(it)) },
+            )
+        }
+        composable<AnimeListsRoute> { entry ->
+            val r = entry.toRoute<AnimeListsRoute>()
+            AnimeListsScreen(r.userId, onBack = { nav.popBackStack() }, onRelease = { nav.navigate(ReleaseRoute(it)) })
         }
         composable<ChatRoute> { entry ->
             val r = entry.toRoute<ChatRoute>()
@@ -244,6 +282,10 @@ private fun MainTabs(
     onProfile: (Int) -> Unit,
     onPeople: (Int, Int) -> Unit,
     onMessage: (Peer) -> Unit,
+    onRelease: (Int) -> Unit,
+    onCatalog: (CatalogFilter) -> Unit,
+    onWatch: (Int, Int?) -> Unit,
+    onAnimeLists: () -> Unit,
     onLogout: () -> Unit,
 ) {
     var tab by rememberSaveable { mutableStateOf(Tab.Feed) }
@@ -255,7 +297,7 @@ private fun MainTabs(
         Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(WindowInsets.navigationBars)) {
             when (tab) {
                 Tab.Feed -> FeedScreen(me, feed, onComments = onComments, onCreate = onCreatePost, onProfile = onProfile)
-                Tab.Anime -> SoonScreen("Аниме", "Каталог, релизы и просмотр серий", "$SITE_URL/anime")
+                Tab.Anime -> AnimeScreen(me, onRelease = onRelease, onCatalog = onCatalog, onWatch = onWatch, onLists = onAnimeLists)
                 Tab.Messenger -> ConversationsScreen(me, conversations, onOpen = onOpenChat, onNewChat = onNewChat, onLogout = onLogout)
                 Tab.Music -> SoonScreen("Музыка", "Ваша музыка и плеер в фоне", "$SITE_URL/music")
                 Tab.Services -> ServicesScreen(me, onProfile = { onProfile(me.id) }, onFriends = { onPeople(me.id, 0) }, onLogout = onLogout)

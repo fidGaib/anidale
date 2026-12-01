@@ -51,3 +51,16 @@ actual fun rememberVoiceRecorder(): VoiceRecorder = object : VoiceRecorder {
 
 /** Экран приложения для iOS: подключается из Swift (iosApp) — когда будет Mac. */
 fun MainViewController(): UIViewController = ComposeUIViewController { App() }
+
+// Плеер серий на iOS (AVPlayer с HLS) — вместе с проектом Xcode
+@Composable
+actual fun EpisodePlayer(
+    hls: String,
+    video: String,
+    startAt: Double,
+    marks: List<Pair<Double, Double>>,
+    modifier: Modifier,
+    onProgress: (position: Double, duration: Double, ended: Boolean) -> Unit,
+) {
+    Box(modifier, contentAlignment = Alignment.Center) { Text("Видео пока недоступно на iOS", color = Color.White) }
+}

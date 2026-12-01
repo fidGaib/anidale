@@ -1,0 +1,145 @@
+fragment AnimeCard on AnimeRelease {
+  id
+  title
+  originalTitle
+  year
+  season
+  type
+  ageRating
+  status
+  poster
+  preview
+  episodesCount
+  genres { id name }
+  latestEpisode { id number }
+  nextEpisode { id episodeNumber airAt }
+}
+
+fragment AnimeEpisodeFields on AnimeEpisode {
+  id
+  number
+  title
+  description
+  video
+  hls
+  preview
+  duration
+  publishedAt
+  openingStart
+  openingEnd
+  endingStart
+  endingEnd
+  commentsCount
+}
+
+fragment AnimeProgressFields on AnimeWatchProgress {
+  release { id title poster preview }
+  episode { id number title preview }
+  position
+  duration
+  completed
+}
+
+query AnimePlayback {
+  animePlayback
+}
+
+query AnimeHome($from: Date!, $to: Date!) {
+  animeHome(from: $from, to: $to) {
+    newEpisodes {
+      id
+      number
+      title
+      preview
+      duration
+      publishedAt
+      release { id title poster preview }
+    }
+    schedule {
+      id
+      episodeNumber
+      airAt
+      release { id title poster }
+    }
+    genres { id name releasesCount poster }
+    franchises { name poster firstYear lastYear releasesCount episodesCount }
+  }
+}
+
+query AnimeContinue($limit: Int) {
+  animeContinueWatching(limit: $limit) { ...AnimeProgressFields }
+}
+
+query AnimeCatalog($filter: AnimeReleaseFilter, $sort: String, $limit: Int, $offset: Int) {
+  animeCatalog(filter: $filter, sort: $sort, limit: $limit, offset: $offset) {
+    total
+    items { ...AnimeCard }
+  }
+}
+
+query AnimeFilters {
+  animeFilters {
+    years
+    types
+    genres { id name }
+  }
+}
+
+query AnimeRelease($id: Int!) {
+  animeRelease(id: $id) {
+    ...AnimeCard
+    description
+    franchise
+    episodes { ...AnimeEpisodeFields }
+    watchLinks { title url }
+    rating { average votes watching planned completed dropped }
+    myList { status score }
+    similar(limit: 6) { ...AnimeCard }
+  }
+}
+
+query AnimeProgress($releaseId: Int!) {
+  animeWatchProgress(releaseId: $releaseId) { ...AnimeProgressFields }
+}
+
+mutation SaveAnimeProgress($input: AnimeWatchProgressInput!) {
+  saveAnimeWatchProgress(input: $input) { completed }
+}
+
+mutation SaveAnimeListEntry($releaseId: Int!, $status: String!, $score: Int) {
+  saveAnimeListEntry(releaseId: $releaseId, status: $status, score: $score) { status score }
+}
+
+query AnimeList($userId: Int!, $status: String, $limit: Int, $offset: Int) {
+  animeList(userId: $userId, status: $status, limit: $limit, offset: $offset) {
+    status
+    score
+    release { ...AnimeCard }
+  }
+}
+
+query AnimeListCounts($userId: Int!) {
+  animeListCounts(userId: $userId) { watching planned completed dropped }
+}
+
+query EpisodeComments($episodeId: Int!, $limit: Int, $beforeId: Int) {
+  animeEpisodeComments(episodeId: $episodeId, limit: $limit, beforeId: $beforeId) {
+    id
+    text
+    createdAt
+    author { ...OwnerFields }
+  }
+}
+
+mutation AddEpisodeComment($episodeId: Int!, $text: String!) {
+  addAnimeEpisodeComment(episodeId: $episodeId, text: $text) {
+    id
+    text
+    createdAt
+    author { ...OwnerFields }
+  }
+}
+
+mutation DeleteEpisodeComment($id: Int!) {
+  deleteAnimeEpisodeComment(id: $id)
+}
