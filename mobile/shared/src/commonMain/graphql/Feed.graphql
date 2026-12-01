@@ -1,0 +1,192 @@
+# Лента: посты, лайки, опросы, комментарии, публикация.
+
+fragment OwnerFields on Owner {
+  id
+  login
+  avatar
+}
+
+fragment ImageFields on PostImages {
+  id
+  medium
+  small
+  original
+  width
+  height
+}
+
+fragment VideoFields on Video {
+  id
+  title
+  file
+  size
+}
+
+fragment PollFields on Poll {
+  id
+  question
+  anonymous
+  multiple
+  endsAt
+  closed
+  votersCount
+  myVotes
+  options {
+    id
+    text
+    votes
+  }
+}
+
+fragment PostFields on Post {
+  id
+  description
+  date
+  editedAt
+  pinned
+  likesCount
+  liked
+  commentsCount
+  views
+  repostsCount
+  bookmarked
+  repostDeleted
+  user {
+    ...OwnerFields
+  }
+  community {
+    id
+    name
+    avatar
+  }
+  images {
+    ...ImageFields
+  }
+  videos {
+    ...VideoFields
+  }
+  music {
+    id
+    title
+    artist
+    file
+  }
+  article {
+    id
+    title
+    excerpt
+  }
+  poll {
+    ...PollFields
+  }
+  repostOf {
+    id
+    description
+    date
+    user {
+      ...OwnerFields
+    }
+    images {
+      ...ImageFields
+    }
+    videos {
+      ...VideoFields
+    }
+    poll {
+      ...PollFields
+    }
+  }
+}
+
+query Feed($limit: Int!, $page: Int!) {
+  getPosts(limit: $limit, page: $page) {
+    ...PostFields
+  }
+}
+
+mutation SetLike($id: Int!, $liked: Boolean!) {
+  setLike(id: $id, liked: $liked) {
+    liked
+    likesCount
+  }
+}
+
+mutation BookmarkPost($id: Int!, $bookmarked: Boolean!) {
+  bookmarkPost(id: $id, bookmarked: $bookmarked)
+}
+
+mutation RemovePost($id: Int!) {
+  removePost(id: $id)
+}
+
+mutation ReportPost($id: Int!, $reason: String!) {
+  reportPost(id: $id, reason: $reason)
+}
+
+mutation RepostPost($id: Int!, $comment: String) {
+  repostPost(id: $id, comment: $comment) {
+    id
+  }
+}
+
+mutation VotePoll($pollId: Int!, $optionIds: [Int!]!) {
+  votePoll(pollId: $pollId, optionIds: $optionIds) {
+    ...PollFields
+  }
+}
+
+mutation RetractPollVote($pollId: Int!) {
+  retractPollVote(pollId: $pollId) {
+    ...PollFields
+  }
+}
+
+mutation CreatePost($post: CreatePost!) {
+  createPost(post: $post) {
+    ...PostFields
+  }
+}
+
+# ---------- Комментарии ----------
+
+fragment CommentFields on Comment {
+  id
+  text
+  date
+  editedAt
+  deleted
+  rootId
+  parentId
+  repliesCount
+  user {
+    ...OwnerFields
+  }
+  replyTo {
+    ...OwnerFields
+  }
+}
+
+query Comments($postId: Int!, $limit: Int!, $page: Int!) {
+  getComments(postId: $postId, limit: $limit, page: $page) {
+    ...CommentFields
+    replies {
+      ...CommentFields
+    }
+  }
+}
+
+query CommentReplies($commentId: Int!, $limit: Int!, $page: Int!) {
+  getCommentReplies(commentId: $commentId, limit: $limit, page: $page) {
+    ...CommentFields
+  }
+}
+
+mutation AddComment($postId: Int!, $text: String!, $replyTo: Int) {
+  addComment(postId: $postId, text: $text, replyTo: $replyTo) {
+    ...CommentFields
+  }
+}
+
+mutation RemoveComment($id: Int!) {
+  removeComment(id: $id)
+}

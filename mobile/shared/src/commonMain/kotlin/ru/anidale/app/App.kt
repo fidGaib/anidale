@@ -1,41 +1,49 @@
 package ru.anidale.app
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -57,6 +65,8 @@ private val LightColors = lightColorScheme(
     onPrimaryContainer = Color(0xFF3B0D04),
     secondary = Color(0xFFE7925A),
     onSecondary = Color.White,
+    secondaryContainer = Color(0xFFF6DED8),
+    onSecondaryContainer = Color(0xFF3B0D04),
     background = Color(0xFFFFFBFA),
     onBackground = Color(0xFF221A18),
     surface = Color(0xFFFFFBFA),
@@ -79,6 +89,8 @@ private val DarkColors = darkColorScheme(
     primaryContainer = Color(0xFF7A2E20),
     onPrimaryContainer = Color(0xFFFFDAD2),
     secondary = Color(0xFFE7925A),
+    secondaryContainer = Color(0xFF5C2A20),
+    onSecondaryContainer = Color(0xFFFFDAD2),
     background = Color(0xFF181212),
     onBackground = Color(0xFFEDE0DD),
     surface = Color(0xFF181212),
@@ -96,11 +108,27 @@ private val DarkColors = darkColorScheme(
     outlineVariant = Color(0xFF4A3F3D),
 )
 
-@Serializable private data object ConversationsRoute
+
+// ---------- Экраны поверх вкладок ----------
+
+@Serializable private data object MainRoute
 
 @Serializable private data class ChatRoute(val id: Int, val login: String, val avatar: String)
 
 @Serializable private data object NewChatRoute
+
+@Serializable private data class CommentsRoute(val postId: Int, val count: Int)
+
+@Serializable private data object CreatePostRoute
+
+/** Нижние вкладки — как на сайте. */
+private enum class Tab(val title: String, val icon: String) {
+    Feed("Лента", "▤"),
+    Anime("Аниме", "◉"),
+    Messenger("Мессенджер", "✉"),
+    Music("Музыка", "♪"),
+    Services("Сервисы", "▦"),
+}
 
 @Composable
 fun App() {
@@ -115,81 +143,180 @@ fun App() {
                 is SessionState.Guest -> Box(
                     Modifier.fillMaxSize().safeDrawingPadding().imePadding(),
                     contentAlignment = Alignment.Center,
-                ) { LoginScreen(s, session::login) }
+                ) { AuthScreen(s, session) }
                 is SessionState.SignedIn -> SignedIn(s.me, session::logout)
             }
         }
     }
 }
 
-/** Вошли: сокет событий включён, экраны — список диалогов и чат. */
+/** Вошли: сокет событий включён; вкладки и экраны поверх них (чат, комментарии, новая запись). */
 @Composable
 private fun SignedIn(me: Me, onLogout: () -> Unit) {
     DisposableEffect(me.id) {
         Realtime.start()
         onDispose { Realtime.stop() }
     }
+    // Общие для вкладок и экранов поверх: лента (новая запись встаёт сверху), диалоги (счётчик на вкладке)
+    val feed: FeedViewModel = viewModel { FeedViewModel() }
+    val conversations: ConversationsViewModel = viewModel { ConversationsViewModel() }
     val nav = rememberNavController()
-    NavHost(nav, startDestination = ConversationsRoute) {
-        composable<ConversationsRoute> {
-            ConversationsScreen(
-                me,
-                onOpen = { nav.navigate(ChatRoute(it.id, it.login, it.avatar)) },
+    NavHost(nav, startDestination = MainRoute) {
+        composable<MainRoute> {
+            MainTabs(
+                me = me,
+                feed = feed,
+                conversations = conversations,
+                onOpenChat = { nav.navigate(ChatRoute(it.id, it.login, it.avatar)) },
                 onNewChat = { nav.navigate(NewChatRoute) },
+                onComments = { nav.navigate(CommentsRoute(it.id, it.comments)) },
+                onCreatePost = { nav.navigate(CreatePostRoute) },
                 onLogout = onLogout,
-            )
-        }
-        composable<NewChatRoute> {
-            NewChatScreen(
-                me,
-                // Из поиска сразу в чат; «назад» из чата — к списку, не к поиску
-                onOpen = { nav.navigate(ChatRoute(it.id, it.login, it.avatar)) { popUpTo(ConversationsRoute) } },
-                onBack = { nav.popBackStack() },
             )
         }
         composable<ChatRoute> { entry ->
             val r = entry.toRoute<ChatRoute>()
             ChatScreen(me, Peer(r.id, r.login, r.avatar), onBack = { nav.popBackStack() })
         }
+        composable<NewChatRoute> {
+            NewChatScreen(
+                me,
+                // Из поиска сразу в чат; «назад» из чата — к вкладкам, не к поиску
+                onOpen = { nav.navigate(ChatRoute(it.id, it.login, it.avatar)) { popUpTo(MainRoute) } },
+                onBack = { nav.popBackStack() },
+            )
+        }
+        composable<CommentsRoute> { entry ->
+            val r = entry.toRoute<CommentsRoute>()
+            CommentsScreen(
+                me,
+                postId = r.postId,
+                initialCount = r.count,
+                onBack = { nav.popBackStack() },
+                onCount = { feed.setCommentsCount(r.postId, it) },
+            )
+        }
+        composable<CreatePostRoute> {
+            CreatePostScreen(
+                me,
+                onBack = { nav.popBackStack() },
+                onPublished = { post ->
+                    feed.prepend(post)
+                    nav.popBackStack()
+                },
+            )
+        }
     }
 }
 
 @Composable
-private fun LoginScreen(state: SessionState.Guest, onLogin: (String, String) -> Unit) {
-    var email by remember { mutableStateOf("") }
-    var pass by remember { mutableStateOf("") }
-    Column(
-        Modifier.widthIn(max = 420.dp).fillMaxWidth().padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text("AniDale", fontSize = 36.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-        Text("Вход", style = MaterialTheme.typography.titleMedium)
-        OutlinedTextField(
-            value = email,
-            onValueChange = { email = it },
-            label = { Text("Почта") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            value = pass,
-            onValueChange = { pass = it },
-            label = { Text("Пароль") },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { onLogin(email, pass) }),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        Spacer(Modifier.height(4.dp))
-        Button(
-            onClick = { onLogin(email, pass) },
-            enabled = !state.busy,
-            modifier = Modifier.fillMaxWidth().height(48.dp),
+private fun MainTabs(
+    me: Me,
+    feed: FeedViewModel,
+    conversations: ConversationsViewModel,
+    onOpenChat: (Peer) -> Unit,
+    onNewChat: () -> Unit,
+    onComments: (FeedPost) -> Unit,
+    onCreatePost: () -> Unit,
+    onLogout: () -> Unit,
+) {
+    var tab by rememberSaveable { mutableStateOf(Tab.Feed) }
+    val chats by conversations.state.collectAsStateWithLifecycle()
+    // Непрочитанные во всех диалогах, кроме приглушённых, — как счётчик на сайте
+    val unread = chats.rows.filter { !it.muted }.sumOf { it.unread }
+    Column(Modifier.fillMaxSize()) {
+        // Нижняя панель сама отступает от системной полосы навигации — экраны над ней её не учитывают
+        Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(WindowInsets.navigationBars)) {
+            when (tab) {
+                Tab.Feed -> FeedScreen(me, feed, onComments = onComments, onCreate = onCreatePost)
+                Tab.Anime -> SoonScreen("Аниме", "Каталог, релизы и просмотр серий", "$SITE_URL/anime")
+                Tab.Messenger -> ConversationsScreen(me, conversations, onOpen = onOpenChat, onNewChat = onNewChat, onLogout = onLogout)
+                Tab.Music -> SoonScreen("Музыка", "Ваша музыка и плеер в фоне", "$SITE_URL/music")
+                Tab.Services -> ServicesScreen(me, onLogout)
+            }
+        }
+        NavigationBar {
+            Tab.entries.forEach { t ->
+                NavigationBarItem(
+                    selected = tab == t,
+                    onClick = { tab = t },
+                    icon = {
+                        if (t == Tab.Messenger && unread > 0) {
+                            BadgedBox(badge = { Badge { Text(if (unread > 99) "99+" else unread.toString()) } }) { Text(t.icon, fontSize = 20.sp) }
+                        } else {
+                            Text(t.icon, fontSize = 20.sp)
+                        }
+                    },
+                    label = { Text(t.title, fontSize = 11.sp, maxLines = 1) },
+                )
+            }
+        }
+    }
+}
+
+/** Раздел, которого в приложении ещё нет: пояснение и ссылка на сайт. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SoonScreen(title: String, text: String, url: String) {
+    val uri = LocalUriHandler.current
+    Scaffold(topBar = { TopAppBar(title = { Text(title, fontWeight = FontWeight.Bold) }) }) { padding ->
+        Column(
+            Modifier.fillMaxSize().padding(padding).padding(32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (state.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text("Войти")
+            Text("Скоро в приложении", fontWeight = FontWeight.Bold, fontSize = 20.sp)
+            Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Button(onClick = { uri.openUri(url) }) { Text("Открыть на сайте") }
+        }
+    }
+}
+
+/** «Сервисы» — как шторка на сайте: остальные разделы и выход. Пока они открываются на сайте. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ServicesScreen(me: Me, onLogout: () -> Unit) {
+    val uri = LocalUriHandler.current
+    val items = buildList {
+        add("Мой профиль" to "$SITE_URL/profile/${me.id}")
+        add("Друзья" to "$SITE_URL/friends")
+        add("Сообщества" to "$SITE_URL/communities")
+        add("Закладки" to "$SITE_URL/bookmarks")
+        if (me.isAdmin) add("Админка" to "$SITE_URL/admin/anime")
+        add("Настройки" to "$SITE_URL/settings")
+    }
+    Scaffold(topBar = { TopAppBar(title = { Text("Сервисы", fontWeight = FontWeight.Bold) }) }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) { Text(me.login.take(1).uppercase(), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer) }
+                Column(Modifier.padding(start = 12.dp)) {
+                    Text(me.login, fontWeight = FontWeight.SemiBold)
+                    Text(me.email, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            if (!me.isActivated) {
+                Text(
+                    "Почта не подтверждена: читать можно, а писать посты и комментарии — после подтверждения по ссылке из письма.",
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            items.forEach { (title, url) ->
+                Row(
+                    Modifier.fillMaxWidth().clickable { uri.openUri(url) }.padding(horizontal = 24.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(title, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                    Text("на сайте ↗", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            MenuAction("Выйти", danger = true, action = onLogout)
         }
     }
 }

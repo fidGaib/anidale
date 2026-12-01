@@ -155,8 +155,7 @@ class ConversationsViewModel : ViewModel() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ConversationsScreen(me: Me, onOpen: (Peer) -> Unit, onNewChat: () -> Unit, onLogout: () -> Unit) {
-    val vm: ConversationsViewModel = viewModel { ConversationsViewModel() }
+fun ConversationsScreen(me: Me, vm: ConversationsViewModel, onOpen: (Peer) -> Unit, onNewChat: () -> Unit, onLogout: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     var menu by remember { mutableStateOf(false) }
     var showArchive by remember { mutableStateOf(false) }

@@ -1,0 +1,160 @@
+package ru.anidale.app
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.apollographql.apollo.api.Optional
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import ru.anidale.app.graphql.BookmarkPostMutation
+import ru.anidale.app.graphql.FeedQuery
+import ru.anidale.app.graphql.RemovePostMutation
+import ru.anidale.app.graphql.ReportPostMutation
+import ru.anidale.app.graphql.RepostPostMutation
+import ru.anidale.app.graphql.RetractPollVoteMutation
+import ru.anidale.app.graphql.SetLikeMutation
+import ru.anidale.app.graphql.VotePollMutation
+
+private const val FEED_PAGE = 15
+
+data class FeedState(
+    val posts: List<FeedPost> = emptyList(),
+    val loading: Boolean = true,
+    val loadingMore: Boolean = false,
+    val refreshing: Boolean = false,
+    /** Дошли до конца ленты. */
+    val end: Boolean = false,
+    val error: String? = null,
+    /** Короткое сообщение внизу: «Добавлено в закладки», «Жалоба отправлена». */
+    val notice: String? = null,
+)
+
+class FeedViewModel : ViewModel() {
+    private val _state = MutableStateFlow(FeedState())
+    val state: StateFlow<FeedState> = _state.asStateFlow()
+    private var page = 1
+
+    init {
+        load(reset = true)
+    }
+
+    fun refresh() {
+        _state.update { it.copy(refreshing = true) }
+        load(reset = true)
+    }
+
+    fun loadMore() {
+        val s = _state.value
+        if (s.loading || s.loadingMore || s.end) return
+        _state.update { it.copy(loadingMore = true) }
+        load(reset = false)
+    }
+
+    private fun load(reset: Boolean) {
+        val next = if (reset) 1 else page + 1
+        viewModelScope.launch {
+            val r = apollo.query(FeedQuery(FEED_PAGE, next)).execute()
+            val list = r.data?.getPosts?.map { it.postFields.toModel() }
+            _state.update { s ->
+                if (list == null) {
+                    s.copy(loading = false, loadingMore = false, refreshing = false, error = r.errorText())
+                } else {
+                    page = next
+                    val known = if (reset) emptySet() else s.posts.map { it.id }.toSet()
+                    s.copy(
+                        posts = (if (reset) emptyList() else s.posts) + list.filter { it.id !in known },
+                        loading = false,
+                        loadingMore = false,
+                        refreshing = false,
+                        end = list.size < FEED_PAGE,
+                        error = null,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun change(id: Int, f: (FeedPost) -> FeedPost) =
+        _state.update { s -> s.copy(posts = s.posts.map { if (it.id == id) f(it) else it }) }
+
+    /** Добавить свежий пост сверху (после публикации). */
+    fun prepend(post: FeedPost) = _state.update { s -> s.copy(posts = listOf(post) + s.posts.filter { it.id != post.id }) }
+
+    fun noticeShown() = _state.update { it.copy(notice = null) }
+
+    /** Лайк сразу на экране; если сервер не принял — возвращаем как было. */
+    fun like(post: FeedPost) {
+        val want = !post.liked
+        change(post.id) { it.copy(liked = want, likes = it.likes + if (want) 1 else -1) }
+        viewModelScope.launch {
+            val r = apollo.mutation(SetLikeMutation(post.id, want)).execute()
+            val st = r.data?.setLike
+            if (st != null) change(post.id) { it.copy(liked = st.liked, likes = st.likesCount) }
+            else change(post.id) { it.copy(liked = post.liked, likes = post.likes) }
+        }
+    }
+
+    fun bookmark(post: FeedPost) {
+        val want = !post.bookmarked
+        change(post.id) { it.copy(bookmarked = want) }
+        viewModelScope.launch {
+            val ok = apollo.mutation(BookmarkPostMutation(post.id, want)).execute().data?.bookmarkPost == true
+            if (ok) _state.update { it.copy(notice = if (want) "Добавлено в закладки" else "Убрано из закладок") }
+            else change(post.id) { it.copy(bookmarked = post.bookmarked) }
+        }
+    }
+
+    fun vote(post: FeedPost, poll: PollModel, optionIds: List<Int>) {
+        viewModelScope.launch {
+            val r = apollo.mutation(VotePollMutation(poll.id, optionIds)).execute()
+            val p = r.data?.votePoll?.pollFields?.toModel()
+            if (p != null) updatePoll(post.id, p) else _state.update { it.copy(notice = r.errorText() ?: "Голос не принят") }
+        }
+    }
+
+    fun retract(post: FeedPost, poll: PollModel) {
+        viewModelScope.launch {
+            val r = apollo.mutation(RetractPollVoteMutation(poll.id)).execute()
+            val p = r.data?.retractPollVote?.pollFields?.toModel()
+            if (p != null) updatePoll(post.id, p) else _state.update { it.copy(notice = r.errorText()) }
+        }
+    }
+
+    /** Опрос может быть и в самом посте, и в репостнутом оригинале. */
+    private fun updatePoll(postId: Int, p: PollModel) = change(postId) { post ->
+        if (post.poll?.id == p.id) post.copy(poll = p)
+        else post.copy(repostOf = post.repostOf?.let { r -> if (r.poll?.id == p.id) r.copy(poll = p) else r })
+    }
+
+    fun remove(post: FeedPost) {
+        viewModelScope.launch {
+            val r = apollo.mutation(RemovePostMutation(post.id)).execute()
+            if (r.data?.removePost == true) _state.update { s -> s.copy(posts = s.posts.filter { it.id != post.id }, notice = "Запись удалена") }
+            else _state.update { it.copy(notice = r.errorText() ?: "Не удалось удалить") }
+        }
+    }
+
+    fun report(post: FeedPost, reason: String) {
+        viewModelScope.launch {
+            val r = apollo.mutation(ReportPostMutation(post.id, reason)).execute()
+            _state.update { it.copy(notice = if (r.data?.reportPost == true) "Жалоба отправлена" else r.errorText() ?: "Не отправилось") }
+        }
+    }
+
+    fun repost(post: FeedPost, comment: String) {
+        viewModelScope.launch {
+            val r = apollo.mutation(RepostPostMutation(post.id, Optional.presentIfNotNull(comment.trim().ifBlank { null }))).execute()
+            if (r.data?.repostPost != null) {
+                change(post.id) { it.copy(reposts = it.reposts + 1) }
+                _state.update { it.copy(notice = "Репост на вашей странице") }
+            } else {
+                _state.update { it.copy(notice = r.errorText() ?: "Не получилось") }
+            }
+        }
+    }
+
+    /** После комментариев: обновить счётчик у поста. */
+    fun setCommentsCount(postId: Int, count: Int) = change(postId) { it.copy(comments = count) }
+}
