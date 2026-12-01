@@ -27,3 +27,9 @@ class PickedMedia(
  */
 @Composable
 expect fun rememberMediaPicker(onPicked: (List<PickedMedia>) -> Unit): () -> Unit
+
+/**
+ * Скачать вложение в «Загрузки» системным загрузчиком (с уведомлением и cookie сессии — файл закрытый).
+ * false — скачать не получилось.
+ */
+expect fun downloadFile(url: String, name: String): Boolean

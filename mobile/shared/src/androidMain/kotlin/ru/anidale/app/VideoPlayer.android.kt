@@ -16,7 +16,7 @@ import androidx.media3.ui.PlayerView
 
 @OptIn(UnstableApi::class)
 @Composable
-actual fun VideoPlayer(url: String, modifier: Modifier) {
+actual fun VideoPlayer(url: String, modifier: Modifier, audioOnly: Boolean) {
     val context = LocalContext.current
     // Плеер живёт, пока виден экран; сеть — общий OkHttp (cookie сессии для закрытых вложений)
     val player = remember(url) {
@@ -39,6 +39,12 @@ actual fun VideoPlayer(url: String, modifier: Modifier) {
                 useController = true
                 setShowNextButton(false)
                 setShowPreviousButton(false)
+                if (audioOnly) {
+                    // У аудио нет картинки: кнопки и перемотка видны всё время
+                    controllerShowTimeoutMs = 0
+                    controllerHideOnTouch = false
+                    showController()
+                }
             }
         },
         modifier = modifier,

@@ -48,4 +48,21 @@ class ChatModelsTest {
         assertEquals("$SITE_URL/storage/avatars/d6/d672-480.webp", avatarUrl("avatars/d6/d672"))
         assertNull(avatarUrl(""))
     }
+
+    @Test
+    fun fileSizes() {
+        assertEquals("512 Б", formatSize(512))
+        assertEquals("840 КБ", formatSize(840 * 1024))
+        assertEquals("12,5 МБ", formatSize(12 * 1024 * 1024 + 512 * 1024))
+        assertEquals("2 ГБ", formatSize(2L * 1024 * 1024 * 1024))
+    }
+
+    @Test
+    fun reactionsGroupAndSocketEvents() {
+        val groups = listOf(Reaction(1, "👍"), Reaction(2, "👍"), Reaction(2, "🔥")).grouped(myId = 1)
+        assertEquals(listOf(ReactionGroup("👍", 2, true), ReactionGroup("🔥", 1, false)), groups)
+        val data = json("""{"userA":1,"userB":2,"id":5,"reactions":[{"userId":2,"emoji":"❤️"}]}""")
+        assertEquals(listOf(Reaction(2, "❤️")), parseWsReactions(data))
+        assertEquals(listOf(3, 4), json("""{"ids":[3,4]}""").intList("ids"))
+    }
 }

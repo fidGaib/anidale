@@ -1,0 +1,187 @@
+package ru.anidale.app
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.apollographql.apollo.api.Optional
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import ru.anidale.app.graphql.DeleteMessageMutation
+import ru.anidale.app.graphql.EditMessageMutation
+import ru.anidale.app.graphql.MarkReadMutation
+import ru.anidale.app.graphql.MessagesQuery
+import ru.anidale.app.graphql.PeerReadQuery
+import ru.anidale.app.graphql.PresenceQuery
+import ru.anidale.app.graphql.ReactMessageMutation
+import ru.anidale.app.graphql.SendMessageMutation
+
+private const val PAGE = 40
+
+data class ChatState(
+    /** Новые первыми — список рисуется снизу вверх. */
+    val messages: List<ChatMessage> = emptyList(),
+    val loading: Boolean = true,
+    val loadingOlder: Boolean = false,
+    val hasMore: Boolean = true,
+    /** До какого сообщения дочитал собеседник: у своих сообщений до него — две галочки. */
+    val peerRead: Int = 0,
+    val presence: String = "",
+    val sending: Boolean = false,
+    val error: String? = null,
+)
+
+class ChatViewModel(private val myId: Int, private val peerId: Int) : ViewModel() {
+    private val _state = MutableStateFlow(ChatState())
+    val state: StateFlow<ChatState> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val r = apollo.query(MessagesQuery(peerId, Optional.Absent, PAGE)).execute()
+            val list = r.data?.getMessages?.map { it.messageFields.toChat() }
+            _state.update {
+                if (list != null) it.copy(messages = list, loading = false, hasMore = list.size == PAGE)
+                else it.copy(loading = false, error = r.errorText())
+            }
+            markRead()
+        }
+        viewModelScope.launch {
+            val read = apollo.query(PeerReadQuery(peerId)).execute().data?.getPeerRead ?: 0
+            _state.update { it.copy(peerRead = maxOf(it.peerRead, read)) }
+        }
+        viewModelScope.launch {
+            val p = apollo.query(PresenceQuery(peerId)).execute().data?.getPresence
+            val text = when {
+                p == null -> ""
+                p.online -> "в сети"
+                p.hidden -> "был(а) недавно"
+                p.lastSeenAt != null -> "был(а) ${shortTime(p.lastSeenAt)}"
+                else -> ""
+            }
+            _state.update { it.copy(presence = text) }
+        }
+        viewModelScope.launch {
+            Realtime.events.collect { e ->
+                when (e.type) {
+                    "newMessage" -> parseWsMessage(e.data)?.takeIf { it.inDialog() }?.let { m ->
+                        add(m)
+                        if (m.senderId == peerId) markRead()
+                    }
+                    "messageUpdated" -> parseWsMessage(e.data)?.takeIf { it.inDialog() }?.let(::replace)
+                    "messagesDeleted" -> {
+                        val ids = e.data.intList("ids").toSet()
+                        if (ids.isNotEmpty()) _state.update { s -> s.copy(messages = s.messages.filter { it.id !in ids }) }
+                    }
+                    "messageReactions" -> {
+                        val id = e.data.intField("id")
+                        val reactions = parseWsReactions(e.data)
+                        if (id != null && reactions != null) {
+                            _state.update { s -> s.copy(messages = s.messages.map { if (it.id == id) it.copy(reactions = reactions) else it }) }
+                        }
+                    }
+                    "messagesRead" -> if (e.data.intField("reader") == peerId) {
+                        val upTo = e.data.intField("upTo") ?: 0
+                        _state.update { it.copy(peerRead = maxOf(it.peerRead, upTo)) }
+                    }
+                    "presence" -> if (e.data.intField("userId") == peerId) {
+                        _state.update { it.copy(presence = "в сети") }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun ChatMessage.inDialog() =
+        (senderId == peerId && recipientId == myId) || (senderId == myId && recipientId == peerId)
+
+    /** Добавить новое сообщение, если его ещё нет (своё приходит и ответом, и по сокету). */
+    private fun add(m: ChatMessage) = _state.update { s ->
+        if (s.messages.any { it.id == m.id }) s else s.copy(messages = listOf(m) + s.messages)
+    }
+
+    private fun replace(m: ChatMessage) = _state.update { s ->
+        s.copy(messages = s.messages.map { if (it.id == m.id) m else it })
+    }
+
+    private fun fail(text: String?) = _state.update { it.copy(error = text) }
+
+    private fun markRead() {
+        viewModelScope.launch { apollo.mutation(MarkReadMutation(peerId)).execute() }
+    }
+
+    fun loadOlder() {
+        val s = _state.value
+        if (s.loading || s.loadingOlder || !s.hasMore) return
+        val oldest = s.messages.lastOrNull()?.id ?: return
+        _state.update { it.copy(loadingOlder = true) }
+        viewModelScope.launch {
+            val r = apollo.query(MessagesQuery(peerId, Optional.present(oldest), PAGE)).execute()
+            val older = r.data?.getMessages?.map { it.messageFields.toChat() }.orEmpty()
+            _state.update { st ->
+                val known = st.messages.map { it.id }.toSet()
+                st.copy(
+                    messages = st.messages + older.filter { it.id !in known },
+                    loadingOlder = false,
+                    hasMore = r.data != null && older.size == PAGE,
+                )
+            }
+        }
+    }
+
+    /** Текст и/или фото и видео (до 10), можно ответом на сообщение. Файлы уходят потоком в одном запросе. */
+    fun send(text: String, files: List<PickedMedia>, replyTo: Int?, onSent: () -> Unit) {
+        val clean = text.trim()
+        if ((clean.isEmpty() && files.isEmpty()) || _state.value.sending) return
+        _state.update { it.copy(sending = true, error = null) }
+        viewModelScope.launch {
+            val r = apollo.mutation(
+                SendMessageMutation(
+                    to = peerId,
+                    text = if (clean.isEmpty()) Optional.Absent else Optional.present(clean),
+                    files = if (files.isEmpty()) Optional.Absent else Optional.present(files.map { it.upload }),
+                    replyTo = Optional.presentIfNotNull(replyTo),
+                ),
+            ).execute()
+            val m = r.data?.sendMessage?.messageFields?.toChat()
+            if (m != null) {
+                add(m)
+                onSent()
+            }
+            _state.update { it.copy(sending = false, error = if (m == null) r.errorText() ?: "Не отправилось" else null) }
+        }
+    }
+
+    /** Правка своего сообщения: меняется только текст, вложения остаются. */
+    fun edit(id: Int, text: String, onDone: () -> Unit) {
+        val clean = text.trim()
+        if (clean.isEmpty() || _state.value.sending) return
+        _state.update { it.copy(sending = true, error = null) }
+        viewModelScope.launch {
+            val r = apollo.mutation(EditMessageMutation(id, clean)).execute()
+            val m = r.data?.editMessage?.messageFields?.toChat()
+            if (m != null) {
+                replace(m)
+                onDone()
+            }
+            _state.update { it.copy(sending = false, error = if (m == null) r.errorText() ?: "Не сохранилось" else null) }
+        }
+    }
+
+    /** Удалить у себя или (только своё) у обоих. */
+    fun delete(id: Int, forEveryone: Boolean) {
+        viewModelScope.launch {
+            val r = apollo.mutation(DeleteMessageMutation(id, Optional.present(forEveryone))).execute()
+            if (r.data?.deleteMessage == true) _state.update { s -> s.copy(messages = s.messages.filter { it.id != id }) }
+            else fail(r.errorText() ?: "Не удалилось")
+        }
+    }
+
+    /** Реакция; та же ещё раз — снимает её. */
+    fun react(id: Int, emoji: String) {
+        viewModelScope.launch {
+            val r = apollo.mutation(ReactMessageMutation(id, Optional.present(emoji))).execute()
+            r.data?.reactMessage?.messageFields?.toChat()?.let(::replace) ?: fail(r.errorText())
+        }
+    }
+}

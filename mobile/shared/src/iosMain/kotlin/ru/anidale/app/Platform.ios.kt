@@ -29,13 +29,16 @@ actual class PlatformSocket actual constructor(url: String, onText: (String) -> 
 
 // Плеер на iOS (AVPlayer) — вместе с проектом Xcode
 @Composable
-actual fun VideoPlayer(url: String, modifier: Modifier) {
+actual fun VideoPlayer(url: String, modifier: Modifier, audioOnly: Boolean) {
     Box(modifier, contentAlignment = Alignment.Center) { Text("Видео пока недоступно на iOS", color = Color.White) }
 }
 
 // Выбор фото на iOS (PHPickerViewController) — вместе с проектом Xcode
 @Composable
 actual fun rememberMediaPicker(onPicked: (List<PickedMedia>) -> Unit): () -> Unit = {}
+
+// Скачивание на iOS — через общий доступ (UIActivityViewController), вместе с проектом Xcode
+actual fun downloadFile(url: String, name: String): Boolean = false
 
 /** Экран приложения для iOS: подключается из Swift (iosApp) — когда будет Mac. */
 fun MainViewController(): UIViewController = ComposeUIViewController { App() }

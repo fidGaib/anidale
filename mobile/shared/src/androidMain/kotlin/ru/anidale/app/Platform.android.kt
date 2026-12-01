@@ -27,6 +27,8 @@ import java.util.concurrent.TimeUnit
 
 private lateinit var appContext: Context
 
+internal fun appContext(): Context = appContext
+
 /** Вызывается один раз из MainActivity: нужен контекст, чтобы сохранять cookie сессии. */
 fun initPlatform(context: Context) {
     appContext = context.applicationContext

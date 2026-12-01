@@ -9,6 +9,9 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.pager.HorizontalPager
@@ -40,14 +43,14 @@ import coil3.compose.AsyncImage
  * HTTP-клиент, что и API, — вложениям сообщений нужна cookie сессии). Перемотка — запросами Range.
  */
 @Composable
-expect fun VideoPlayer(url: String, modifier: Modifier = Modifier)
+expect fun VideoPlayer(url: String, modifier: Modifier = Modifier, audioOnly: Boolean = false)
 
 /** Окно на весь экран поверх приложения; «назад» закрывает его. */
 @Composable
 private fun FullScreen(onClose: () -> Unit, content: @Composable BoxScope.() -> Unit) {
     Dialog(
         onDismissRequest = onClose,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             content()
@@ -124,5 +127,24 @@ private fun ZoomableImage(url: String) {
 fun VideoViewer(url: String, onClose: () -> Unit) {
     FullScreen(onClose) {
         VideoPlayer(url, Modifier.fillMaxSize().safeDrawingPadding())
+    }
+}
+
+/** Аудио из сообщения: панель снизу с плеером (кнопки и перемотка видны всегда). */
+@Composable
+fun AudioViewer(name: String, url: String, onClose: () -> Unit) {
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { onClose() } }, contentAlignment = Alignment.BottomCenter) {
+            androidx.compose.material3.Surface(
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+                color = Color(0xFF1E1A19),
+                modifier = Modifier.fillMaxWidth().pointerInput(Unit) { detectTapGestures { } },
+            ) {
+                androidx.compose.foundation.layout.Column(Modifier.navigationBarsPadding().padding(16.dp)) {
+                    Text("♪ $name", color = Color.White, fontSize = 15.sp, maxLines = 1)
+                    VideoPlayer(url, Modifier.fillMaxWidth().height(150.dp), audioOnly = true)
+                }
+            }
+        }
     }
 }

@@ -34,7 +34,17 @@ data class ChatMessage(
     /** Краткое содержимое сообщения, на которое это ответ. */
     val replyText: String?,
     val attachments: List<ChatAttachment>,
+    /** Реакции: кто и каким эмодзи. */
+    val reactions: List<Reaction> = emptyList(),
 )
+
+data class Reaction(val userId: Int, val emoji: String)
+
+/** Реакции для показа под сообщением: эмодзи, сколько раз и есть ли среди них моя. */
+data class ReactionGroup(val emoji: String, val count: Int, val mine: Boolean)
+
+fun List<Reaction>.grouped(myId: Int): List<ReactionGroup> =
+    groupBy { it.emoji }.map { (emoji, list) -> ReactionGroup(emoji, list.size, list.any { it.userId == myId }) }
 
 /** Что показать вместо текста: «Фото», «Видео», «Аудио» или имя файла. */
 fun ChatMessage.label(): String {
@@ -61,6 +71,7 @@ fun MessageFields.toChat() = ChatMessage(
     forwardedFrom = forwardedFrom,
     replyText = replyTo?.let { it.text.ifBlank { kindLabel(it.attachmentKind) ?: it.attachmentName ?: "Вложение" } },
     attachments = attachments.map { ChatAttachment(it.id, it.kind, it.name, it.size, it.file, it.thumb, it.width, it.height) },
+    reactions = reactions.map { Reaction(it.userId, it.emoji) },
 )
 
 // ---------- Сообщение из WebSocket ----------
@@ -77,6 +88,9 @@ private data class WsAttachment(
     val width: Int = 0,
     val height: Int = 0,
 )
+
+@Serializable
+private data class WsReaction(val userId: Int = 0, val emoji: String = "")
 
 @Serializable
 private data class WsReply(
@@ -96,6 +110,7 @@ private data class WsMessage(
     val forwardedFrom: String? = null,
     val replyTo: WsReply? = null,
     val attachments: List<WsAttachment>? = null,
+    val reactions: List<WsReaction>? = null,
 )
 
 private val json = Json { ignoreUnknownKeys = true }
@@ -120,8 +135,20 @@ fun parseWsMessage(data: JsonElement): ChatMessage? = runCatching {
         attachments = m.attachments.orEmpty().map {
             ChatAttachment(it.id, it.kind, it.name, it.size, it.file, it.thumb, it.width, it.height)
         },
+        reactions = m.reactions.orEmpty().map { Reaction(it.userId, it.emoji) },
     )
 }.getOrNull()
+
+/** Реакции из события messageReactions ({"id": ..., "reactions": [...]}). */
+fun parseWsReactions(data: JsonElement): List<Reaction>? = runCatching {
+    json.decodeFromJsonElement<List<WsReaction>>(data.jsonObject["reactions"] ?: return null)
+        .map { Reaction(it.userId, it.emoji) }
+}.getOrNull()
+
+/** Список чисел из события (например, ids в messagesDeleted). */
+fun JsonElement.intList(name: String): List<Int> = runCatching {
+    json.decodeFromJsonElement<List<Int>>(jsonObject[name] ?: return emptyList())
+}.getOrDefault(emptyList())
 
 /** Число из события (например, upTo в messagesRead). */
 fun JsonElement.intField(name: String): Int? = (jsonObject[name] as? JsonPrimitive)?.content?.toIntOrNull()

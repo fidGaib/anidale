@@ -1,14 +1,22 @@
 package ru.anidale.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -24,8 +32,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -43,148 +53,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
-import com.apollographql.apollo.api.Optional
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import ru.anidale.app.graphql.MarkReadMutation
-import ru.anidale.app.graphql.MessagesQuery
-import ru.anidale.app.graphql.PeerReadQuery
-import ru.anidale.app.graphql.PresenceQuery
-import ru.anidale.app.graphql.SendMessageMutation
+import kotlinx.coroutines.delay
 
-private const val PAGE = 40
-
-data class ChatState(
-    /** Новые первыми — список рисуется снизу вверх. */
-    val messages: List<ChatMessage> = emptyList(),
-    val loading: Boolean = true,
-    val loadingOlder: Boolean = false,
-    val hasMore: Boolean = true,
-    /** До какого сообщения дочитал собеседник: у своих сообщений до него — две галочки. */
-    val peerRead: Int = 0,
-    val presence: String = "",
-    val sending: Boolean = false,
-    val error: String? = null,
-)
-
-class ChatViewModel(private val myId: Int, private val peerId: Int) : ViewModel() {
-    private val _state = MutableStateFlow(ChatState())
-    val state: StateFlow<ChatState> = _state.asStateFlow()
-
-    init {
-        viewModelScope.launch {
-            val r = apollo.query(MessagesQuery(peerId, Optional.Absent, PAGE)).execute()
-            val list = r.data?.getMessages?.map { it.messageFields.toChat() }
-            _state.update {
-                if (list != null) it.copy(messages = list, loading = false, hasMore = list.size == PAGE)
-                else it.copy(loading = false, error = r.errorText())
-            }
-            markRead()
-        }
-        viewModelScope.launch {
-            val read = apollo.query(PeerReadQuery(peerId)).execute().data?.getPeerRead ?: 0
-            _state.update { it.copy(peerRead = maxOf(it.peerRead, read)) }
-        }
-        viewModelScope.launch {
-            val p = apollo.query(PresenceQuery(peerId)).execute().data?.getPresence
-            val text = when {
-                p == null -> ""
-                p.online -> "в сети"
-                p.hidden -> "был(а) недавно"
-                p.lastSeenAt != null -> "был(а) ${shortTime(p.lastSeenAt)}"
-                else -> ""
-            }
-            _state.update { it.copy(presence = text) }
-        }
-        viewModelScope.launch {
-            Realtime.events.collect { e ->
-                when (e.type) {
-                    "newMessage" -> parseWsMessage(e.data)?.takeIf { it.inDialog() }?.let { m ->
-                        add(m)
-                        if (m.senderId == peerId) markRead()
-                    }
-                    "messageUpdated" -> parseWsMessage(e.data)?.takeIf { it.inDialog() }?.let { m ->
-                        _state.update { s -> s.copy(messages = s.messages.map { if (it.id == m.id) m else it }) }
-                    }
-                    "messagesRead" -> if (e.data.intField("reader") == peerId) {
-                        val upTo = e.data.intField("upTo") ?: 0
-                        _state.update { it.copy(peerRead = maxOf(it.peerRead, upTo)) }
-                    }
-                    "presence" -> if (e.data.intField("userId") == peerId) {
-                        _state.update { it.copy(presence = "в сети") }
-                    }
-                }
-            }
-        }
-    }
-
-    private fun ChatMessage.inDialog() =
-        (senderId == peerId && recipientId == myId) || (senderId == myId && recipientId == peerId)
-
-    /** Добавить новое сообщение, если его ещё нет (своё приходит и ответом, и по сокету). */
-    private fun add(m: ChatMessage) = _state.update { s ->
-        if (s.messages.any { it.id == m.id }) s else s.copy(messages = listOf(m) + s.messages)
-    }
-
-    private fun markRead() {
-        viewModelScope.launch { apollo.mutation(MarkReadMutation(peerId)).execute() }
-    }
-
-    fun loadOlder() {
-        val s = _state.value
-        if (s.loading || s.loadingOlder || !s.hasMore) return
-        val oldest = s.messages.lastOrNull()?.id ?: return
-        _state.update { it.copy(loadingOlder = true) }
-        viewModelScope.launch {
-            val r = apollo.query(MessagesQuery(peerId, Optional.present(oldest), PAGE)).execute()
-            val older = r.data?.getMessages?.map { it.messageFields.toChat() }.orEmpty()
-            _state.update { st ->
-                val known = st.messages.map { it.id }.toSet()
-                st.copy(
-                    messages = st.messages + older.filter { it.id !in known },
-                    loadingOlder = false,
-                    hasMore = r.data != null && older.size == PAGE,
-                )
-            }
-        }
-    }
-
-    /** Текст и/или фото и видео (до 10); файлы уходят потоком в одном запросе multipart. */
-    fun send(text: String, files: List<PickedMedia>, onSent: () -> Unit) {
-        val clean = text.trim()
-        if ((clean.isEmpty() && files.isEmpty()) || _state.value.sending) return
-        _state.update { it.copy(sending = true, error = null) }
-        viewModelScope.launch {
-            val r = apollo.mutation(
-                SendMessageMutation(
-                    to = peerId,
-                    text = if (clean.isEmpty()) Optional.Absent else Optional.present(clean),
-                    files = if (files.isEmpty()) Optional.Absent else Optional.present(files.map { it.upload }),
-                    replyTo = Optional.Absent,
-                ),
-            ).execute()
-            val m = r.data?.sendMessage?.messageFields?.toChat()
-            if (m != null) {
-                add(m)
-                onSent()
-            }
-            _state.update { it.copy(sending = false, error = if (m == null) r.errorText() ?: "Не отправилось" else null) }
-        }
-    }
-}
+/** Быстрые реакции в меню сообщения — те же, что на сайте чаще всего ставят. */
+private val QuickReactions = listOf("👍", "❤️", "😂", "😮", "😢", "🔥")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -199,11 +82,41 @@ fun ChatScreen(me: Me, peer: Peer, onBack: () -> Unit) {
         val room = MAX_ATTACHMENTS - pending.size
         pending.addAll(picked.filter { p -> pending.none { it.key == p.key } }.take(room))
     }
-    // Открытые на весь экран фото (адреса альбома и с какого начать) или видео
+    // Ответ на сообщение или правка своего — показываются над полем ввода
+    var replyTo by remember { mutableStateOf<ChatMessage?>(null) }
+    var editing by remember { mutableStateOf<ChatMessage?>(null) }
+    // Меню сообщения (долгое нажатие)
+    var menuFor by remember { mutableStateOf<ChatMessage?>(null) }
+    // Короткая подсказка внизу: «Скопировано», «Скачивается…»
+    var notice by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(notice) {
+        if (notice != null) {
+            delay(2500)
+            notice = null
+        }
+    }
+    // Открытые на весь экран фото (адреса альбома и с какого начать), видео или аудио
     var photos by remember { mutableStateOf<Pair<List<String>, Int>?>(null) }
     var video by remember { mutableStateOf<String?>(null) }
+    var audio by remember { mutableStateOf<ChatAttachment?>(null) }
     photos?.let { (urls, start) -> PhotoViewer(urls, start) { photos = null } }
     video?.let { VideoViewer(it) { video = null } }
+    audio?.let { a -> AudioViewer(a.name, storageUrl(a.file)) { audio = null } }
+
+    @Suppress("DEPRECATION")
+    val clipboard = LocalClipboardManager.current
+    menuFor?.let { m ->
+        MessageMenu(
+            m = m,
+            mine = m.senderId == me.id,
+            onDismiss = { menuFor = null },
+            onReact = { vm.react(m.id, it) },
+            onReply = { replyTo = m; editing = null },
+            onCopy = { clipboard.setText(AnnotatedString(m.text)); notice = "Скопировано" },
+            onEdit = { editing = m; replyTo = null; draft = m.text },
+            onDelete = { forEveryone -> vm.delete(m.id, forEveryone) },
+        )
+    }
 
     // Долистали почти до самых старых — подгружаем ещё
     val nearTop by remember { derivedStateOf { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 } }
@@ -251,15 +164,21 @@ fun ChatScreen(me: Me, peer: Peer, onBack: () -> Unit) {
                         reverseLayout = true,
                         modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     ) {
                         items(state.messages, key = { it.id }) { m ->
                             MessageBubble(
                                 m,
-                                mine = m.senderId == me.id,
+                                myId = me.id,
                                 read = m.id <= state.peerRead,
                                 onPhoto = { urls, i -> photos = urls to i },
                                 onVideo = { video = it },
+                                onAudio = { audio = it },
+                                onFile = { a ->
+                                    notice = if (downloadFile(storageUrl(a.file), a.name)) "Скачивается в «Загрузки»" else "Не удалось скачать"
+                                },
+                                onReact = { vm.react(m.id, it) },
+                                onMenu = { menuFor = m },
                             )
                         }
                         if (state.loadingOlder) {
@@ -267,24 +186,60 @@ fun ChatScreen(me: Me, peer: Peer, onBack: () -> Unit) {
                         }
                     }
                 }
+                notice?.let {
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.inverseSurface,
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
+                    ) { Text(it, color = MaterialTheme.colorScheme.inverseOnSurface, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+                }
             }
             state.error?.takeIf { state.messages.isNotEmpty() }?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp))
             }
-            if (pending.isNotEmpty()) PendingRow(pending, enabled = !state.sending) { pending.remove(it) }
+            replyTo?.let { r ->
+                ContextBar(if (r.senderId == me.id) "Ответ на ваше сообщение" else "Ответ ${peer.login}", r.label()) { replyTo = null }
+            }
+            editing?.let { e ->
+                ContextBar("Изменение", e.label()) { editing = null; draft = "" }
+            }
+            if (pending.isNotEmpty() && editing == null) PendingRow(pending, enabled = !state.sending) { pending.remove(it) }
             Composer(
                 text = draft,
                 onText = { draft = it },
-                hasFiles = pending.isNotEmpty(),
+                hasFiles = pending.isNotEmpty() && editing == null,
                 sending = state.sending,
+                canAttach = editing == null,
                 onAttach = pick,
             ) {
-                vm.send(draft, pending.toList()) {
-                    draft = ""
-                    pending.clear()
+                val e = editing
+                if (e != null) {
+                    vm.edit(e.id, draft) { editing = null; draft = "" }
+                } else {
+                    vm.send(draft, pending.toList(), replyTo?.id) {
+                        draft = ""
+                        pending.clear()
+                        replyTo = null
+                    }
                 }
             }
         }
+    }
+}
+
+/** Полоса над полем ввода: на что отвечаем или что правим, с крестиком «отменить». */
+@Composable
+private fun ContextBar(title: String, text: String, onCancel: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(3.dp).height(36.dp).background(MaterialTheme.colorScheme.primary))
+        Column(Modifier.weight(1f).padding(start = 8.dp)) {
+            Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+            Text(text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        IconButton(onClick = onCancel) { Text("✕", fontSize = 16.sp) }
     }
 }
 
@@ -294,6 +249,7 @@ private fun Composer(
     onText: (String) -> Unit,
     hasFiles: Boolean,
     sending: Boolean,
+    canAttach: Boolean,
     onAttach: () -> Unit,
     onSend: () -> Unit,
 ) {
@@ -302,8 +258,8 @@ private fun Composer(
         Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 4.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onAttach, enabled = !sending) {
-            Text("＋", fontSize = 26.sp, color = MaterialTheme.colorScheme.primary)
+        IconButton(onClick = onAttach, enabled = canAttach && !sending) {
+            Text("＋", fontSize = 26.sp, color = if (canAttach) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
         }
         OutlinedTextField(
             value = text,
@@ -324,7 +280,7 @@ private fun Composer(
 @Composable
 private fun PendingRow(files: List<PickedMedia>, enabled: Boolean, onRemove: (PickedMedia) -> Unit) {
     LazyRow(
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
     ) {
@@ -349,43 +305,112 @@ private fun PendingRow(files: List<PickedMedia>, enabled: Boolean, onRemove: (Pi
     }
 }
 
+/** Меню сообщения снизу: быстрые реакции и действия. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MessageMenu(
+    m: ChatMessage,
+    mine: Boolean,
+    onDismiss: () -> Unit,
+    onReact: (String) -> Unit,
+    onReply: () -> Unit,
+    onCopy: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: (forEveryone: Boolean) -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+        ) {
+            QuickReactions.forEach { e ->
+                Text(
+                    e,
+                    fontSize = 28.sp,
+                    modifier = Modifier.clip(CircleShape).clickable { onReact(e); onDismiss() }.padding(8.dp),
+                )
+            }
+        }
+        HorizontalDivider(Modifier.padding(vertical = 6.dp))
+        @Composable
+        fun Action(title: String, danger: Boolean = false, action: () -> Unit) = Text(
+            title,
+            fontSize = 16.sp,
+            color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.fillMaxWidth().clickable { action(); onDismiss() }.padding(horizontal = 24.dp, vertical = 14.dp),
+        )
+        Action("Ответить", action = onReply)
+        if (m.text.isNotBlank()) Action("Копировать текст", action = onCopy)
+        if (mine && m.text.isNotBlank()) Action("Изменить", action = onEdit)
+        Action("Удалить у себя", danger = true) { onDelete(false) }
+        if (mine) Action("Удалить у всех", danger = true) { onDelete(true) }
+        Spacer(Modifier.navigationBarsPadding().height(12.dp))
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MessageBubble(
     m: ChatMessage,
-    mine: Boolean,
+    myId: Int,
     read: Boolean,
     onPhoto: (List<String>, Int) -> Unit,
     onVideo: (String) -> Unit,
+    onAudio: (ChatAttachment) -> Unit,
+    onFile: (ChatAttachment) -> Unit,
+    onReact: (String) -> Unit,
+    onMenu: () -> Unit,
 ) {
+    val mine = m.senderId == myId
     val images = m.attachments.filter { it.kind == "image" }
-    val others = m.attachments.filter { it.kind != "image" }
+    val videos = m.attachments.filter { it.kind == "video" }
+    val audios = m.attachments.filter { it.kind == "audio" }
+    val files = m.attachments.filter { it.kind != "image" && it.kind != "video" && it.kind != "audio" }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-            modifier = Modifier.widthIn(max = 300.dp),
+            modifier = Modifier.widthIn(max = 300.dp).pointerInput(m.id) { detectTapGestures(onLongPress = { onMenu() }) },
         ) {
             Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 m.forwardedFrom?.let { Text("↪ Переслано от $it", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary) }
                 m.replyText?.let {
-                    Text(
-                        it,
-                        fontSize = 13.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.clip(RoundedCornerShape(6.dp))
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
+                    Row(
+                        Modifier.clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)),
+                    ) {
+                        Box(Modifier.width(3.dp).height(34.dp).background(MaterialTheme.colorScheme.primary))
+                        Text(
+                            it,
+                            fontSize = 13.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
                 }
-                if (images.isNotEmpty()) Album(images) { i -> onPhoto(images.map { imageUrl(it.file) }, i) }
-                others.filter { it.kind == "video" }.forEach { a -> VideoTile(a) { onVideo(storageUrl(a.file)) } }
-                others.filter { it.kind != "video" }.forEach { a ->
-                    val icon = when (a.kind) { "video" -> "▶"; "audio" -> "♪"; else -> "📎" }
-                    Text("$icon ${a.name}", maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
-                }
+                if (images.isNotEmpty()) Album(images, onMenu) { i -> onPhoto(images.map { imageUrl(it.file) }, i) }
+                videos.forEach { a -> VideoTile(a, onMenu) { onVideo(storageUrl(a.file)) } }
+                audios.forEach { a -> FileRow("♪", a, onMenu, onClick = { onAudio(a) }) }
+                files.forEach { a -> FileRow("📎", a, onMenu, onClick = { onFile(a) }) }
                 if (m.text.isNotBlank()) Text(m.text, fontSize = 15.sp)
+                if (m.reactions.isNotEmpty()) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        m.reactions.grouped(myId).forEach { g ->
+                            Text(
+                                if (g.count > 1) "${g.emoji} ${g.count}" else g.emoji,
+                                fontSize = 13.sp,
+                                modifier = Modifier.clip(RoundedCornerShape(12.dp))
+                                    .background(
+                                        if (g.mine) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
+                                    )
+                                    .clickable { onReact(g.emoji) }
+                                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                            )
+                        }
+                    }
+                }
                 Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (m.edited) Text("изменено", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(clockTime(m.date), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -396,12 +421,46 @@ private fun MessageBubble(
     }
 }
 
+/** Аудио или файл: значок, имя и размер; по нажатию — плеер или скачивание. */
+@Composable
+private fun FileRow(icon: String, a: ChatAttachment, onMenu: () -> Unit, onClick: () -> Unit) {
+    Row(
+        Modifier.widthIn(min = 200.dp).clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
+            .combinedClickable(onClick = onClick, onLongClick = onMenu).padding(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            Modifier.size(38.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
+            contentAlignment = Alignment.Center,
+        ) { Text(icon, fontSize = 18.sp, color = MaterialTheme.colorScheme.primary) }
+        Column(Modifier.widthIn(max = 200.dp)) {
+            Text(a.name, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(formatSize(a.size.toLong()), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** Размер файла для людей: «840 КБ», «12,4 МБ». */
+fun formatSize(bytes: Long): String = when {
+    bytes < 1024 -> "$bytes Б"
+    bytes < 1024 * 1024 -> "${bytes / 1024} КБ"
+    bytes < 1024L * 1024 * 1024 -> oneDecimal(bytes / (1024.0 * 1024)) + " МБ"
+    else -> oneDecimal(bytes / (1024.0 * 1024 * 1024)) + " ГБ"
+}
+
+private fun oneDecimal(v: Double): String {
+    val tenths = kotlin.math.round(v * 10).toLong()
+    return if (tenths % 10 == 0L) "${tenths / 10}" else "${tenths / 10},${tenths % 10}"
+}
+
 /**
  * Фото сообщения плиткой, как на сайте: сетка из 6 долей — два фото пополам, три — одно широкое и два,
  * четыре — 2×2, дальше ряды по три. Одно фото — в своих пропорциях.
  */
 @Composable
-private fun Album(images: List<ChatAttachment>, onOpen: (Int) -> Unit) {
+private fun Album(images: List<ChatAttachment>, onMenu: () -> Unit, onOpen: (Int) -> Unit) {
     val shape = RoundedCornerShape(10.dp)
     if (images.size == 1) {
         val a = images[0]
@@ -410,7 +469,7 @@ private fun Album(images: List<ChatAttachment>, onOpen: (Int) -> Unit) {
             model = imageUrl(a.file),
             contentDescription = a.name,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.width(260.dp).aspectRatio(ratio).clip(shape).clickable { onOpen(0) },
+            modifier = Modifier.width(260.dp).aspectRatio(ratio).clip(shape).combinedClickable(onClick = { onOpen(0) }, onLongClick = onMenu),
         )
         return
     }
@@ -433,7 +492,7 @@ private fun Album(images: List<ChatAttachment>, onOpen: (Int) -> Unit) {
                         contentDescription = images[i].name,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.weight(span.toFloat()).aspectRatio(if (span == 6) 1.6f else 1f)
-                            .clickable { onOpen(i) }
+                            .combinedClickable(onClick = { onOpen(i) }, onLongClick = onMenu)
                             .background(MaterialTheme.colorScheme.surfaceVariant),
                     )
                 }
@@ -444,10 +503,10 @@ private fun Album(images: List<ChatAttachment>, onOpen: (Int) -> Unit) {
 
 /** Видео в сообщении: тёмная плашка с кнопкой «играть»; по нажатию — плеер на весь экран. */
 @Composable
-private fun VideoTile(a: ChatAttachment, onClick: () -> Unit) {
+private fun VideoTile(a: ChatAttachment, onMenu: () -> Unit, onClick: () -> Unit) {
     Box(
         Modifier.width(260.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFF1B1B1B)).clickable(onClick = onClick),
+            .background(Color(0xFF1B1B1B)).combinedClickable(onClick = onClick, onLongClick = onMenu),
         contentAlignment = Alignment.Center,
     ) {
         Box(

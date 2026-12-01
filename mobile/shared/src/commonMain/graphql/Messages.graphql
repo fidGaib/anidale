@@ -26,6 +26,10 @@ fragment MessageFields on Message {
     width
     height
   }
+  reactions {
+    userId
+    emoji
+  }
 }
 
 query Conversations {
@@ -70,5 +74,21 @@ query Presence($userId: Int!) {
     online
     lastSeenAt
     hidden
+  }
+}
+
+mutation EditMessage($id: Int!, $text: String!) {
+  editMessage(id: $id, text: $text) {
+    ...MessageFields
+  }
+}
+
+mutation DeleteMessage($id: Int!, $forEveryone: Boolean) {
+  deleteMessage(id: $id, forEveryone: $forEveryone)
+}
+
+mutation ReactMessage($id: Int!, $emoji: String) {
+  reactMessage(id: $id, emoji: $emoji) {
+    ...MessageFields
   }
 }

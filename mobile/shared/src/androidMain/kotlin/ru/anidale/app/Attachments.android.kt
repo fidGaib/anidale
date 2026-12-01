@@ -1,8 +1,11 @@
 package ru.anidale.app
 
+import android.app.DownloadManager
 import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -10,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import com.apollographql.apollo.api.Upload
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okio.BufferedSink
 import okio.source
 
@@ -50,3 +54,22 @@ private class UriUpload(
         input.source().use { sink.writeAll(it) }
     }
 }
+
+actual fun downloadFile(url: String, name: String): Boolean = runCatching {
+    val context = appContext()
+    val httpUrl = url.toHttpUrlOrNull() ?: return false
+    // Вложения сообщений отдаются только участникам диалога: передаём cookie сессии загрузчику
+    val cookie = sharedOkHttp.cookieJar.loadForRequest(httpUrl).joinToString("; ") { "${it.name}=${it.value}" }
+    val request = DownloadManager.Request(Uri.parse(url))
+        .setTitle(name)
+        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+        .addRequestHeader("Cookie", cookie)
+    // До Android 10 в общие «Загрузки» без разрешения не писать — тогда в папку приложения
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
+    } else {
+        request.setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, name)
+    }
+    (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+    true
+}.getOrDefault(false)
