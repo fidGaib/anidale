@@ -4,11 +4,14 @@ package mail
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/tls"
+	"encoding/hex"
 	"fmt"
 	"html"
 	"log/slog"
 	"mime"
+	"mime/quotedprintable"
 	"net"
 	"net/smtp"
 	"net/url"
@@ -78,14 +81,34 @@ func (m *Mailer) send(ctx context.Context, to, subject, body, link string) error
 	}
 
 	boundary := fmt.Sprintf("anidale-%d", time.Now().UnixNano())
+	domain := "localhost"
+	if i := strings.LastIndex(fromAddr, "@"); i >= 0 {
+		domain = fromAddr[i+1:]
+	}
+	var id [16]byte
+	_, _ = rand.Read(id[:])
 	var msg strings.Builder
 	msg.WriteString("From: " + from + "\r\n")
 	msg.WriteString("To: " + to + "\r\n")
 	msg.WriteString("Subject: " + mime.QEncoding.Encode("utf-8", subject) + "\r\n")
+	// Обычные заголовки письма: без даты и Message-ID почтовики считают письмо похожим на массовое.
+	// Auto-Submitted — письмо служебное (подтверждение, сброс пароля), а не рассылка; автоответчики на него молчат.
+	msg.WriteString("Date: " + time.Now().Format(time.RFC1123Z) + "\r\n")
+	msg.WriteString("Message-ID: <" + hex.EncodeToString(id[:]) + "@" + domain + ">\r\n")
+	msg.WriteString("Auto-Submitted: auto-generated\r\n")
+	msg.WriteString("X-Auto-Response-Suppress: All\r\n")
 	msg.WriteString("MIME-Version: 1.0\r\n")
 	msg.WriteString("Content-Type: multipart/alternative; boundary=" + boundary + "\r\n\r\n")
-	msg.WriteString("--" + boundary + "\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n" + subject + "\r\n\r\n" + link + "\r\n")
-	msg.WriteString("--" + boundary + "\r\nContent-Type: text/html; charset=utf-8\r\n\r\n" + body + "\r\n")
+	// Текст в UTF-8 кодируется quoted-printable: письмо остаётся 7-битным, как требует SMTP без расширений
+	part := func(contentType, text string) {
+		msg.WriteString("--" + boundary + "\r\nContent-Type: " + contentType + "; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n")
+		w := quotedprintable.NewWriter(&msg)
+		_, _ = w.Write([]byte(text))
+		_ = w.Close()
+		msg.WriteString("\r\n")
+	}
+	part("text/plain", subject+"\r\n\r\n"+link)
+	part("text/html", body)
 	msg.WriteString("--" + boundary + "--\r\n")
 
 	addr := net.JoinHostPort(m.cfg.Host, strconv.Itoa(m.cfg.Port))
