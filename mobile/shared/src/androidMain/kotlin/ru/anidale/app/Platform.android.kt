@@ -2,12 +2,28 @@ package ru.anidale.app
 
 import android.content.Context
 import android.content.SharedPreferences
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.crossfade
+import coil3.svg.SvgDecoder
 import com.apollographql.apollo.network.http.DefaultHttpEngine
 import com.apollographql.apollo.network.http.HttpEngine
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import java.util.concurrent.TimeUnit
 
 private lateinit var appContext: Context
 
@@ -16,9 +32,72 @@ fun initPlatform(context: Context) {
     appContext = context.applicationContext
 }
 
-// Клиент создаётся лениво, при первом запросе (не в главном потоке)
-actual fun platformHttpEngine(): HttpEngine =
-    DefaultHttpEngine { OkHttpClient.Builder().cookieJar(PersistentCookieJar(appContext)).build() }
+/**
+ * Один HTTP-клиент на всё приложение: GraphQL, картинки и сокет делят соединения и cookie сессии.
+ * Создаётся при первом обращении (не в главном потоке).
+ */
+private val okHttp: OkHttpClient by lazy {
+    OkHttpClient.Builder()
+        .cookieJar(PersistentCookieJar(appContext))
+        .pingInterval(25, TimeUnit.SECONDS)
+        .build()
+}
+
+actual fun platformHttpEngine(): HttpEngine = DefaultHttpEngine { okHttp }
+
+actual fun platformImageLoader(context: PlatformContext): ImageLoader =
+    ImageLoader.Builder(context)
+        .components {
+            add(OkHttpNetworkFetcherFactory(callFactory = { okHttp }))
+            add(SvgDecoder.Factory())
+        }
+        .crossfade(true)
+        .build()
+
+/** WebSocket на OkHttp: при обрыве переподключается через 1, 2, 4… секунды (не дольше 15). */
+actual class PlatformSocket actual constructor(private val url: String, private val onText: (String) -> Unit) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var ws: WebSocket? = null
+    private var retry: Job? = null
+    private var attempt = 0
+    @Volatile private var stopped = false
+
+    actual fun start() {
+        stopped = false
+        connect()
+    }
+
+    private fun connect() {
+        if (stopped) return
+        ws = okHttp.newWebSocket(Request.Builder().url(url).build(), object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                attempt = 0
+            }
+
+            override fun onMessage(webSocket: WebSocket, text: String) = onText(text)
+
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = scheduleRetry(webSocket)
+
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = scheduleRetry(webSocket)
+        })
+    }
+
+    private fun scheduleRetry(from: WebSocket) {
+        if (stopped || from !== ws) return
+        val wait = minOf(1000L shl minOf(attempt++, 4), 15_000L)
+        retry = scope.launch {
+            delay(wait)
+            connect()
+        }
+    }
+
+    actual fun stop() {
+        stopped = true
+        retry?.cancel()
+        ws?.close(1000, null)
+        ws = null
+    }
+}
 
 /**
  * Cookie сайта (refreshToken, accessToken), сохранённые между запусками приложения — как в браузере.

@@ -14,6 +14,9 @@ const val SITE_URL = "https://anidale.ru"
  */
 expect fun platformHttpEngine(): HttpEngine
 
+/** Загрузчик картинок (Coil) с тем же HTTP-клиентом: вложениям сообщений нужна cookie сессии. */
+expect fun platformImageLoader(context: coil3.PlatformContext): coil3.ImageLoader
+
 val apollo: ApolloClient by lazy {
     ApolloClient.Builder()
         .serverUrl("$SITE_URL/graphql")

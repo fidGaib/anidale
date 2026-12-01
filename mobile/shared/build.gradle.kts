@@ -4,14 +4,22 @@ plugins {
     alias(libs.plugins.androidKmpLibrary)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
+    alias(libs.plugins.kotlinSerialization)
     alias(libs.plugins.apollo)
 }
 
 kotlin {
+    compilerOptions {
+        // expect/actual-классы (PlatformSocket) — пока Beta в Kotlin
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
+
     android {
         namespace = "ru.anidale.shared"
         compileSdk = libs.versions.android.compileSdk.get().toInt()
         minSdk = libs.versions.android.minSdk.get().toInt()
+        // Тесты общего кода запускаются на компьютере (JVM), без эмулятора
+        withHostTest {}
     }
 
     // iOS собирается только на Mac; на Windows эти цели пропускаются
@@ -31,9 +39,18 @@ kotlin {
             implementation(libs.androidx.lifecycle.viewmodel.compose)
             implementation(libs.apollo.runtime)
             implementation(libs.kotlinx.coroutines.core)
+            implementation(libs.kotlinx.serialization.json)
+            implementation(libs.kotlinx.datetime)
+            implementation(libs.coil.compose)
+            implementation(libs.coil.svg)
+            implementation(libs.navigation.compose)
+        }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
         }
         androidMain.dependencies {
             implementation(libs.okhttp)
+            implementation(libs.coil.network.okhttp)
         }
     }
 }
@@ -44,5 +61,7 @@ apollo {
         packageName.set("ru.anidale.app.graphql")
         schemaFiles.from(fileTree("../../server-go/graph/schema") { include("*.graphqls") })
         mapScalarToUpload("File")
+        // Date — миллисекунды числом
+        mapScalar("Date", "kotlin.Long", "com.apollographql.apollo.api.LongAdapter")
     }
 }

@@ -1,0 +1,74 @@
+# Мессенджер: диалоги, сообщения, отправка, прочтение.
+
+fragment MessageFields on Message {
+  id
+  text
+  date
+  senderId
+  recipientId
+  editedAt
+  forwardedFrom
+  replyToId
+  replyTo {
+    id
+    senderId
+    text
+    attachmentKind
+    attachmentName
+  }
+  attachments {
+    id
+    kind
+    name
+    size
+    file
+    thumb
+    width
+    height
+  }
+}
+
+query Conversations {
+  getConversations {
+    muted
+    archived
+    pinned
+    unread
+    user {
+      id
+      login
+      avatar
+    }
+    lastMessage {
+      ...MessageFields
+    }
+  }
+}
+
+query Messages($userId: Int!, $beforeId: Int, $limit: Int!) {
+  getMessages(userId: $userId, beforeId: $beforeId, limit: $limit) {
+    ...MessageFields
+  }
+}
+
+mutation SendMessage($to: Int!, $text: String, $files: [File!], $replyTo: Int) {
+  sendMessage(to: $to, text: $text, files: $files, replyTo: $replyTo) {
+    ...MessageFields
+  }
+}
+
+mutation MarkRead($userId: Int!) {
+  markRead(userId: $userId)
+}
+
+query PeerRead($userId: Int!) {
+  getPeerRead(userId: $userId)
+}
+
+query Presence($userId: Int!) {
+  getPresence(userId: $userId) {
+    online
+    lastSeenAt
+    hidden
+  }
+}

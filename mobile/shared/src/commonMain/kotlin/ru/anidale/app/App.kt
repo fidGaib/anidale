@@ -18,13 +18,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,25 +40,57 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import coil3.compose.setSingletonImageLoaderFactory
+import kotlinx.serialization.Serializable
 
 // Цвета сайта: тёплый красно-коричневый акцент, как на обложке профиля
 private val Accent = Color(0xFFB2452F)
 private val LightColors = lightColorScheme(primary = Accent, secondary = Color(0xFFE7925A))
 private val DarkColors = darkColorScheme(primary = Color(0xFFE7925A), secondary = Accent)
 
+@Serializable private data object ConversationsRoute
+
+@Serializable private data class ChatRoute(val id: Int, val login: String, val avatar: String)
+
 @Composable
 fun App() {
+    // Картинки грузятся тем же HTTP-клиентом, что и API (с cookie сессии)
+    setSingletonImageLoaderFactory { context -> platformImageLoader(context) }
     MaterialTheme(colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors) {
         Surface(Modifier.fillMaxSize()) {
             val session: SessionViewModel = viewModel { SessionViewModel() }
             val state by session.state.collectAsStateWithLifecycle()
-            Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), contentAlignment = Alignment.Center) {
-                when (val s = state) {
-                    SessionState.Checking -> CircularProgressIndicator()
-                    is SessionState.Guest -> LoginScreen(s, session::login)
-                    is SessionState.SignedIn -> HomeScreen(s.me, session::logout)
-                }
+            when (val s = state) {
+                SessionState.Checking -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                is SessionState.Guest -> Box(
+                    Modifier.fillMaxSize().safeDrawingPadding().imePadding(),
+                    contentAlignment = Alignment.Center,
+                ) { LoginScreen(s, session::login) }
+                is SessionState.SignedIn -> SignedIn(s.me, session::logout)
             }
+        }
+    }
+}
+
+/** Вошли: сокет событий включён, экраны — список диалогов и чат. */
+@Composable
+private fun SignedIn(me: Me, onLogout: () -> Unit) {
+    DisposableEffect(me.id) {
+        Realtime.start()
+        onDispose { Realtime.stop() }
+    }
+    val nav = rememberNavController()
+    NavHost(nav, startDestination = ConversationsRoute) {
+        composable<ConversationsRoute> {
+            ConversationsScreen(me, onOpen = { nav.navigate(ChatRoute(it.id, it.login, it.avatar)) }, onLogout = onLogout)
+        }
+        composable<ChatRoute> { entry ->
+            val r = entry.toRoute<ChatRoute>()
+            ChatScreen(me, Peer(r.id, r.login, r.avatar), onBack = { nav.popBackStack() })
         }
     }
 }
@@ -100,20 +132,5 @@ private fun LoginScreen(state: SessionState.Guest, onLogin: (String, String) -> 
         ) {
             if (state.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text("Войти")
         }
-    }
-}
-
-@Composable
-private fun HomeScreen(me: Me, onLogout: () -> Unit) {
-    Column(
-        Modifier.padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text("Привет, ${me.login}!", fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text(me.email, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (me.isAdmin) Text("Администратор", color = MaterialTheme.colorScheme.primary)
-        if (!me.isActivated) Text("Почта не подтверждена", color = MaterialTheme.colorScheme.error)
-        OutlinedButton(onClick = onLogout) { Text("Выйти") }
     }
 }
