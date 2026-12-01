@@ -166,6 +166,8 @@ private val DarkColors = darkColorScheme(
 
 @Serializable private data object SearchRoute
 
+@Serializable private data object ReportsRoute
+
 @Serializable private data class TagRoute(val tag: String)
 
 @Serializable private data class PostRoute(val id: Int)
@@ -191,6 +193,14 @@ fun App() {
         Surface(Modifier.fillMaxSize()) {
             val session: SessionViewModel = viewModel { SessionViewModel() }
             val state by session.state.collectAsStateWithLifecycle()
+            // Ссылка из письма (подтверждение почты, новый пароль) — и до входа, и после
+            val link by Push.opened.collectAsStateWithLifecycle()
+            link?.takeIf { it["kind"] == "link" }?.let { d ->
+                EmailLinkDialog(d["path"].orEmpty(), d["token"].orEmpty()) { verified ->
+                    Push.consumed()
+                    if (verified) session.reload()
+                }
+            }
             when (val s = state) {
                 SessionState.Checking -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 is SessionState.Guest -> Box(
@@ -272,6 +282,7 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
     val pushed by Push.opened.collectAsStateWithLifecycle()
     LaunchedEffect(pushed) {
         val d = pushed ?: return@LaunchedEffect
+        if (d["kind"] == "link") return@LaunchedEffect
         Push.consumed()
         when (d["kind"]) {
             "message" -> d["peerId"]?.toIntOrNull()?.let { nav.navigate(ChatRoute(it, d["login"].orEmpty(), d["avatar"].orEmpty())) }
@@ -307,11 +318,13 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
                         "lists" -> nav.navigate(AnimeListsRoute(me.id))
                         "videos" -> nav.navigate(VideosRoute(null))
                         "search" -> nav.navigate(SearchRoute)
+                        "reports" -> nav.navigate(ReportsRoute)
                     }
                 },
                 onLogout = onLogout,
             )
         }
+        composable<ReportsRoute> { ReportsScreen(onBack = { nav.popBackStack() }, onProfile = { nav.navigate(ProfileRoute(it)) }) }
         composable<SearchRoute> {
             SearchScreen(
                 me,
@@ -569,6 +582,7 @@ private fun ServicesScreen(me: Me, onProfile: () -> Unit, onFriends: () -> Unit,
             MenuAction("Закладки") { onOpen("bookmarks") }
             MenuAction("Списки аниме") { onOpen("lists") }
             MenuAction("Настройки") { onOpen("settings") }
+            if (me.isAdmin) MenuAction("Жалобы на записи") { onOpen("reports") }
             items.forEach { (title, url) ->
                 Row(
                     Modifier.fillMaxWidth().clickable { uri.openUri(url) }.padding(horizontal = 24.dp, vertical = 14.dp),

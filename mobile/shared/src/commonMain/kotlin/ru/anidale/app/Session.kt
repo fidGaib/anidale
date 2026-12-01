@@ -33,6 +33,11 @@ class SessionViewModel : ViewModel() {
     }
 
     /** Сессия из cookie, сохранённых с прошлого входа. */
+    /** Перечитать сессию (например, после подтверждения почты по ссылке). */
+    fun reload() {
+        viewModelScope.launch { restore() }
+    }
+
     private suspend fun restore() {
         val r = apollo.query(MeQuery()).execute()
         val user = r.data?.refresh

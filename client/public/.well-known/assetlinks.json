@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "ru.anidale.app",
+      "sha256_cert_fingerprints": [
+        "BD:B5:BE:8D:54:DA:94:D9:CB:A2:E4:66:40:BF:3C:61:E7:57:72:BC:4F:9E:3D:A6:8E:49:92:9D:7D:37:0E:64"
+      ]
+    }
+  }
+]

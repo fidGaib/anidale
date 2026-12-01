@@ -241,3 +241,17 @@ query Search($query: String!, $type: String, $limit: Int!, $page: Int!) {
     communitiesTotal
   }
 }
+
+query ReportedPosts($limit: Int, $offset: Int) {
+  reportedPosts(limit: $limit, offset: $offset) {
+    post { ...PostFields }
+    reasons { reason count }
+    reportsCount
+    lastReportAt
+  }
+  openReportsCount
+}
+
+mutation ResolvePostReports($postId: Int!, $remove: Boolean!) {
+  resolvePostReports(postId: $postId, remove: $remove)
+}

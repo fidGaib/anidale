@@ -35,3 +35,11 @@ mutation Registration($email: String!, $pass: String!, $pass2: String!, $consent
 mutation RequestPasswordReset($email: String!) {
   requestPasswordReset(email: $email)
 }
+
+mutation VerifyEmail($token: String!) {
+  verifyEmail(token: $token)
+}
+
+mutation ResetPassword($token: String!, $pass: String!, $pass2: String!) {
+  resetPassword(token: $token, pass: $pass, pass2: $pass2)
+}

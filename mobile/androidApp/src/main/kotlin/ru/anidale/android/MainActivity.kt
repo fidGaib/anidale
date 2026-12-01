@@ -26,6 +26,13 @@ class MainActivity : ComponentActivity() {
 
     /** Данные нажатого уведомления (свои и от Firebase — ключи в extras) — экрану для перехода. */
     private fun openPush(intent: Intent?) {
+        // Ссылка из письма: https://anidale.ru/verify-email?token=… или /reset-password?token=…
+        val uri = intent?.data
+        if (uri != null && uri.host == "anidale.ru") {
+            val token = uri.getQueryParameter("token").orEmpty()
+            if (token.isNotEmpty()) Push.open(mapOf("kind" to "link", "path" to uri.path.orEmpty(), "token" to token))
+            return
+        }
         val extras = intent?.extras ?: return
         val data = extras.keySet().mapNotNull { k -> extras.getString(k)?.let { k to it } }.toMap()
         Push.open(data)
