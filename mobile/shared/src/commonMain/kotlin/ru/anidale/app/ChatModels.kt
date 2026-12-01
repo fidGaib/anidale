@@ -152,3 +152,12 @@ fun JsonElement.intList(name: String): List<Int> = runCatching {
 
 /** Число из события (например, upTo в messagesRead). */
 fun JsonElement.intField(name: String): Int? = (jsonObject[name] as? JsonPrimitive)?.content?.toIntOrNull()
+
+/** Да/нет из события (например, online в presence). */
+fun JsonElement.boolField(name: String): Boolean? = (jsonObject[name] as? JsonPrimitive)?.content?.toBooleanStrictOrNull()
+
+/** Время из события: строка ISO или миллисекунды; null — нет или не разобрать. */
+fun JsonElement.millisField(name: String): Long? = runCatching {
+    val v = jsonObject[name] ?: return null
+    if (v is kotlinx.serialization.json.JsonNull) null else v.toMillis()
+}.getOrNull()

@@ -137,11 +137,12 @@ fun ChatScreen(me: Me, peer: Peer, onBack: () -> Unit) {
                         Avatar(peer.avatar, 38.dp)
                         Column {
                             Text(peer.login, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (state.presence.isNotEmpty()) {
+                            val status = if (state.typing) "печатает…" else state.presence
+                            if (status.isNotEmpty()) {
                                 Text(
-                                    state.presence,
+                                    status,
                                     fontSize = 12.sp,
-                                    color = if (state.presence == "в сети") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (state.typing || status == "в сети") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
@@ -206,7 +207,10 @@ fun ChatScreen(me: Me, peer: Peer, onBack: () -> Unit) {
             if (pending.isNotEmpty() && editing == null) PendingRow(pending, enabled = !state.sending) { pending.remove(it) }
             Composer(
                 text = draft,
-                onText = { draft = it },
+                onText = {
+                    if (it.length > draft.length && editing == null) vm.onTyping()
+                    draft = it
+                },
                 hasFiles = pending.isNotEmpty() && editing == null,
                 sending = state.sending,
                 canAttach = editing == null,

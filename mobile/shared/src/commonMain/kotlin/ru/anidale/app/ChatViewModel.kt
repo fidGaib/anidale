@@ -3,6 +3,8 @@ package ru.anidale.app
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.apollographql.apollo.api.Optional
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,6 +30,8 @@ data class ChatState(
     /** До какого сообщения дочитал собеседник: у своих сообщений до него — две галочки. */
     val peerRead: Int = 0,
     val presence: String = "",
+    /** Собеседник набирает сообщение. */
+    val typing: Boolean = false,
     val sending: Boolean = false,
     val error: String? = null,
 )
@@ -36,7 +40,12 @@ class ChatViewModel(private val myId: Int, private val peerId: Int) : ViewModel(
     private val _state = MutableStateFlow(ChatState())
     val state: StateFlow<ChatState> = _state.asStateFlow()
 
+    private var typingReset: Job? = null
+    private var lastTypingSent = 0L
+
     init {
+        // Живое «в сети» собеседника, пока открыт чат
+        Realtime.watch(peerId)
         viewModelScope.launch {
             val r = apollo.query(MessagesQuery(peerId, Optional.Absent, PAGE)).execute()
             val list = r.data?.getMessages?.map { it.messageFields.toChat() }
@@ -66,7 +75,19 @@ class ChatViewModel(private val myId: Int, private val peerId: Int) : ViewModel(
                 when (e.type) {
                     "newMessage" -> parseWsMessage(e.data)?.takeIf { it.inDialog() }?.let { m ->
                         add(m)
-                        if (m.senderId == peerId) markRead()
+                        if (m.senderId == peerId) {
+                            markRead()
+                            _state.update { it.copy(typing = false) }
+                        }
+                    }
+                    "typing" -> if (e.data.intField("from") == peerId) {
+                        _state.update { it.copy(typing = true) }
+                        // Сайт шлёт «печатает» раз в несколько секунд, пока человек набирает
+                        typingReset?.cancel()
+                        typingReset = viewModelScope.launch {
+                            delay(5000)
+                            _state.update { it.copy(typing = false) }
+                        }
                     }
                     "messageUpdated" -> parseWsMessage(e.data)?.takeIf { it.inDialog() }?.let(::replace)
                     "messagesDeleted" -> {
@@ -85,11 +106,30 @@ class ChatViewModel(private val myId: Int, private val peerId: Int) : ViewModel(
                         _state.update { it.copy(peerRead = maxOf(it.peerRead, upTo)) }
                     }
                     "presence" -> if (e.data.intField("userId") == peerId) {
-                        _state.update { it.copy(presence = "в сети") }
+                        val online = e.data.boolField("online") == true
+                        val seen = e.data.millisField("lastSeenAt")
+                        val text = when {
+                            online -> "в сети"
+                            seen != null -> "был(а) ${shortTime(seen)}"
+                            else -> "был(а) недавно"
+                        }
+                        _state.update { it.copy(presence = text) }
                     }
                 }
             }
         }
+    }
+
+    override fun onCleared() {
+        Realtime.watch(null)
+    }
+
+    /** Набираем текст: сообщаем собеседнику не чаще раза в 3 секунды. */
+    fun onTyping() {
+        val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
+        if (now - lastTypingSent < 3000) return
+        lastTypingSent = now
+        Realtime.typing(peerId)
     }
 
     private fun ChatMessage.inDialog() =

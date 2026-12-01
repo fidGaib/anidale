@@ -63,8 +63,13 @@ private val LightColors = lightColorScheme(
     onSurface = Color(0xFF221A18),
     surfaceVariant = Color(0xFFF1E9E7),
     onSurfaceVariant = Color(0xFF6B5E5B),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFFBF5F3),
     surfaceContainer = Color(0xFFF7F1EF),
     surfaceContainerHigh = Color(0xFFF1EBE9),
+    surfaceContainerHighest = Color(0xFFEBE4E2),
+    inverseSurface = Color(0xFF382F2D),
+    inverseOnSurface = Color(0xFFFBEEEB),
     outline = Color(0xFF9C8D8A),
     outlineVariant = Color(0xFFDCCFCC),
 )
@@ -80,8 +85,13 @@ private val DarkColors = darkColorScheme(
     onSurface = Color(0xFFEDE0DD),
     surfaceVariant = Color(0xFF2C2321),
     onSurfaceVariant = Color(0xFFC9BBB8),
+    surfaceContainerLowest = Color(0xFF120D0C),
+    surfaceContainerLow = Color(0xFF1E1716),
     surfaceContainer = Color(0xFF221B1A),
     surfaceContainerHigh = Color(0xFF2C2524),
+    surfaceContainerHighest = Color(0xFF372F2E),
+    inverseSurface = Color(0xFFEDE0DD),
+    inverseOnSurface = Color(0xFF382F2D),
     outline = Color(0xFF948683),
     outlineVariant = Color(0xFF4A3F3D),
 )
@@ -89,6 +99,8 @@ private val DarkColors = darkColorScheme(
 @Serializable private data object ConversationsRoute
 
 @Serializable private data class ChatRoute(val id: Int, val login: String, val avatar: String)
+
+@Serializable private data object NewChatRoute
 
 @Composable
 fun App() {
@@ -120,7 +132,20 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
     val nav = rememberNavController()
     NavHost(nav, startDestination = ConversationsRoute) {
         composable<ConversationsRoute> {
-            ConversationsScreen(me, onOpen = { nav.navigate(ChatRoute(it.id, it.login, it.avatar)) }, onLogout = onLogout)
+            ConversationsScreen(
+                me,
+                onOpen = { nav.navigate(ChatRoute(it.id, it.login, it.avatar)) },
+                onNewChat = { nav.navigate(NewChatRoute) },
+                onLogout = onLogout,
+            )
+        }
+        composable<NewChatRoute> {
+            NewChatScreen(
+                me,
+                // Из поиска сразу в чат; «назад» из чата — к списку, не к поиску
+                onOpen = { nav.navigate(ChatRoute(it.id, it.login, it.avatar)) { popUpTo(ConversationsRoute) } },
+                onBack = { nav.popBackStack() },
+            )
         }
         composable<ChatRoute> { entry ->
             val r = entry.toRoute<ChatRoute>()

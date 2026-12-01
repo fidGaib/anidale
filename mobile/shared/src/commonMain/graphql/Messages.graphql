@@ -92,3 +92,21 @@ mutation ReactMessage($id: Int!, $emoji: String) {
     ...MessageFields
   }
 }
+
+mutation SetConversationSettings($userId: Int!, $muted: Boolean, $archived: Boolean, $pinned: Boolean) {
+  setConversationSettings(userId: $userId, muted: $muted, archived: $archived, pinned: $pinned)
+}
+
+mutation DeleteConversation($userId: Int!, $forEveryone: Boolean) {
+  deleteConversation(userId: $userId, forEveryone: $forEveryone)
+}
+
+# Поиск людей для нового диалога
+query SearchUsers($search: String, $limit: Int) {
+  getUsers(search: $search, limit: $limit) {
+    id
+    login
+    avatar
+    isDeleted
+  }
+}

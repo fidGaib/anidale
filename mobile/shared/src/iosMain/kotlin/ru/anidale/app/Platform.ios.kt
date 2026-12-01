@@ -22,9 +22,10 @@ actual fun platformImageLoader(context: PlatformContext): ImageLoader =
     ImageLoader.Builder(context).components { add(SvgDecoder.Factory()) }.build()
 
 // Сокет на iOS (NSURLSessionWebSocketTask) — вместе с проектом Xcode; пока новые сообщения видны после обновления
-actual class PlatformSocket actual constructor(url: String, onText: (String) -> Unit) {
+actual class PlatformSocket actual constructor(url: String, onOpen: () -> Unit, onText: (String) -> Unit) {
     actual fun start() = Unit
     actual fun stop() = Unit
+    actual fun send(text: String) = Unit
 }
 
 // Плеер на iOS (AVPlayer) — вместе с проектом Xcode

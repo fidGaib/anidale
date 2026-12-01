@@ -60,7 +60,11 @@ actual fun platformImageLoader(context: PlatformContext): ImageLoader =
         .build()
 
 /** WebSocket на OkHttp: при обрыве переподключается через 1, 2, 4… секунды (не дольше 15). */
-actual class PlatformSocket actual constructor(private val url: String, private val onText: (String) -> Unit) {
+actual class PlatformSocket actual constructor(
+    private val url: String,
+    private val onOpen: () -> Unit,
+    private val onText: (String) -> Unit,
+) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var ws: WebSocket? = null
     private var retry: Job? = null
@@ -77,6 +81,8 @@ actual class PlatformSocket actual constructor(private val url: String, private 
         ws = sharedOkHttp.newWebSocket(Request.Builder().url(url).build(), object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 attempt = 0
+                ws = webSocket // newWebSocket мог ещё не вернуться
+                onOpen()
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) = onText(text)
@@ -94,6 +100,10 @@ actual class PlatformSocket actual constructor(private val url: String, private 
             delay(wait)
             connect()
         }
+    }
+
+    actual fun send(text: String) {
+        ws?.send(text)
     }
 
     actual fun stop() {
