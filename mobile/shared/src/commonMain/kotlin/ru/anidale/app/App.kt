@@ -34,6 +34,8 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -138,6 +140,30 @@ private val DarkColors = darkColorScheme(
 
 @Serializable private data object NotificationSettingsRoute
 
+@Serializable private data object CommunitiesRoute
+
+@Serializable private data class CommunityRoute(val id: Int)
+
+@Serializable private data object CreateCommunityRoute
+
+@Serializable private data class EditCommunityRoute(val id: Int)
+
+@Serializable private data class TopicRoute(val id: Int)
+
+@Serializable private data class SuggestedRoute(val id: Int)
+
+@Serializable private data class RequestsRoute(val id: Int)
+
+@Serializable private data class CommunityPostRoute(val communityId: Int, val publish: Boolean)
+
+@Serializable private data class ArticleRoute(val id: Int)
+
+@Serializable private data object BookmarksRoute
+
+@Serializable private data object SettingsRoute
+
+@Serializable private data class SettingsPageRoute(val page: String)
+
 /** Нижние вкладки — как на сайте. */
 private enum class Tab(val title: String, val icon: String) {
     Feed("Лента", "▤"),
@@ -194,14 +220,26 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
             showSystemNotification(1_000_000 + m.senderId, row?.peer?.login ?: "Новое сообщение", m.label())
         }
     }
+    val stories: StoriesViewModel = viewModel { StoriesViewModel() }
+    var storyGroup by remember { mutableStateOf<Int?>(null) }
+    var addStory by remember { mutableStateOf(false) }
     val nav = rememberNavController()
+    storyGroup?.let { g ->
+        StoryViewer(me, stories, g, onAdd = { storyGroup = null; addStory = true }, onProfile = { nav.navigate(ProfileRoute(it)) }, onClose = { storyGroup = null })
+    }
+    if (addStory) AddStoryDialog(stories) { addStory = false }
     val openNotification: (AppNotification) -> Unit = { n ->
         when {
             n.type == "episode" && n.releaseId != null -> nav.navigate(ReleaseRoute(n.releaseId))
-            n.postId != null && !n.type.startsWith("community_") -> nav.navigate(CommentsRoute(n.postId, 0))
+            n.type == "community_request" && n.communityId != null -> nav.navigate(RequestsRoute(n.communityId))
+            n.type == "community_suggest" && n.communityId != null -> nav.navigate(SuggestedRoute(n.communityId))
+            n.type.startsWith("community_") && n.communityId != null -> nav.navigate(CommunityRoute(n.communityId))
+            n.postId != null -> nav.navigate(CommentsRoute(n.postId, 0))
             else -> nav.navigate(ProfileRoute(n.actorId))
         }
     }
+    val opener = remember(nav) { Opener(community = { nav.navigate(CommunityRoute(it)) }, article = { nav.navigate(ArticleRoute(it)) }) }
+    CompositionLocalProvider(LocalOpener provides opener) {
     NavHost(nav, startDestination = MainRoute) {
         composable<MainRoute> {
             MainTabs(
@@ -221,8 +259,65 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
                 onAnimeLists = { nav.navigate(AnimeListsRoute(me.id)) },
                 unreadNotifications = notify.unread,
                 onNotifications = { nav.navigate(NotificationsRoute) },
+                feedHeader = { storiesRow(me, stories, onOpen = { storyGroup = it }, onAdd = { addStory = true }) },
+                onServices = { route ->
+                    when (route) {
+                        "communities" -> nav.navigate(CommunitiesRoute)
+                        "bookmarks" -> nav.navigate(BookmarksRoute)
+                        "settings" -> nav.navigate(SettingsRoute)
+                        "lists" -> nav.navigate(AnimeListsRoute(me.id))
+                    }
+                },
                 onLogout = onLogout,
             )
+        }
+        composable<CommunitiesRoute> {
+            CommunitiesScreen(onBack = { nav.popBackStack() }, onOpen = { nav.navigate(CommunityRoute(it)) }, onCreate = { nav.navigate(CreateCommunityRoute) })
+        }
+        composable<CommunityRoute> { entry ->
+            val r = entry.toRoute<CommunityRoute>()
+            CommunityScreen(
+                me,
+                r.id,
+                onBack = { nav.popBackStack() },
+                onComments = { nav.navigate(CommentsRoute(it.id, it.comments)) },
+                onProfile = { nav.navigate(ProfileRoute(it)) },
+                onNewPost = { id, publish -> nav.navigate(CommunityPostRoute(id, publish)) },
+                onTopic = { nav.navigate(TopicRoute(it)) },
+                onSuggested = { nav.navigate(SuggestedRoute(it)) },
+                onRequests = { nav.navigate(RequestsRoute(it)) },
+                onEdit = { nav.navigate(EditCommunityRoute(it)) },
+            )
+        }
+        composable<CreateCommunityRoute> {
+            CreateCommunityScreen(onBack = { nav.popBackStack() }, onCreated = { nav.navigate(CommunityRoute(it)) { popUpTo(CommunitiesRoute) } })
+        }
+        composable<EditCommunityRoute> { entry -> EditCommunityScreen(entry.toRoute<EditCommunityRoute>().id, onBack = { nav.popBackStack() }) }
+        composable<TopicRoute> { entry -> TopicScreen(me, entry.toRoute<TopicRoute>().id, onBack = { nav.popBackStack() }, onProfile = { nav.navigate(ProfileRoute(it)) }) }
+        composable<SuggestedRoute> { entry -> SuggestedScreen(entry.toRoute<SuggestedRoute>().id, onBack = { nav.popBackStack() }, onProfile = { nav.navigate(ProfileRoute(it)) }) }
+        composable<RequestsRoute> { entry -> RequestsScreen(entry.toRoute<RequestsRoute>().id, onBack = { nav.popBackStack() }, onProfile = { nav.navigate(ProfileRoute(it)) }) }
+        composable<CommunityPostRoute> { entry ->
+            val r = entry.toRoute<CommunityPostRoute>()
+            CreatePostScreen(
+                me,
+                onBack = { nav.popBackStack() },
+                onPublished = { nav.popBackStack() },
+                communityId = r.communityId,
+                title = if (r.publish) "Запись в сообщество" else "Предложить запись",
+                action = if (r.publish) "Опубликовать" else "Предложить",
+            )
+        }
+        composable<ArticleRoute> { entry ->
+            ArticleScreen(entry.toRoute<ArticleRoute>().id, onBack = { nav.popBackStack() }, onProfile = { nav.navigate(ProfileRoute(it)) }, onComments = { nav.navigate(CommentsRoute(it, 0)) })
+        }
+        composable<BookmarksRoute> {
+            val vm: BookmarksViewModel = viewModel { BookmarksViewModel() }
+            BookmarksScreen(me, vm, onBack = { nav.popBackStack() }, onComments = { nav.navigate(CommentsRoute(it.id, it.comments)) }, onProfile = { nav.navigate(ProfileRoute(it)) })
+        }
+        composable<SettingsRoute> { SettingsScreen(me, onBack = { nav.popBackStack() }, onPage = { nav.navigate(SettingsPageRoute(it.name)) }) }
+        composable<SettingsPageRoute> { entry ->
+            val page = SettingsPage.valueOf(entry.toRoute<SettingsPageRoute>().page)
+            SettingsPageScreen(me, page, onBack = { nav.popBackStack() }, onProfile = { nav.navigate(ProfileRoute(it)) }, onLoggedOut = onLogout)
         }
         composable<NotificationsRoute> {
             NotificationsScreen(
@@ -309,6 +404,7 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
             )
         }
     }
+    }
 }
 
 @Composable
@@ -329,6 +425,8 @@ private fun MainTabs(
     onAnimeLists: () -> Unit,
     unreadNotifications: Int,
     onNotifications: () -> Unit,
+    feedHeader: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
+    onServices: (String) -> Unit,
     onLogout: () -> Unit,
 ) {
     var tab by rememberSaveable { mutableStateOf(Tab.Feed) }
@@ -339,11 +437,11 @@ private fun MainTabs(
         // Нижняя панель сама отступает от системной полосы навигации — экраны над ней её не учитывают
         Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(WindowInsets.navigationBars)) {
             when (tab) {
-                Tab.Feed -> FeedScreen(me, feed, onComments = onComments, onCreate = onCreatePost, onProfile = onProfile, unread = unreadNotifications, onNotifications = onNotifications)
+                Tab.Feed -> FeedScreen(me, feed, onComments = onComments, onCreate = onCreatePost, onProfile = onProfile, unread = unreadNotifications, onNotifications = onNotifications, header = feedHeader)
                 Tab.Anime -> AnimeScreen(me, onRelease = onRelease, onCatalog = onCatalog, onWatch = onWatch, onLists = onAnimeLists)
                 Tab.Messenger -> ConversationsScreen(me, conversations, onOpen = onOpenChat, onNewChat = onNewChat, onLogout = onLogout)
                 Tab.Music -> MusicScreen(me)
-                Tab.Services -> ServicesScreen(me, onProfile = { onProfile(me.id) }, onFriends = { onPeople(me.id, 0) }, onLogout = onLogout)
+                Tab.Services -> ServicesScreen(me, onProfile = { onProfile(me.id) }, onFriends = { onPeople(me.id, 0) }, onOpen = onServices, onLogout = onLogout)
             }
         }
         // Что играет — над вкладками, как плеер внизу сайта
@@ -367,34 +465,15 @@ private fun MainTabs(
     }
 }
 
-/** Раздел, которого в приложении ещё нет: пояснение и ссылка на сайт. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SoonScreen(title: String, text: String, url: String) {
-    val uri = LocalUriHandler.current
-    Scaffold(topBar = { TopAppBar(title = { Text(title, fontWeight = FontWeight.Bold) }) }) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).padding(32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text("Скоро в приложении", fontWeight = FontWeight.Bold, fontSize = 20.sp)
-            Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Button(onClick = { uri.openUri(url) }) { Text("Открыть на сайте") }
-        }
-    }
-}
-
 /** «Сервисы» — как шторка на сайте: остальные разделы и выход. Пока они открываются на сайте. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ServicesScreen(me: Me, onProfile: () -> Unit, onFriends: () -> Unit, onLogout: () -> Unit) {
+private fun ServicesScreen(me: Me, onProfile: () -> Unit, onFriends: () -> Unit, onOpen: (String) -> Unit, onLogout: () -> Unit) {
     val uri = LocalUriHandler.current
+    // Админка каталога и редактор статей остаются на сайте
     val items = buildList {
-        add("Сообщества" to "$SITE_URL/communities")
-        add("Закладки" to "$SITE_URL/bookmarks")
+        add("Написать статью" to "$SITE_URL/article/new")
         if (me.isAdmin) add("Админка" to "$SITE_URL/admin/anime")
-        add("Настройки" to "$SITE_URL/settings")
     }
     Scaffold(topBar = { TopAppBar(title = { Text("Сервисы", fontWeight = FontWeight.Bold) }) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
@@ -420,6 +499,10 @@ private fun ServicesScreen(me: Me, onProfile: () -> Unit, onFriends: () -> Unit,
             // Уже в приложении
             MenuAction("Мой профиль", action = onProfile)
             MenuAction("Друзья и подписчики", action = onFriends)
+            MenuAction("Сообщества") { onOpen("communities") }
+            MenuAction("Закладки") { onOpen("bookmarks") }
+            MenuAction("Списки аниме") { onOpen("lists") }
+            MenuAction("Настройки") { onOpen("settings") }
             items.forEach { (title, url) ->
                 Row(
                     Modifier.fillMaxWidth().clickable { uri.openUri(url) }.padding(horizontal = 24.dp, vertical = 14.dp),

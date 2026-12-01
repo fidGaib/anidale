@@ -185,14 +185,74 @@ fun ProfileScreen(
         picking = null
     }
 
+    // Чёрный список и закрытый профиль — как на сайте
+    var access by remember { mutableStateOf<ru.anidale.app.graphql.ProfileAccessQuery.GetProfileAccess?>(null) }
+    var menu by remember { mutableStateOf(false) }
+    var askBlock by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    androidx.compose.runtime.LaunchedEffect(userId) {
+        if (!mine) access = apollo.query(ru.anidale.app.graphql.ProfileAccessQuery(userId)).execute().data?.getProfileAccess
+    }
+    if (askBlock) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { askBlock = false },
+            title = { Text("Заблокировать ${state.info?.login.orEmpty()}?") },
+            text = { Text("Дружба и подписки в обе стороны разорвутся; человек не сможет писать вам и видеть страницу.") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    askBlock = false
+                    scope.launch {
+                        apollo.mutation(ru.anidale.app.graphql.BlockUserMutation(userId)).execute()
+                        access = apollo.query(ru.anidale.app.graphql.ProfileAccessQuery(userId)).execute().data?.getProfileAccess
+                        vm.load()
+                    }
+                }) { Text("Заблокировать", color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { askBlock = false }) { Text("Отмена") } },
+        )
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
                 navigationIcon = { if (onBack != null) IconButton(onClick = onBack) { Text("←", fontSize = 22.sp) } },
                 title = { Text(state.info?.login ?: "Профиль", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                actions = {
+                    if (!mine && access != null) {
+                        androidx.compose.foundation.layout.Box {
+                            IconButton(onClick = { menu = true }) { Text("⋯", fontSize = 22.sp) }
+                            androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                if (access?.blockedByMe == true) {
+                                    androidx.compose.material3.DropdownMenuItem(text = { Text("Разблокировать") }, onClick = {
+                                        menu = false
+                                        scope.launch {
+                                            apollo.mutation(ru.anidale.app.graphql.UnblockUserMutation(userId)).execute()
+                                            access = apollo.query(ru.anidale.app.graphql.ProfileAccessQuery(userId)).execute().data?.getProfileAccess
+                                        }
+                                    })
+                                } else {
+                                    androidx.compose.material3.DropdownMenuItem(text = { Text("Заблокировать") }, onClick = { menu = false; askBlock = true })
+                                }
+                            }
+                        }
+                    }
+                },
             )
         },
     ) { padding ->
+        val a = access
+        if (a != null && (a.blocked || !a.canView)) {
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(padding).padding(32.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                Text(
+                    when {
+                        a.blocked -> "Пользователь ограничил доступ к своей странице"
+                        else -> "Это закрытый профиль — записи видят только друзья"
+                    },
+                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            return@Scaffold
+        }
         PostList(
             me,
             posts,

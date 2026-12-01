@@ -1,0 +1,55 @@
+query Privacy {
+  getPrivacy { profile friends messages comments showOnline }
+}
+
+mutation UpdatePrivacy($input: PrivacyInput!) {
+  updatePrivacy(input: $input) { profile friends messages comments showOnline }
+}
+
+query Blacklist($limit: Int, $offset: Int) {
+  getBlacklist(limit: $limit, offset: $offset) { id login avatar }
+}
+
+query ProfileAccess($id: Int!) {
+  getProfileAccess(id: $id) { userId blocked blockedByMe canView canSeeFriends canMessage canComment canBefriend }
+}
+
+mutation BlockUser($userId: Int!) {
+  blockUser(userId: $userId) { userId blockedByMe }
+}
+
+mutation UnblockUser($userId: Int!) {
+  unblockUser(userId: $userId) { userId blockedByMe }
+}
+
+mutation ChangePassword($oldPass: String!, $pass: String!, $pass2: String!) {
+  changePassword(oldPass: $oldPass, pass: $pass, pass2: $pass2)
+}
+
+query Sessions {
+  sessions { id browser os mobile ip createdAt lastActiveAt current }
+}
+
+mutation EndSession($id: Int!) {
+  endSession(id: $id)
+}
+
+mutation EndOtherSessions {
+  endOtherSessions
+}
+
+mutation DeleteAccount($pass: String!) {
+  deleteAccount(pass: $pass)
+}
+
+mutation ResendVerification {
+  resendVerificationEmail
+}
+
+mutation EditProfile($user: UpdateUser) {
+  updateUser(user: $user) { login status city work education about website birthDate }
+}
+
+query MyProfile($id: Int!) {
+  getUser(id: $id) { id login status city work education about website birthDate }
+}

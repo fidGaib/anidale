@@ -1,0 +1,136 @@
+fragment CommunityCard on Community {
+  id
+  name
+  status
+  avatar
+  membersCount
+  isClosed
+  isMember
+  hasRequested
+}
+
+fragment CommunityFull on Community {
+  ...CommunityCard
+  description
+  website
+  cover
+  ownerId
+  canView
+  isBanned
+  requestsCount
+  suggestedCount
+  role
+  isAdmin
+  canPublish
+  canModerate
+  canManagePosts
+  isOwner
+  links { id title url }
+  contacts { position user { ...OwnerFields } }
+}
+
+query Communities($search: String, $filter: String, $limit: Int!, $offset: Int!) {
+  getCommunities(search: $search, filter: $filter, limit: $limit, offset: $offset) { ...CommunityCard }
+}
+
+query Community($id: Int!) {
+  getCommunity(id: $id) { ...CommunityFull }
+}
+
+query CommunityPosts($id: Int!, $limit: Int!, $page: Int!) {
+  getCommunityPosts(id: $id, limit: $limit, page: $page) { ...PostFields }
+}
+
+query SuggestedPosts($id: Int!, $limit: Int!, $page: Int!) {
+  getSuggestedPosts(id: $id, limit: $limit, page: $page) { ...PostFields }
+}
+
+mutation ReviewSuggestedPost($postId: Int!, $approve: Boolean!) {
+  reviewSuggestedPost(postId: $postId, approve: $approve)
+}
+
+query CommunityMembers($id: Int!, $limit: Int!, $offset: Int!) {
+  getCommunityMembers(id: $id, limit: $limit, offset: $offset) {
+    role
+    isOwner
+    user { ...OwnerFields }
+  }
+}
+
+query CommunityRequests($id: Int!, $limit: Int!, $offset: Int!) {
+  getCommunityRequests(id: $id, limit: $limit, offset: $offset) {
+    user { ...OwnerFields }
+    date
+  }
+}
+
+mutation ResolveCommunityRequest($id: Int!, $userId: Int!, $accept: Boolean!) {
+  resolveCommunityRequest(id: $id, userId: $userId, accept: $accept)
+}
+
+mutation JoinCommunity($id: Int!) {
+  joinCommunity(id: $id) { ...CommunityFull }
+}
+
+mutation LeaveCommunity($id: Int!) {
+  leaveCommunity(id: $id) { ...CommunityFull }
+}
+
+mutation CreateCommunity($name: String!, $description: String, $avatar: File, $isClosed: Boolean) {
+  createCommunity(name: $name, description: $description, avatar: $avatar, isClosed: $isClosed) { id }
+}
+
+mutation UpdateCommunity($id: Int!, $name: String, $description: String, $status: String, $website: String, $isClosed: Boolean, $avatar: File, $cover: File) {
+  updateCommunity(id: $id, name: $name, description: $description, status: $status, website: $website, isClosed: $isClosed, avatar: $avatar, cover: $cover) { ...CommunityFull }
+}
+
+mutation SetCommunityRole($id: Int!, $userId: Int!, $role: String!) {
+  setCommunityRole(id: $id, userId: $userId, role: $role)
+}
+
+mutation BanCommunityMember($id: Int!, $userId: Int!) {
+  banCommunityMember(id: $id, userId: $userId)
+}
+
+query DiscussionTopics($id: Int!, $limit: Int!, $offset: Int!) {
+  getDiscussionTopics(id: $id, limit: $limit, offset: $offset) {
+    id
+    title
+    pinned
+    closed
+    lastMessageAt
+    messagesCount
+    lastText
+    author { ...OwnerFields }
+  }
+}
+
+query DiscussionTopic($topicId: Int!) {
+  getDiscussionTopic(topicId: $topicId) { id title closed communityId }
+}
+
+query DiscussionMessages($topicId: Int!, $limit: Int!, $offset: Int!) {
+  getDiscussionMessages(topicId: $topicId, limit: $limit, offset: $offset) {
+    id
+    text
+    date
+    author { ...OwnerFields }
+  }
+}
+
+mutation CreateDiscussionTopic($id: Int!, $title: String!, $text: String!) {
+  createDiscussionTopic(id: $id, title: $title, text: $text) { id }
+}
+
+mutation AddDiscussionMessage($topicId: Int!, $text: String!) {
+  addDiscussionMessage(topicId: $topicId, text: $text) {
+    id
+    text
+    date
+    author { ...OwnerFields }
+  }
+}
+
+mutation RemoveDiscussionMessage($messageId: Int!) {
+  removeDiscussionMessage(messageId: $messageId)
+}

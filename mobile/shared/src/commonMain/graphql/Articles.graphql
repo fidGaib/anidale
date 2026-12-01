@@ -1,0 +1,16 @@
+query Article($id: Int!) {
+  getArticle(id: $id) {
+    id
+    title
+    cover
+    content
+    date
+    editedAt
+    postId
+    user { ...OwnerFields }
+  }
+}
+
+query Bookmarks($limit: Int!, $page: Int!) {
+  getBookmarks(limit: $limit, page: $page) { ...PostFields }
+}

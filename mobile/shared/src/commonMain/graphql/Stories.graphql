@@ -1,0 +1,38 @@
+fragment StoryFields on Story {
+  id
+  high
+  medium
+  small
+  text
+  date
+  expiresAt
+  seen
+  viewsCount
+}
+
+query Stories {
+  getStories {
+    user { ...OwnerFields }
+    allSeen
+    stories { ...StoryFields }
+  }
+}
+
+mutation CreateStory($image: File!, $text: String) {
+  createStory(image: $image, text: $text) { ...StoryFields }
+}
+
+mutation ViewStory($id: Int!) {
+  viewStory(id: $id)
+}
+
+mutation DeleteStory($id: Int!) {
+  deleteStory(id: $id)
+}
+
+query StoryViewers($id: Int!) {
+  storyViewers(id: $id) {
+    date
+    user { ...OwnerFields }
+  }
+}

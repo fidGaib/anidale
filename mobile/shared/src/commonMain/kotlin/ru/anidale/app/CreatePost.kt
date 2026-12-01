@@ -56,7 +56,15 @@ import ru.anidale.app.graphql.type.PollInput
 /** Новая запись на своей странице: текст, фото и видео, опрос. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CreatePostScreen(me: Me, onBack: () -> Unit, onPublished: (FeedPost) -> Unit) {
+fun CreatePostScreen(
+    me: Me,
+    onBack: () -> Unit,
+    onPublished: (FeedPost) -> Unit,
+    /** Запись на стену сообщества: от администратора — сразу, от участника — в предложку. */
+    communityId: Int? = null,
+    title: String = "Новая запись",
+    action: String = "Опубликовать",
+) {
     var text by remember { mutableStateOf("") }
     val media = remember { mutableStateListOf<PickedMedia>() }
     val pick = rememberMediaPicker { picked ->
@@ -82,6 +90,7 @@ fun CreatePostScreen(me: Me, onBack: () -> Unit, onPublished: (FeedPost) -> Unit
             val videos = media.filter { it.isVideo }.map { it.upload }
             val input = CreatePost(
                 owner = me.id,
+                communityId = Optional.presentIfNotNull(communityId),
                 description = Optional.presentIfNotNull(text.trim().ifBlank { null }),
                 images = if (photos.isEmpty()) Optional.Absent else Optional.present(photos),
                 videos = if (videos.isEmpty()) Optional.Absent else Optional.present(videos),
@@ -105,10 +114,10 @@ fun CreatePostScreen(me: Me, onBack: () -> Unit, onPublished: (FeedPost) -> Unit
         topBar = {
             TopAppBar(
                 navigationIcon = { IconButton(onClick = onBack, enabled = !busy) { Text("←", fontSize = 22.sp) } },
-                title = { Text("Новая запись", fontWeight = FontWeight.Bold) },
+                title = { Text(title, fontWeight = FontWeight.Bold) },
                 actions = {
                     TextButton(onClick = ::publish, enabled = canPublish) {
-                        if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text("Опубликовать")
+                        if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(action)
                     }
                 },
             )

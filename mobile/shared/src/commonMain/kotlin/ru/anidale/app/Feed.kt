@@ -265,13 +265,16 @@ fun PostCard(
     onRetract: (PollModel) -> Unit,
     onProfile: (Int) -> Unit = {},
 ) {
-    val uri = LocalUriHandler.current
+    val open = LocalOpener.current
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, tonalElevation = 1.dp) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // Шапка: сообщество или автор, время, меню
             val head = post.community ?: post.author
             Row(
-                Modifier.clickable(enabled = post.community == null && post.author != null) { post.author?.let { onProfile(it.id) } },
+                Modifier.clickable(enabled = head != null) {
+                    // Запись сообщества — на страницу сообщества, иначе — к автору
+                    if (post.community != null) open.community(post.community.id) else post.author?.let { onProfile(it.id) }
+                },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -297,7 +300,7 @@ fun PostCard(
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .clickable { uri.openUri("$SITE_URL/article/${post.articleId}") }.padding(12.dp),
+                        .clickable { open.article(post.articleId) }.padding(12.dp),
                 ) {
                     Text("Статья", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
                     Text(post.articleTitle.orEmpty(), fontWeight = FontWeight.SemiBold)
