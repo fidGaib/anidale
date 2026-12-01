@@ -51,6 +51,10 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.okhttp)
             implementation(libs.coil.network.okhttp)
+            // Видео: родной плеер Android (ExoPlayer), сеть — тот же OkHttp с cookie сессии
+            implementation(libs.media3.exoplayer)
+            implementation(libs.media3.ui)
+            implementation(libs.media3.datasource.okhttp)
         }
     }
 }

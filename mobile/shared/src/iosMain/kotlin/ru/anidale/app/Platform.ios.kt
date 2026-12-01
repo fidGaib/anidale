@@ -1,5 +1,11 @@
 package ru.anidale.app
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.window.ComposeUIViewController
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -19,6 +25,12 @@ actual fun platformImageLoader(context: PlatformContext): ImageLoader =
 actual class PlatformSocket actual constructor(url: String, onText: (String) -> Unit) {
     actual fun start() = Unit
     actual fun stop() = Unit
+}
+
+// Плеер на iOS (AVPlayer) — вместе с проектом Xcode
+@Composable
+actual fun VideoPlayer(url: String, modifier: Modifier) {
+    Box(modifier, contentAlignment = Alignment.Center) { Text("Видео пока недоступно на iOS", color = Color.White) }
 }
 
 /** Экран приложения для iOS: подключается из Swift (iosApp) — когда будет Mac. */

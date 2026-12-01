@@ -36,19 +36,19 @@ fun initPlatform(context: Context) {
  * Один HTTP-клиент на всё приложение: GraphQL, картинки и сокет делят соединения и cookie сессии.
  * Создаётся при первом обращении (не в главном потоке).
  */
-private val okHttp: OkHttpClient by lazy {
+internal val sharedOkHttp: OkHttpClient by lazy {
     OkHttpClient.Builder()
         .cookieJar(PersistentCookieJar(appContext))
         .pingInterval(25, TimeUnit.SECONDS)
         .build()
 }
 
-actual fun platformHttpEngine(): HttpEngine = DefaultHttpEngine { okHttp }
+actual fun platformHttpEngine(): HttpEngine = DefaultHttpEngine { sharedOkHttp }
 
 actual fun platformImageLoader(context: PlatformContext): ImageLoader =
     ImageLoader.Builder(context)
         .components {
-            add(OkHttpNetworkFetcherFactory(callFactory = { okHttp }))
+            add(OkHttpNetworkFetcherFactory(callFactory = { sharedOkHttp }))
             add(SvgDecoder.Factory())
         }
         .crossfade(true)
@@ -69,7 +69,7 @@ actual class PlatformSocket actual constructor(private val url: String, private 
 
     private fun connect() {
         if (stopped) return
-        ws = okHttp.newWebSocket(Request.Builder().url(url).build(), object : WebSocketListener() {
+        ws = sharedOkHttp.newWebSocket(Request.Builder().url(url).build(), object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 attempt = 0
             }

@@ -1,6 +1,7 @@
 package ru.anidale.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -181,6 +183,11 @@ fun ChatScreen(me: Me, peer: Peer, onBack: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val list = rememberLazyListState()
     var draft by remember { mutableStateOf("") }
+    // Открытые на весь экран фото (адреса альбома и с какого начать) или видео
+    var photos by remember { mutableStateOf<Pair<List<String>, Int>?>(null) }
+    var video by remember { mutableStateOf<String?>(null) }
+    photos?.let { (urls, start) -> PhotoViewer(urls, start) { photos = null } }
+    video?.let { VideoViewer(it) { video = null } }
 
     // Долистали почти до самых старых — подгружаем ещё
     val nearTop by remember { derivedStateOf { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 } }
@@ -231,7 +238,13 @@ fun ChatScreen(me: Me, peer: Peer, onBack: () -> Unit) {
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     ) {
                         items(state.messages, key = { it.id }) { m ->
-                            MessageBubble(m, mine = m.senderId == me.id, read = m.id <= state.peerRead)
+                            MessageBubble(
+                                m,
+                                mine = m.senderId == me.id,
+                                read = m.id <= state.peerRead,
+                                onPhoto = { urls, i -> photos = urls to i },
+                                onVideo = { video = it },
+                            )
                         }
                         if (state.loadingOlder) {
                             item { Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(24.dp)) } }
@@ -269,7 +282,13 @@ private fun Composer(text: String, onText: (String) -> Unit, sending: Boolean, o
 }
 
 @Composable
-private fun MessageBubble(m: ChatMessage, mine: Boolean, read: Boolean) {
+private fun MessageBubble(
+    m: ChatMessage,
+    mine: Boolean,
+    read: Boolean,
+    onPhoto: (List<String>, Int) -> Unit,
+    onVideo: (String) -> Unit,
+) {
     val images = m.attachments.filter { it.kind == "image" }
     val others = m.attachments.filter { it.kind != "image" }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
@@ -292,8 +311,9 @@ private fun MessageBubble(m: ChatMessage, mine: Boolean, read: Boolean) {
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                     )
                 }
-                if (images.isNotEmpty()) Album(images)
-                others.forEach { a ->
+                if (images.isNotEmpty()) Album(images) { i -> onPhoto(images.map { imageUrl(it.file) }, i) }
+                others.filter { it.kind == "video" }.forEach { a -> VideoTile(a) { onVideo(storageUrl(a.file)) } }
+                others.filter { it.kind != "video" }.forEach { a ->
                     val icon = when (a.kind) { "video" -> "▶"; "audio" -> "♪"; else -> "📎" }
                     Text("$icon ${a.name}", maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
                 }
@@ -313,7 +333,7 @@ private fun MessageBubble(m: ChatMessage, mine: Boolean, read: Boolean) {
  * четыре — 2×2, дальше ряды по три. Одно фото — в своих пропорциях.
  */
 @Composable
-private fun Album(images: List<ChatAttachment>) {
+private fun Album(images: List<ChatAttachment>, onOpen: (Int) -> Unit) {
     val shape = RoundedCornerShape(10.dp)
     if (images.size == 1) {
         val a = images[0]
@@ -322,7 +342,7 @@ private fun Album(images: List<ChatAttachment>) {
             model = imageUrl(a.file),
             contentDescription = a.name,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.width(260.dp).aspectRatio(ratio).clip(shape),
+            modifier = Modifier.width(260.dp).aspectRatio(ratio).clip(shape).clickable { onOpen(0) },
         )
         return
     }
@@ -345,11 +365,35 @@ private fun Album(images: List<ChatAttachment>) {
                         contentDescription = images[i].name,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.weight(span.toFloat()).aspectRatio(if (span == 6) 1.6f else 1f)
+                            .clickable { onOpen(i) }
                             .background(MaterialTheme.colorScheme.surfaceVariant),
                     )
                 }
             }
         }
+    }
+}
+
+/** Видео в сообщении: тёмная плашка с кнопкой «играть»; по нажатию — плеер на весь экран. */
+@Composable
+private fun VideoTile(a: ChatAttachment, onClick: () -> Unit) {
+    Box(
+        Modifier.width(260.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp))
+            .background(Color(0xFF1B1B1B)).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier.size(52.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)),
+            contentAlignment = Alignment.Center,
+        ) { Text("▶", color = Color.White, fontSize = 22.sp) }
+        Text(
+            a.name,
+            color = Color.White.copy(alpha = 0.85f),
+            fontSize = 12.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.align(Alignment.BottomStart).padding(8.dp),
+        )
     }
 }
 
