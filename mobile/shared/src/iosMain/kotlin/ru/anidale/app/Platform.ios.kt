@@ -101,3 +101,9 @@ actual fun RequestNotificationPermission() = Unit
 actual suspend fun pushToken(): String? = null
 
 actual fun pushPlatform(): String = "ios"
+
+// Загрузка серий на iOS — вместе с проектом Xcode
+actual suspend fun uploadAnimeVideo(file: PickedMedia, onProgress: (Int) -> Unit): Result<String> =
+    Result.failure(IllegalStateException("Загрузка серий пока доступна только на Android"))
+
+actual suspend fun deleteUploadedAnimeVideo(path: String) = Unit

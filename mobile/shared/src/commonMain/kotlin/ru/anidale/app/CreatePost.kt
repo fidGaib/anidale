@@ -82,13 +82,15 @@ fun CreatePostScreen(
     val tracks = remember { mutableStateListOf<Track>() }
     val myVideos = remember { mutableStateListOf<Pair<Int, String>>() }
     var uncompressed by remember { mutableStateOf(false) }
+    val audio = remember { mutableStateListOf<PickedMedia>() }
+    val pickAudio = rememberFilePicker("audio/*") { picked -> audio.addAll(picked.filter { p -> p.mime.startsWith("audio/") && audio.none { it.key == p.key } }) }
     var pickTracks by remember { mutableStateOf(false) }
     var pickVideos by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     val pollReady = !withPoll || (question.isNotBlank() && options.count { it.isNotBlank() } >= 2)
-    val canPublish = !busy && pollReady && (text.isNotBlank() || media.isNotEmpty() || withPoll || tracks.isNotEmpty() || myVideos.isNotEmpty())
+    val canPublish = !busy && pollReady && (text.isNotBlank() || media.isNotEmpty() || withPoll || tracks.isNotEmpty() || myVideos.isNotEmpty() || audio.isNotEmpty())
 
     fun publish() {
         busy = true
@@ -101,6 +103,7 @@ fun CreatePostScreen(
                 communityId = Optional.presentIfNotNull(communityId),
                 uncompressed = if (uncompressed && photos.isNotEmpty()) Optional.present(true) else Optional.Absent,
                 musicIds = if (tracks.isEmpty()) Optional.Absent else Optional.present(tracks.map { it.id }),
+                music = if (audio.isEmpty()) Optional.Absent else Optional.present(audio.map { it.upload }),
                 videoIds = if (myVideos.isEmpty()) Optional.Absent else Optional.present(myVideos.map { it.first }),
                 description = Optional.presentIfNotNull(text.trim().ifBlank { null }),
                 images = if (photos.isEmpty()) Optional.Absent else Optional.present(photos),
@@ -173,6 +176,12 @@ fun CreatePostScreen(
                     if (!busy) IconButton(onClick = { tracks.remove(t) }) { Text("✕") }
                 }
             }
+            audio.forEach { a ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("🎵  " + a.name, modifier = Modifier.weight(1f), maxLines = 1)
+                    if (!busy) IconButton(onClick = { audio.remove(a) }) { Text("✕") }
+                }
+            }
             myVideos.forEach { v ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("▶  " + v.second.ifBlank { "Видео" }, modifier = Modifier.weight(1f), maxLines = 1)
@@ -183,6 +192,7 @@ fun CreatePostScreen(
                 OutlinedButton(onClick = pick, enabled = !busy && media.size < MAX_ATTACHMENTS) { Text("＋ Фото или видео") }
                 OutlinedButton(onClick = { withPoll = !withPoll }, enabled = !busy) { Text(if (withPoll) "Убрать опрос" else "＋ Опрос") }
                 OutlinedButton(onClick = { pickTracks = true }, enabled = !busy) { Text("♪ Из моей музыки") }
+                OutlinedButton(onClick = pickAudio, enabled = !busy) { Text("♪ Загрузить аудио") }
                 OutlinedButton(onClick = { pickVideos = true }, enabled = !busy) { Text("▶ Из моих видео") }
             }
             if (media.any { !it.isVideo }) {

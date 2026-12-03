@@ -153,6 +153,7 @@ fun AnimeScreen(
     onCatalog: (CatalogFilter) -> Unit,
     onWatch: (releaseId: Int, episodeId: Int?) -> Unit,
     onLists: () -> Unit,
+    onSchedule: () -> Unit = {},
 ) {
     val vm: AnimeHomeViewModel = viewModel { AnimeHomeViewModel() }
     val s by vm.state.collectAsStateWithLifecycle()
@@ -209,7 +210,7 @@ fun AnimeScreen(
                         }
                     }
                     if (home.schedule.isNotEmpty()) {
-                        item { SectionTitle("Расписание") }
+                        item { SectionTitle("Расписание", "Вся неделя", onSchedule) }
                         items(home.schedule, key = { "s" + it.id }) { e ->
                             Row(
                                 Modifier.fillMaxWidth().clickable { onRelease(e.release.id) }.padding(horizontal = 16.dp, vertical = 6.dp),

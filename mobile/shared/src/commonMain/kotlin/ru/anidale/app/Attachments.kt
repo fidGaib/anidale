@@ -37,3 +37,12 @@ expect fun downloadFile(url: String, name: String): Boolean
 /** Выбор файлов из системы по типу (например, аудио для музыки). */
 @Composable
 expect fun rememberFilePicker(mime: String, onPicked: (List<PickedMedia>) -> Unit): () -> Unit
+
+/**
+ * Серия аниме для админки: файл уходит потоком на /uploads/anime/video (как на сайте — гигабайтный
+ * файл GraphQL не принимает). Возвращает путь загруженного файла или текст ошибки.
+ */
+expect suspend fun uploadAnimeVideo(file: PickedMedia, onProgress: (Int) -> Unit): Result<String>
+
+/** Убрать загруженный файл, если серию не удалось сохранить. */
+expect suspend fun deleteUploadedAnimeVideo(path: String)

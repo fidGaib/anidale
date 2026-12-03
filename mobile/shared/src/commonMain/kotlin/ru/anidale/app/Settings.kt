@@ -93,6 +93,8 @@ fun SettingsPageScreen(me: Me, page: SettingsPage, onBack: () -> Unit, onProfile
 @Composable
 private fun ProfileSettings(me: Me, onBack: () -> Unit) {
     var loaded by remember { mutableStateOf(false) }
+    var login by remember { mutableStateOf(me.login) }
+    var birth by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
     var city by remember { mutableStateOf("") }
     var work by remember { mutableStateOf("") }
@@ -104,6 +106,8 @@ private fun ProfileSettings(me: Me, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
         apollo.query(MyProfileQuery(me.id)).execute().data?.getUser?.let { u ->
+            login = u.login
+            birth = u.birthDate?.let { ms -> formatLocal(ms).substringBefore(' ') }.orEmpty()
             status = u.status.orEmpty(); city = u.city.orEmpty(); work = u.work.orEmpty()
             education = u.education.orEmpty(); about = u.about.orEmpty(); website = u.website.orEmpty()
         }
@@ -111,12 +115,19 @@ private fun ProfileSettings(me: Me, onBack: () -> Unit) {
     }
     Page("Профиль", onBack, actions = {
         TextButton(enabled = loaded && !busy, onClick = {
+            val birthMs = if (birth.isBlank()) null else parseLocal("$birth 12:00")
+            if (birth.isNotBlank() && birthMs == null) {
+                message = "Дата рождения — в виде 05.03.2001"
+                return@TextButton
+            }
             busy = true
             scope.launch {
                 val r = apollo.mutation(
                     EditProfileMutation(
                         Optional.present(
                             UpdateUser(
+                                login = if (login.trim() != me.login) Optional.present(login.trim()) else Optional.Absent,
+                                birthDate = Optional.presentIfNotNull(birthMs),
                                 status = Optional.present(status.trim()),
                                 city = Optional.present(city.trim()),
                                 work = Optional.present(work.trim()),
@@ -134,7 +145,9 @@ private fun ProfileSettings(me: Me, onBack: () -> Unit) {
     }) { padding ->
         if (!loaded) return@Page Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         Column(Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedTextField(login, { login = it.take(32) }, label = { Text("Логин") }, supportingText = { Text("Под этим именем вас видят в ленте и сообщениях") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(status, { status = it.take(140) }, label = { Text("Статус") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(birth, { birth = it.take(10) }, label = { Text("Дата рождения") }, placeholder = { Text("05.03.2001") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(city, { city = it.take(100) }, label = { Text("Город") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(work, { work = it.take(100) }, label = { Text("Работа") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(education, { education = it.take(100) }, label = { Text("Учёба") }, singleLine = true, modifier = Modifier.fillMaxWidth())

@@ -170,6 +170,12 @@ private val DarkColors = darkColorScheme(
 
 @Serializable private data object ReportsRoute
 
+@Serializable private data object AnimeAdminRoute
+
+@Serializable private data class AnimeAdminReleaseRoute(val id: Int? = null)
+
+@Serializable private data object AnimeScheduleRoute
+
 @Serializable private data class TagRoute(val tag: String)
 
 @Serializable private data class PostRoute(val id: Int)
@@ -321,11 +327,25 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
                         "videos" -> nav.navigate(VideosRoute(null))
                         "search" -> nav.navigate(SearchRoute)
                         "reports" -> nav.navigate(ReportsRoute)
+                        "admin" -> nav.navigate(AnimeAdminRoute)
+                        "article" -> nav.navigate(ArticleEditorRoute())
+                        "schedule" -> nav.navigate(AnimeScheduleRoute)
                     }
                 },
                 onLogout = onLogout,
             )
         }
+        composable<AnimeAdminRoute> {
+            AnimeAdminScreen(onBack = { nav.popBackStack() }, onRelease = { nav.navigate(AnimeAdminReleaseRoute(it)) }, onReports = { nav.navigate(ReportsRoute) })
+        }
+        composable<AnimeAdminReleaseRoute> { entry ->
+            AnimeAdminReleaseScreen(
+                entry.toRoute<AnimeAdminReleaseRoute>().id,
+                onBack = { nav.popBackStack() },
+                onSaved = { nav.navigate(AnimeAdminReleaseRoute(it)) { popUpTo<AnimeAdminReleaseRoute> { inclusive = true } } },
+            )
+        }
+        composable<AnimeScheduleRoute> { AnimeScheduleScreen(onBack = { nav.popBackStack() }, onRelease = { nav.navigate(ReleaseRoute(it)) }) }
         composable<ReportsRoute> { ReportsScreen(onBack = { nav.popBackStack() }, onProfile = { nav.navigate(ProfileRoute(it)) }) }
         composable<SearchRoute> {
             SearchScreen(
@@ -539,7 +559,7 @@ private fun MainTabs(
         Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(WindowInsets.navigationBars)) {
             when (tab) {
                 Tab.Feed -> FeedScreen(me, feed, onComments = onComments, onCreate = onCreatePost, onProfile = onProfile, unread = unreadNotifications, onNotifications = onNotifications, header = feedHeader, onSearch = { onServices("search") })
-                Tab.Anime -> AnimeScreen(me, onRelease = onRelease, onCatalog = onCatalog, onWatch = onWatch, onLists = onAnimeLists)
+                Tab.Anime -> AnimeScreen(me, onRelease = onRelease, onCatalog = onCatalog, onWatch = onWatch, onLists = onAnimeLists, onSchedule = { onServices("schedule") })
                 Tab.Messenger -> ConversationsScreen(me, conversations, onOpen = onOpenChat, onNewChat = onNewChat, onLogout = onLogout)
                 Tab.Music -> MusicScreen(me)
                 Tab.Services -> ServicesScreen(me, onProfile = { onProfile(me.id) }, onFriends = { onPeople(me.id, 0) }, onOpen = onServices, onLogout = onLogout)
@@ -571,11 +591,8 @@ private fun MainTabs(
 @Composable
 private fun ServicesScreen(me: Me, onProfile: () -> Unit, onFriends: () -> Unit, onOpen: (String) -> Unit, onLogout: () -> Unit) {
     val uri = LocalUriHandler.current
-    // Админка каталога и редактор статей остаются на сайте
-    val items = buildList {
-        add("Написать статью" to "$SITE_URL/article/new")
-        if (me.isAdmin) add("Админка" to "$SITE_URL/admin/anime")
-    }
+    // Всё уже в приложении; сайт — на всякий случай
+    val items = listOf("Открыть сайт" to SITE_URL)
     Scaffold(topBar = { TopAppBar(title = { Text("Сервисы", fontWeight = FontWeight.Bold) }) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -605,7 +622,9 @@ private fun ServicesScreen(me: Me, onProfile: () -> Unit, onFriends: () -> Unit,
             MenuAction("Видео") { onOpen("videos") }
             MenuAction("Закладки") { onOpen("bookmarks") }
             MenuAction("Списки аниме") { onOpen("lists") }
+            MenuAction("Написать статью") { onOpen("article") }
             MenuAction("Настройки") { onOpen("settings") }
+            if (me.isAdmin) MenuAction("Админка аниме") { onOpen("admin") }
             if (me.isAdmin) MenuAction("Жалобы на записи") { onOpen("reports") }
             items.forEach { (title, url) ->
                 Row(

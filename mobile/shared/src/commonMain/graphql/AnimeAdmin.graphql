@@ -1,0 +1,93 @@
+fragment AdminRelease on AnimeRelease {
+  ...AnimeCard
+  description
+  franchise
+  isPublished
+}
+
+fragment AdminEpisode on AnimeEpisode {
+  id
+  number
+  title
+  description
+  video
+  hls
+  preview
+  duration
+  publishedAt
+  openingStart
+  openingEnd
+  endingStart
+  endingEnd
+}
+
+query AdminReleases($search: String, $limit: Int, $offset: Int) {
+  adminAnimeReleases(search: $search, limit: $limit, offset: $offset) { ...AdminRelease }
+}
+
+mutation SaveAnimeRelease($input: AnimeReleaseInput!) {
+  saveAnimeRelease(input: $input) { ...AdminRelease }
+}
+
+mutation DeleteAnimeRelease($id: Int!) {
+  deleteAnimeRelease(id: $id)
+}
+
+query AdminEpisodes($releaseId: Int!) {
+  adminAnimeEpisodes(releaseId: $releaseId) { ...AdminEpisode }
+  adminAnimeWatchLinks(releaseId: $releaseId) { title url }
+}
+
+mutation SaveAnimeEpisode($input: AnimeEpisodeInput!) {
+  saveAnimeEpisode(input: $input) { ...AdminEpisode }
+}
+
+mutation DeleteAnimeEpisode($id: Int!) {
+  deleteAnimeEpisode(id: $id)
+}
+
+mutation SaveEpisodeMarks($input: AnimeEpisodeMarksInput!) {
+  saveAnimeEpisodeMarks(input: $input) { ...AdminEpisode }
+}
+
+mutation DetectAnimeMarks($releaseId: Int!) {
+  detectAnimeMarks(releaseId: $releaseId)
+}
+
+mutation SaveWatchLinks($releaseId: Int!, $links: [AnimeWatchLinkInput!]!) {
+  saveAnimeWatchLinks(releaseId: $releaseId, links: $links) { title url }
+}
+
+query AdminSchedule($limit: Int) {
+  adminAnimeSchedule(limit: $limit) {
+    id
+    episodeNumber
+    airAt
+    release { id title poster }
+  }
+}
+
+mutation SaveAnimeSchedule($input: AnimeScheduleInput!) {
+  saveAnimeSchedule(input: $input) { id }
+}
+
+mutation DeleteAnimeSchedule($id: Int!) {
+  deleteAnimeSchedule(id: $id)
+}
+
+query AdminGenres {
+  adminAnimeGenres { id name releasesCount }
+}
+
+mutation DeleteAnimeGenre($id: Int!) {
+  deleteAnimeGenre(id: $id)
+}
+
+query AnimeWeekSchedule($from: Date!, $to: Date!) {
+  animeSchedule(from: $from, to: $to) {
+    id
+    episodeNumber
+    airAt
+    release { id title poster }
+  }
+}
