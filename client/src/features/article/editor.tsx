@@ -4,7 +4,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import { useRefreshStore } from '@/entities/session'
 import { articleImageUrl } from '@/entities/article'
-import { CREATE_ARTICLE, EDIT_ARTICLE, GET_ARTICLE } from '@/shared/graphql/schema'
+import { CREATE_ARTICLE, EDIT_ARTICLE, GET_ARTICLE } from '@/shared/graphql/documents/articles'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
 import { UploadProgressEvent, toPercent } from '@/shared/lib/progress-fetch'
 import { UploadProgress } from '@/shared/ui/progress'

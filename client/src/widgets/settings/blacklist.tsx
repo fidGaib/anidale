@@ -2,7 +2,7 @@ import { useMutation, useQuery } from '@apollo/client'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { BLACKLIST, UNBLOCK_USER } from '@/shared/graphql/schema'
+import { BLACKLIST, UNBLOCK_USER } from '@/shared/graphql/documents/privacy'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
 import { Btn } from '@/shared/ui/btn'
 import { FormError } from '@/shared/ui/notice'

@@ -4,11 +4,7 @@ import { Link } from 'react-router-dom'
 
 import { useRefreshStore } from '@/entities/session'
 import { plural } from '@/features/anime-list'
-import {
-  ADD_ANIME_EPISODE_COMMENT,
-  ANIME_EPISODE_COMMENTS,
-  DELETE_ANIME_EPISODE_COMMENT,
-} from '@/shared/graphql/schema'
+import { ADD_ANIME_EPISODE_COMMENT, ANIME_EPISODE_COMMENTS, DELETE_ANIME_EPISODE_COMMENT } from '@/shared/graphql/documents/anime'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
 import { formatDateTime, toTimestamp } from '@/shared/lib/time'
 

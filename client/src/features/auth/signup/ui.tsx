@@ -3,7 +3,7 @@ import { SubmitHandler, useForm } from 'react-hook-form'
 import { Link } from 'react-router-dom'
 
 import { useRefreshStore } from '@/entities/session'
-import { REGISTRATION } from '@/shared/graphql/schema'
+import { REGISTRATION } from '@/shared/graphql/documents/auth'
 import { isPasswordReady, PASSWORD_MIN } from '@/shared/lib/password'
 import { ButtonUI } from '@/shared/ui/button/ui'
 import Input from '@/shared/ui/input'

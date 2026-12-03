@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@apollo/client'
 import { useState } from 'react'
 
-import { PRIVACY_SETTINGS, UPDATE_PRIVACY } from '@/shared/graphql/schema'
+import { PRIVACY_SETTINGS, UPDATE_PRIVACY } from '@/shared/graphql/documents/privacy'
 import { FormError } from '@/shared/ui/notice'
 
 import { PRIVACY_ROWS, fromServer, optionLabel } from './privacy-model'

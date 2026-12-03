@@ -1,14 +1,8 @@
 import { useMutation, useQuery } from '@apollo/client'
 import { FormEvent, useRef, useState } from 'react'
 
-import {
-  ADMIN_ANIME_EPISODES,
-  DELETE_ANIME_EPISODE,
-  DETECT_ANIME_MARKS,
-  SAVE_ANIME_EPISODE,
-  SAVE_ANIME_EPISODE_MARKS,
-} from '@/shared/graphql/schema'
-import { Admin_Anime_EpisodesQuery } from '@/shared/graphql/gql/graphql'
+import { ADMIN_ANIME_EPISODES, DELETE_ANIME_EPISODE, DETECT_ANIME_MARKS, SAVE_ANIME_EPISODE, SAVE_ANIME_EPISODE_MARKS } from '@/shared/graphql/documents/anime'
+import type { Admin_Anime_EpisodesQuery } from '@/shared/graphql/gql/graphql'
 import { storageUrl } from '@/shared/config'
 import { formatDateTime, formatFileSize, formatMediaTime, toTimestamp } from '@/shared/lib/time'
 import { isVideoFile, validateAnimeVideos } from '@/shared/lib/upload-limits'

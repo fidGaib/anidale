@@ -2,7 +2,7 @@ import { useMutation } from '@apollo/client'
 import { useState } from 'react'
 
 import { useRefreshStore } from '@/entities/session'
-import { RESEND_VERIFICATION } from '@/shared/graphql/schema'
+import { RESEND_VERIFICATION } from '@/shared/graphql/documents/auth'
 import Content from '@/shared/content'
 import { ButtonUI } from '@/shared/ui/button/ui'
 

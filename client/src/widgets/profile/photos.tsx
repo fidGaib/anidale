@@ -2,7 +2,7 @@ import { useMutation, useQuery } from '@apollo/client'
 import { useEffect, useRef, useState } from 'react'
 
 import { useRefreshStore } from '@/entities/session'
-import { CREATE_PHOTO, GET_PHOTOS, GET_SAVED_PHOTOS, REMOVE_PHOTO, SAVE_PHOTO } from '@/shared/graphql/schema'
+import { CREATE_PHOTO, GET_PHOTOS, GET_SAVED_PHOTOS, REMOVE_PHOTO, SAVE_PHOTO } from '@/shared/graphql/documents/photos'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import { imageUrl } from '@/shared/lib/image-source'
 import { ViewerPhoto, openPhotos } from '@/shared/lib/photo-viewer'

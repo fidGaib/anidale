@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { useRefreshStore } from '@/entities/session'
-import { CHANGE_PASSWORD, RESEND_VERIFICATION } from '@/shared/graphql/schema'
+import { CHANGE_PASSWORD, RESEND_VERIFICATION } from '@/shared/graphql/documents/auth'
 import { isPasswordReady } from '@/shared/lib/password'
 import { FormError } from '@/shared/ui/notice'
 import { PasswordMeter } from '@/shared/ui/password-meter'

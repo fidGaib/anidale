@@ -1,5 +1,5 @@
 import { client } from '@/shared/api/apollo-client'
-import { ARCHIVE_POST, BOOKMARK_POST, EDIT_POST, PIN_POST, REMOVE_POST, REPORT_POST } from '@/shared/graphql/schema'
+import { ARCHIVE_POST, BOOKMARK_POST, EDIT_POST, PIN_POST, REMOVE_POST, REPORT_POST } from '@/shared/graphql/documents/posts'
 import { toTimestamp } from '@/shared/lib/time'
 import { toMentions } from '@/shared/ui/rich-text'
 

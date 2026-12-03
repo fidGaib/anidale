@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { useRefreshStore } from '@/entities/session'
-import { DELETE_ACCOUNT, END_OTHER_SESSIONS, END_SESSION, SESSIONS } from '@/shared/graphql/schema'
+import { DELETE_ACCOUNT, END_OTHER_SESSIONS, END_SESSION, SESSIONS } from '@/shared/graphql/documents/account'
 import { toTimestamp } from '@/shared/lib/time'
 import { Btn } from '@/shared/ui/btn'
 import { FormError } from '@/shared/ui/notice'

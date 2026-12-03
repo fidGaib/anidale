@@ -2,7 +2,7 @@ import { useMutation } from '@apollo/client'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { ANIME_RELEASE, SAVE_ANIME_LIST_ENTRY } from '@/shared/graphql/schema'
+import { ANIME_RELEASE, SAVE_ANIME_LIST_ENTRY } from '@/shared/graphql/documents/anime'
 
 import cl from './ui.module.css'
 

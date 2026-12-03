@@ -4,12 +4,12 @@ import { Link } from 'react-router-dom'
 
 import { useRefreshStore } from '@/entities/session'
 import Content from '@/shared/content'
-import {
+import type {
   AnimeEpisodeFieldsFragment,
   AnimeReleaseCardFragment,
   AnimeScheduleFieldsFragment,
 } from '@/shared/graphql/gql/graphql'
-import { ANIME_CONTINUE_WATCHING, ANIME_HOME } from '@/shared/graphql/schema'
+import { ANIME_CONTINUE_WATCHING, ANIME_HOME } from '@/shared/graphql/documents/anime'
 import { episodeHref, useAnimePlayback } from '@/shared/lib/anime-playback'
 import { imageUrl } from '@/shared/lib/image-source'
 import { useDarkModeStore } from '@/shared/lib/theme'

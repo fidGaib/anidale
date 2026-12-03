@@ -4,8 +4,8 @@ import { Link, useSearchParams } from 'react-router-dom'
 
 import { useDarkModeStore } from '@/shared/lib/theme'
 import Content from '@/shared/content'
-import { AnimeReleaseCardFragment } from '@/shared/graphql/gql/graphql'
-import { ANIME_CATALOG, ANIME_FILTERS } from '@/shared/graphql/schema'
+import type { AnimeReleaseCardFragment } from '@/shared/graphql/gql/graphql'
+import { ANIME_CATALOG, ANIME_FILTERS } from '@/shared/graphql/documents/anime'
 import { imageUrl } from '@/shared/lib/image-source'
 import { Empty, FormError } from '@/shared/ui/notice'
 

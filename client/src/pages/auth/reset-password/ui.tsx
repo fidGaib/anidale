@@ -3,7 +3,7 @@ import { FormEvent, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import Content from '@/shared/content'
-import { RESET_PASSWORD } from '@/shared/graphql/schema'
+import { RESET_PASSWORD } from '@/shared/graphql/documents/auth'
 import { isPasswordReady, PASSWORD_MIN } from '@/shared/lib/password'
 import { ButtonUI } from '@/shared/ui/button/ui'
 import Input from '@/shared/ui/input'

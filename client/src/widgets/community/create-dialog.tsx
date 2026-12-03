@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { CommunityAvatar } from '@/entities/community'
-import { CREATE_COMMUNITY } from '@/shared/graphql/schema'
+import { CREATE_COMMUNITY } from '@/shared/graphql/documents/communities'
 import { Btn } from '@/shared/ui/btn'
 import { Dialog } from '@/shared/ui/dialog'
 import { CheckField, Field } from '@/shared/ui/field'

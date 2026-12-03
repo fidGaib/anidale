@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { useRefreshStore } from '@/entities/session'
 import { client } from '@/shared/api/apollo-client'
-import { ADD_COMMENT, COMMENTS, COMMENT_REPLIES, EDIT_COMMENT, REMOVE_COMMENT } from '@/shared/graphql/schema'
+import { ADD_COMMENT, COMMENTS, COMMENT_REPLIES, EDIT_COMMENT, REMOVE_COMMENT } from '@/shared/graphql/documents/posts'
 import { useSocket } from '@/shared/hooks/useSocket'
 import ButtonUI from '@/shared/ui/button'
 

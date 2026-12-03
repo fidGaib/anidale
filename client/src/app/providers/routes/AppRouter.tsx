@@ -3,7 +3,7 @@ import { lazy, useEffect } from 'react'
 import { Route, Routes } from 'react-router-dom'
 
 import NotFound from '@/pages/not-found'
-import { REFRESH } from '@/shared/graphql/schema'
+import { REFRESH } from '@/shared/graphql/documents/auth'
 
 import { useRefreshStore } from '@/entities/session'
 import { privateRoutes, publicRoutes } from './routes'

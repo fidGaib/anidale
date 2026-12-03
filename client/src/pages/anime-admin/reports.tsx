@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@apollo/client'
 import { Link } from 'react-router-dom'
 
-import { REPORTED_POSTS, RESOLVE_POST_REPORTS } from '@/shared/graphql/schema'
+import { REPORTED_POSTS, RESOLVE_POST_REPORTS } from '@/shared/graphql/documents/posts'
 import { imageUrl } from '@/shared/lib/image-source'
 import { formatDateTime, toTimestamp } from '@/shared/lib/time'
 import { Btn } from '@/shared/ui/btn'

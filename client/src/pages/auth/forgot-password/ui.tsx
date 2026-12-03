@@ -3,7 +3,7 @@ import { FormEvent, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import Content from '@/shared/content'
-import { REQUEST_PASSWORD_RESET } from '@/shared/graphql/schema'
+import { REQUEST_PASSWORD_RESET } from '@/shared/graphql/documents/auth'
 import { ButtonUI } from '@/shared/ui/button/ui'
 import Input from '@/shared/ui/input'
 

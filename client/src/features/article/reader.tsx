@@ -3,8 +3,9 @@ import { Link, useParams } from 'react-router-dom'
 
 import { useRefreshStore } from '@/entities/session'
 import { articleImageUrl } from '@/entities/article'
-import { ViewMark, useOpenPost } from '@/features/post-viewer'
-import { GET_ARTICLE } from '@/shared/graphql/schema'
+import { ViewMark } from '@/features/post-viewer/views'
+import { useOpenPost } from '@/features/post-viewer/post-link'
+import { GET_ARTICLE } from '@/shared/graphql/documents/articles'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
 import { formatDateTime, toTimestamp } from '@/shared/lib/time'
 

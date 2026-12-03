@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import { useRefreshStore } from '@/entities/session'
-import { RESEND_VERIFICATION, VERIFY_EMAIL } from '@/shared/graphql/schema'
+import { RESEND_VERIFICATION, VERIFY_EMAIL } from '@/shared/graphql/documents/auth'
 import Content from '@/shared/content'
 import { ButtonUI } from '@/shared/ui/button/ui'
 

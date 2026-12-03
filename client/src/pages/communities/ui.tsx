@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { useRefreshStore } from '@/entities/session'
 import Content from '@/shared/content'
-import { COMMUNITIES, JOIN_COMMUNITY, LEAVE_COMMUNITY, USER_COMMUNITIES } from '@/shared/graphql/schema'
+import { COMMUNITIES, JOIN_COMMUNITY, LEAVE_COMMUNITY, USER_COMMUNITIES } from '@/shared/graphql/documents/communities'
 import { Btn } from '@/shared/ui/btn'
 import { Empty, FormError } from '@/shared/ui/notice'
 import { CreateCommunityDialog } from '@/widgets/community'

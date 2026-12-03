@@ -3,16 +3,7 @@ import { create } from 'zustand'
 import { client } from '@/shared/api/apollo-client'
 import { RefreshStore } from '@/entities/session'
 import { storageUrl } from '@/shared/config'
-import {
-  ADD_MUSIC,
-  ALL_MUSIC,
-  COMMUNITY_MUSIC,
-  CREATE_MUSIC,
-  MUSIC_BY_USER,
-  MY_MUSIC_FILES,
-  REMOVE_MUSIC,
-  REMOVE_MY_MUSIC,
-} from '@/shared/graphql/schema'
+import { ADD_MUSIC, ALL_MUSIC, COMMUNITY_MUSIC, CREATE_MUSIC, MUSIC_BY_USER, MY_MUSIC_FILES, REMOVE_MUSIC, REMOVE_MY_MUSIC } from '@/shared/graphql/documents/music'
 import { UploadProgressEvent, toPercent } from '@/shared/lib/progress-fetch'
 import { MAX_FILE_BYTES } from '@/shared/lib/upload-limits'
 

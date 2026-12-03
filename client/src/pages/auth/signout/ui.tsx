@@ -3,7 +3,7 @@ import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { useRefreshStore } from '@/entities/session'
-import { SIGNOUT } from '@/shared/graphql/schema'
+import { SIGNOUT } from '@/shared/graphql/documents/auth'
 
 export const Signout = () => {
   const { data, loading, error } = useQuery(SIGNOUT, {

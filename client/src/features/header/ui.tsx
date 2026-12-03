@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 
 import { useRefreshStore } from '@/entities/session'
-import { NotificationBell } from '@/features/notifications'
+import { NotificationBell } from '@/features/notifications/ui'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
 

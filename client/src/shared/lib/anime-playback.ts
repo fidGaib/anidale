@@ -1,6 +1,6 @@
 import { useQuery } from '@apollo/client'
 
-import { ANIME_PLAYBACK } from '@/shared/graphql/schema'
+import { ANIME_PLAYBACK } from '@/shared/graphql/documents/anime'
 
 /**
  * Можно ли смотреть серии на сайте. Решает сервер (ANIME_PLAYBACK): пока прав на серии нет, просмотр

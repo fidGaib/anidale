@@ -12,7 +12,7 @@ import {
 import { FriendCard, FriendUser, Relation } from '@/entities/friends/ui'
 import { useRefreshStore } from '@/entities/session'
 import Content from '@/shared/content'
-import { SUBSCRIBE, UNSUBSCRIBE } from '@/shared/graphql/schema'
+import { SUBSCRIBE, UNSUBSCRIBE } from '@/shared/graphql/documents/users'
 import { Btn } from '@/shared/ui/btn'
 import { FormError } from '@/shared/ui/notice'
 

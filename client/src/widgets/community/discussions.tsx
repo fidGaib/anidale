@@ -3,16 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { useRefreshStore } from '@/entities/session'
-import {
-  ADD_DISCUSSION_MESSAGE,
-  CREATE_DISCUSSION_TOPIC,
-  DISCUSSION_MESSAGES,
-  DISCUSSION_TOPIC,
-  DISCUSSION_TOPICS,
-  REMOVE_DISCUSSION_MESSAGE,
-  REMOVE_DISCUSSION_TOPIC,
-  SET_DISCUSSION_TOPIC_FLAGS,
-} from '@/shared/graphql/schema'
+import { ADD_DISCUSSION_MESSAGE, CREATE_DISCUSSION_TOPIC, DISCUSSION_MESSAGES, DISCUSSION_TOPIC, DISCUSSION_TOPICS, REMOVE_DISCUSSION_MESSAGE, REMOVE_DISCUSSION_TOPIC, SET_DISCUSSION_TOPIC_FLAGS } from '@/shared/graphql/documents/communities'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
 import { formatDateTime, toTimestamp } from '@/shared/lib/time'
 import { Btn } from '@/shared/ui/btn'

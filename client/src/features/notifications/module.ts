@@ -2,7 +2,7 @@ import { create } from 'zustand'
 
 import { client } from '@/shared/api/apollo-client'
 import { RefreshStore } from '@/entities/session'
-import { MARK_NOTIFICATIONS_READ, NOTIFICATIONS, UNREAD_NOTIFICATIONS } from '@/shared/graphql/schema'
+import { MARK_NOTIFICATIONS_READ, NOTIFICATIONS, UNREAD_NOTIFICATIONS } from '@/shared/graphql/documents/notifications'
 import { toTimestamp } from '@/shared/lib/time'
 
 export const PAGE_SIZE = 20

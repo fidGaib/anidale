@@ -1,7 +1,14 @@
-import { MutableRefObject, ReactNode, useEffect, useState } from 'react'
+import { MutableRefObject, ReactNode, Suspense, lazy, useEffect, useState } from 'react'
 
-import { StoryEditor } from './editor/editor'
 import { useStoriesStore } from './module'
+
+/**
+ * Редактор истории весит больше самой кнопки, а нужен только после нажатия
+ * «История». Поэтому грузим его отдельным чанком по требованию.
+ */
+const StoryEditor = lazy(() =>
+  import('./editor/editor').then((module) => ({ default: module.StoryEditor })),
+)
 
 interface Props {
   /** Рисует кнопку-вызов: open открывает редактор, uploading — идёт загрузка. */
@@ -33,11 +40,13 @@ export const AddStory = ({ children, openRef, communityId }: Props) => {
     <>
       {children?.(() => setOpen(true), uploading)}
       {open && (
-        <StoryEditor
-          onClose={() => setOpen(false)}
-          onPublish={(image) => create(image, undefined, communityId)}
-          publishing={uploading}
-        />
+        <Suspense fallback={null}>
+          <StoryEditor
+            onClose={() => setOpen(false)}
+            onPublish={(image) => create(image, undefined, communityId)}
+            publishing={uploading}
+          />
+        </Suspense>
       )}
     </>
   )

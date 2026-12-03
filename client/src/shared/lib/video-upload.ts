@@ -1,6 +1,6 @@
 import { useQuery } from '@apollo/client'
 
-import { VIDEO_UPLOAD } from '@/shared/graphql/schema'
+import { VIDEO_UPLOAD } from '@/shared/graphql/documents/videos'
 
 /**
  * Можно ли загружать видео. Решает сервер (VIDEO_UPLOAD): на маленьком сервере загрузка выключена,

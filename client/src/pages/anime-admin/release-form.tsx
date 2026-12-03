@@ -1,8 +1,8 @@
 import { useMutation } from '@apollo/client'
 import { FormEvent, useState } from 'react'
 
-import { SAVE_ANIME_RELEASE } from '@/shared/graphql/schema'
-import { AnimeReleaseCardFragment } from '@/shared/graphql/gql/graphql'
+import { SAVE_ANIME_RELEASE } from '@/shared/graphql/documents/anime'
+import type { AnimeReleaseCardFragment } from '@/shared/graphql/gql/graphql'
 import { Btn } from '@/shared/ui/btn'
 import { Dialog } from '@/shared/ui/dialog'
 import { Field } from '@/shared/ui/field'

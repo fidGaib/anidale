@@ -5,7 +5,8 @@ import Dropzone from 'react-dropzone'
 
 import { useRefreshStore } from '@/entities/session'
 import { useSettingsStore } from '@/features/settings/module'
-import { UPDATE_COVER, updateUserQuery } from '@/shared/graphql/schema'
+import { updateUserQuery } from '@/shared/graphql/documents/auth'
+import { UPDATE_COVER } from '@/shared/graphql/documents/users'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
 import { FormError } from '@/shared/ui/notice'
 

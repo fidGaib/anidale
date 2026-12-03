@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { create } from 'zustand'
 
 import { useRefreshStore } from '@/entities/session'
-import { AddStory } from '@/features/stories'
+import { AddStory } from '@/features/stories/add-story'
 import { assetUrl } from '@/shared/config'
 
 import cl from './create-sheet.module.css'

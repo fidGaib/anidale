@@ -2,12 +2,7 @@ import { useMutation, useQuery } from '@apollo/client'
 import { useRef, useState } from 'react'
 
 import { CommunityAvatar, communityImageUrl } from '@/entities/community'
-import {
-  COMMUNITY_MEMBERS,
-  SET_COMMUNITY_CONTACTS,
-  SET_COMMUNITY_LINKS,
-  UPDATE_COMMUNITY,
-} from '@/shared/graphql/schema'
+import { COMMUNITY_MEMBERS, SET_COMMUNITY_CONTACTS, SET_COMMUNITY_LINKS, UPDATE_COMMUNITY } from '@/shared/graphql/documents/communities'
 import { Btn } from '@/shared/ui/btn'
 import { DeleteIcon } from '@/shared/ui/delete-icon'
 import { Dialog } from '@/shared/ui/dialog'

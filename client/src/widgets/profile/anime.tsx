@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { LIST_STATUSES } from '@/features/anime-list'
-import { ANIME_LIST } from '@/shared/graphql/schema'
+import { ANIME_LIST } from '@/shared/graphql/documents/anime'
 import { imageUrl } from '@/shared/lib/image-source'
 import { Empty, FormError } from '@/shared/ui/notice'
 

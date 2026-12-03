@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 
 import { client } from '@/shared/api/apollo-client'
-import { SEARCH_MESSAGES } from '@/shared/graphql/schema'
+import { SEARCH_MESSAGES } from '@/shared/graphql/documents/messages'
 import { formatDateTime } from '@/shared/lib/time'
 
 import { messageLabel } from './message-label'

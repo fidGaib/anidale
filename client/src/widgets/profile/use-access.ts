@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@apollo/client'
 import { useEffect, useState } from 'react'
 
-import { BLOCK_USER, PROFILE_ACCESS, UNBLOCK_USER } from '@/shared/graphql/schema'
+import { BLOCK_USER, PROFILE_ACCESS, UNBLOCK_USER } from '@/shared/graphql/documents/privacy'
 
 export interface ProfileAccessState {
   /** Владелец добавил вас в чёрный список. */

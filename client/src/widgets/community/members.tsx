@@ -2,7 +2,7 @@ import { useMutation, useQuery } from '@apollo/client'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { BAN_COMMUNITY_MEMBER, COMMUNITY_MEMBERS, SET_COMMUNITY_ROLE } from '@/shared/graphql/schema'
+import { BAN_COMMUNITY_MEMBER, COMMUNITY_MEMBERS, SET_COMMUNITY_ROLE } from '@/shared/graphql/documents/communities'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
 import { Btn } from '@/shared/ui/btn'
 import { Dialog } from '@/shared/ui/dialog'

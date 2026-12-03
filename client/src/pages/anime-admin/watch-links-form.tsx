@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@apollo/client'
 import { FormEvent, useEffect, useState } from 'react'
 
-import { ADMIN_ANIME_WATCH_LINKS, SAVE_ANIME_WATCH_LINKS } from '@/shared/graphql/schema'
+import { ADMIN_ANIME_WATCH_LINKS, SAVE_ANIME_WATCH_LINKS } from '@/shared/graphql/documents/anime'
 import { Btn } from '@/shared/ui/btn'
 import { Dialog } from '@/shared/ui/dialog'
 import { Field } from '@/shared/ui/field'

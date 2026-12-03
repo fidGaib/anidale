@@ -1,14 +1,8 @@
 import { useMutation, useQuery } from '@apollo/client'
 import { Link } from 'react-router-dom'
 
-import {
-  COMMUNITY_BANS,
-  COMMUNITY_REQUESTS,
-  RESOLVE_COMMUNITY_REQUEST,
-  REVIEW_SUGGESTED_POST,
-  SUGGESTED_POSTS,
-  UNBAN_COMMUNITY_MEMBER,
-} from '@/shared/graphql/schema'
+import { COMMUNITY_BANS, COMMUNITY_REQUESTS, RESOLVE_COMMUNITY_REQUEST, REVIEW_SUGGESTED_POST, UNBAN_COMMUNITY_MEMBER } from '@/shared/graphql/documents/communities'
+import { SUGGESTED_POSTS } from '@/shared/graphql/documents/posts'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
 import { formatDateTime, toTimestamp } from '@/shared/lib/time'
 import { Btn } from '@/shared/ui/btn'

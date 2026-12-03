@@ -13,7 +13,7 @@ import type { KeyboardEvent, TextareaHTMLAttributes } from 'react'
 import { createPortal } from 'react-dom'
 
 import { client } from '@/shared/api/apollo-client'
-import { MENTION_SUGGESTIONS } from '@/shared/graphql/schema'
+import { MENTION_SUGGESTIONS } from '@/shared/graphql/documents/mentions'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
 import { insertMention, mentionAt } from '@/shared/ui/rich-text'

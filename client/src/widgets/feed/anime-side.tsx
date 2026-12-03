@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { useRefreshStore } from '@/entities/session'
-import { ANIME_CONTINUE_WATCHING, ANIME_HOME } from '@/shared/graphql/schema'
+import { ANIME_CONTINUE_WATCHING, ANIME_HOME } from '@/shared/graphql/documents/anime'
 import { episodeHref, useAnimePlayback } from '@/shared/lib/anime-playback'
 import { imageUrl } from '@/shared/lib/image-source'
 

@@ -1,7 +1,7 @@
 import { useQuery } from '@apollo/client'
 import { useEffect, useState } from 'react'
 
-import { PRESENCE } from '@/shared/graphql/schema'
+import { PRESENCE } from '@/shared/graphql/documents/messages'
 import { useSocket } from '@/shared/hooks/useSocket'
 import { toTimestamp } from '@/shared/lib/time'
 

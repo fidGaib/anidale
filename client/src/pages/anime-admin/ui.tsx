@@ -4,16 +4,9 @@ import { Link } from 'react-router-dom'
 
 import { useRefreshStore } from '@/entities/session'
 import Content from '@/shared/content'
-import { AnimeReleaseCardFragment, AnimeScheduleFieldsFragment } from '@/shared/graphql/gql/graphql'
-import {
-  ADMIN_ANIME_GENRES,
-  ADMIN_ANIME_RELEASES,
-  ADMIN_ANIME_SCHEDULE,
-  DELETE_ANIME_GENRE,
-  DELETE_ANIME_RELEASE,
-  DELETE_ANIME_SCHEDULE,
-  OPEN_REPORTS_COUNT,
-} from '@/shared/graphql/schema'
+import type { AnimeReleaseCardFragment, AnimeScheduleFieldsFragment } from '@/shared/graphql/gql/graphql'
+import { ADMIN_ANIME_GENRES, ADMIN_ANIME_RELEASES, ADMIN_ANIME_SCHEDULE, DELETE_ANIME_GENRE, DELETE_ANIME_RELEASE, DELETE_ANIME_SCHEDULE } from '@/shared/graphql/documents/anime'
+import { OPEN_REPORTS_COUNT } from '@/shared/graphql/documents/posts'
 import { imageUrl } from '@/shared/lib/image-source'
 import { useDarkModeStore } from '@/shared/lib/theme'
 import { formatDateTime, toTimestamp } from '@/shared/lib/time'

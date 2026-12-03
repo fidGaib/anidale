@@ -2,7 +2,7 @@ import { useQuery } from '@apollo/client'
 import { useEffect, useMemo, useState } from 'react'
 
 import { useRefreshStore } from '@/entities/session'
-import { GET_USERS } from '@/shared/graphql/schema'
+import { GET_USERS } from '@/shared/graphql/documents/users'
 import { Btn } from '@/shared/ui/btn'
 import { Dialog } from '@/shared/ui/dialog'
 import { Hint } from '@/shared/ui/notice'

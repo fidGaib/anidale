@@ -2,7 +2,7 @@ import { useMutation } from '@apollo/client'
 import { useEffect, useRef, useState } from 'react'
 
 import { useRefreshStore } from '@/entities/session'
-import { UPDATE_PROFILE } from '@/shared/graphql/schema'
+import { UPDATE_PROFILE } from '@/shared/graphql/documents/users'
 import { toTimestamp } from '@/shared/lib/time'
 import { FormError } from '@/shared/ui/notice'
 

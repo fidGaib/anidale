@@ -6,7 +6,7 @@ import { CommunityAvatar, communityImageUrl, membersLabel } from '@/entities/com
 import { ProfileMusicList } from '@/features/music'
 import { PostDialog } from '@/features/profile'
 import { VideoUploadDialog } from '@/features/video-upload'
-import { COMMUNITY, JOIN_COMMUNITY, LEAVE_COMMUNITY, REMOVE_COMMUNITY } from '@/shared/graphql/schema'
+import { COMMUNITY, JOIN_COMMUNITY, LEAVE_COMMUNITY, REMOVE_COMMUNITY } from '@/shared/graphql/documents/communities'
 import { formatDateTime, toTimestamp } from '@/shared/lib/time'
 import { useVideoUpload } from '@/shared/lib/video-upload'
 import ButtonUI from '@/shared/ui/button'

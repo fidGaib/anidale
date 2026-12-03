@@ -1,5 +1,5 @@
 import { client } from '@/shared/api/apollo-client'
-import { VIEW_POSTS } from '@/shared/graphql/schema'
+import { VIEW_POSTS } from '@/shared/graphql/documents/posts'
 
 import { usePostSync } from './sync'
 

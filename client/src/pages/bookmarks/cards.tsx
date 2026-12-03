@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 
 import { articleImageUrl } from '@/entities/article'
 import { CommunityAvatar } from '@/entities/community'
-import { postLink, useOpenPost } from '@/features/post-viewer'
+import { postLink, useOpenPost } from '@/features/post-viewer/post-link'
 import { Post } from '@/features/profile'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
 import { copyText } from '@/shared/lib/clipboard'

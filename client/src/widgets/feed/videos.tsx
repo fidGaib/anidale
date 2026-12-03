@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 
 import { useRefreshStore } from '@/entities/session'
 import { SaveVideoButton } from '@/entities/post'
-import { ALL_VIDEOS } from '@/shared/graphql/schema'
+import { ALL_VIDEOS } from '@/shared/graphql/documents/videos'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
 import { formatDateTime, toTimestamp } from '@/shared/lib/time'

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { postActions, usePostSync } from '@/features/post-viewer'
+import { postActions } from '@/features/post-viewer/post-actions'
+import { usePostSync } from '@/features/post-viewer/sync'
 import { Post, usePostStore } from '@/features/profile'
 import { client } from '@/shared/api/apollo-client'
-import { GET_SAVED_PHOTOS, GET_SAVED_VIDEOS, SAVE_PHOTO, SAVE_VIDEO } from '@/shared/graphql/schema'
+import { GET_SAVED_PHOTOS, SAVE_PHOTO } from '@/shared/graphql/documents/photos'
+import { GET_SAVED_VIDEOS, SAVE_VIDEO } from '@/shared/graphql/documents/videos'
 import { toTimestamp } from '@/shared/lib/time'
 
 /** Типы закладок, которые реально сохраняются на сервере: записи (и статьи — это тоже записи), фото, видео. */

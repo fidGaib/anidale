@@ -1,8 +1,8 @@
 import { useMutation } from '@apollo/client'
 import { FormEvent, useState } from 'react'
 
-import { SAVE_ANIME_SCHEDULE } from '@/shared/graphql/schema'
-import { AnimeReleaseCardFragment, AnimeScheduleFieldsFragment } from '@/shared/graphql/gql/graphql'
+import { SAVE_ANIME_SCHEDULE } from '@/shared/graphql/documents/anime'
+import type { AnimeReleaseCardFragment, AnimeScheduleFieldsFragment } from '@/shared/graphql/gql/graphql'
 import { toTimestamp } from '@/shared/lib/time'
 import { Btn } from '@/shared/ui/btn'
 import { Dialog } from '@/shared/ui/dialog'

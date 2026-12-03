@@ -2,7 +2,7 @@ import { useMutation } from '@apollo/client'
 import { useEffect, useState } from 'react'
 
 import { useRefreshStore } from '@/entities/session'
-import { RETRACT_POLL_VOTE, VOTE_POLL } from '@/shared/graphql/schema'
+import { RETRACT_POLL_VOTE, VOTE_POLL } from '@/shared/graphql/documents/polls'
 import { useSocket } from '@/shared/hooks/useSocket'
 import { formatDateTime } from '@/shared/lib/time'
 import { Btn } from '@/shared/ui/btn'

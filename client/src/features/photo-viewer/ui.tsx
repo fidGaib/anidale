@@ -1,8 +1,8 @@
 import { useMutation } from '@apollo/client'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { PostBody } from '@/features/post-viewer'
-import { SAVE_PHOTO } from '@/shared/graphql/schema'
+import { PostBody } from '@/features/post-viewer/post-body'
+import { SAVE_PHOTO } from '@/shared/graphql/documents/photos'
 import { fetchWithProgress, isDisplayable, originalLabel } from '@/shared/lib/original-image'
 import { usePhotoViewer } from '@/shared/lib/photo-viewer'
 

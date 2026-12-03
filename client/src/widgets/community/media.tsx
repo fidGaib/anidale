@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@apollo/client'
 import { useRef, useState } from 'react'
 
-import { COMMUNITY_PHOTOS, COMMUNITY_VIDEOS, CREATE_COMMUNITY_PHOTO } from '@/shared/graphql/schema'
+import { COMMUNITY_PHOTOS, COMMUNITY_VIDEOS, CREATE_COMMUNITY_PHOTO } from '@/shared/graphql/documents/communities'
 import { imageUrl, thumbUrl } from '@/shared/lib/image-source'
 import { ViewerPhoto, openPhotos } from '@/shared/lib/photo-viewer'
 import { openVideo } from '@/shared/lib/video-viewer'

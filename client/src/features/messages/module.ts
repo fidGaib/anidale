@@ -2,25 +2,8 @@ import { create } from 'zustand'
 
 import { client } from '@/shared/api/apollo-client'
 import { RefreshStore } from '@/entities/session'
-import {
-  CONVERSATIONS,
-  CONVERSATION_SETTINGS,
-  DELETE_CONVERSATION,
-  DELETE_MESSAGE,
-  DELETE_MESSAGES,
-  EDIT_MESSAGE,
-  FORWARD_MESSAGE,
-  FORWARD_MESSAGES,
-  MARK_READ,
-  MESSAGES,
-  PEER_READ,
-  PINNED_MESSAGES,
-  PIN_MESSAGE,
-  PRESENCE,
-  PROFILE,
-  REACT_MESSAGE,
-  SEND_MESSAGE,
-} from '@/shared/graphql/schema'
+import { CONVERSATIONS, CONVERSATION_SETTINGS, DELETE_CONVERSATION, DELETE_MESSAGE, DELETE_MESSAGES, EDIT_MESSAGE, FORWARD_MESSAGE, FORWARD_MESSAGES, MARK_READ, MESSAGES, PEER_READ, PINNED_MESSAGES, PIN_MESSAGE, PRESENCE, REACT_MESSAGE, SEND_MESSAGE } from '@/shared/graphql/documents/messages'
+import { PROFILE } from '@/shared/graphql/documents/users'
 import { compressKeepFormat } from '@/shared/lib/image'
 import { UploadProgressEvent, toPercent } from '@/shared/lib/progress-fetch'
 import { toTimestamp } from '@/shared/lib/time'

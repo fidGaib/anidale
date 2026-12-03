@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 
 import { useRefreshStore } from '@/entities/session'
-import { useMessagesStore } from '@/features/messages'
+import { useMessagesStore } from '@/features/messages/module'
 import { useSocket } from '@/shared/hooks/useSocket'
 
 import { AppNotification, episodeLink, toNotification, useNotificationsStore } from './module'

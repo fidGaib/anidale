@@ -2,7 +2,7 @@ import { create } from 'zustand'
 
 import { client } from '@/shared/api/apollo-client'
 import { RefreshStore } from '@/entities/session'
-import { COMMUNITY_STORIES, CREATE_STORY, DELETE_STORY, STORIES, VIEW_STORY } from '@/shared/graphql/schema'
+import { COMMUNITY_STORIES, CREATE_STORY, DELETE_STORY, STORIES, VIEW_STORY } from '@/shared/graphql/documents/stories'
 import { toTimestamp } from '@/shared/lib/time'
 
 export interface Story {

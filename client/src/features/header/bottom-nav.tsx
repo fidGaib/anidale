@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 
 import { useRefreshStore } from '@/entities/session'
-import { useMessagesStore } from '@/features/messages'
+import { useMessagesStore } from '@/features/messages/module'
 import { assetUrl } from '@/shared/config'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
 import { useDarkModeStore } from '@/shared/lib/theme'

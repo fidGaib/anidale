@@ -2,7 +2,7 @@ import { useQuery } from '@apollo/client'
 import { useState } from 'react'
 
 import { useRefreshStore } from '@/entities/session'
-import { MUSIC_BY_USER } from '@/shared/graphql/schema'
+import { MUSIC_BY_USER } from '@/shared/graphql/documents/music'
 import { Btn } from '@/shared/ui/btn'
 import { Dialog } from '@/shared/ui/dialog'
 import { Empty, FormError, Hint } from '@/shared/ui/notice'

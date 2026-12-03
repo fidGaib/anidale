@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@apollo/client'
 import { useState } from 'react'
 
-import { NOTIFICATION_SETTINGS, SET_NOTIFICATION_SETTING } from '@/shared/graphql/schema'
+import { NOTIFICATION_SETTINGS, SET_NOTIFICATION_SETTING } from '@/shared/graphql/documents/notifications'
 import { FormError } from '@/shared/ui/notice'
 
 import { SectionCard } from './row'

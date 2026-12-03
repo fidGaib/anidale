@@ -1,11 +1,11 @@
 import { useMutation, useQuery } from '@apollo/client'
 import { useEffect, useState } from 'react'
 
-import { usePostSync } from '@/features/post-viewer'
+import { usePostSync } from '@/features/post-viewer/sync'
 import { storageUrl } from '@/shared/config'
 import { pickVideoFile } from '@/shared/lib/video-source'
 import { openVideo } from '@/shared/lib/video-viewer'
-import { GET_SAVED_VIDEOS, GET_VIDEOS, REMOVE_VIDEO, SAVE_VIDEO } from '@/shared/graphql/schema'
+import { GET_SAVED_VIDEOS, GET_VIDEOS, REMOVE_VIDEO, SAVE_VIDEO } from '@/shared/graphql/documents/videos'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import ButtonUI from '@/shared/ui/button'
 import { DeleteIcon } from '@/shared/ui/delete-icon'

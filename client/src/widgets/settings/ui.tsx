@@ -3,7 +3,7 @@ import { ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { useRefreshStore } from '@/entities/session'
-import { PROFILE } from '@/shared/graphql/schema'
+import { PROFILE } from '@/shared/graphql/documents/users'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
 
 import { NotificationsSection } from './notifications'

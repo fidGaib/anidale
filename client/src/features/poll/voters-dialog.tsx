@@ -1,7 +1,7 @@
 import { useQuery } from '@apollo/client'
 import { Link } from 'react-router-dom'
 
-import { POLL_VOTERS } from '@/shared/graphql/schema'
+import { POLL_VOTERS } from '@/shared/graphql/documents/polls'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
 import { Dialog } from '@/shared/ui/dialog'

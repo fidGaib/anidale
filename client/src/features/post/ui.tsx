@@ -2,7 +2,7 @@ import { useMutation } from '@apollo/client'
 
 import { useRefreshStore } from '@/entities/session'
 import { assetUrl } from '@/shared/config'
-import { REMOVE_POST } from '@/shared/graphql/schema'
+import { REMOVE_POST } from '@/shared/graphql/documents/posts'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import Dropdown from '@/shared/ui/dropdown'
 
