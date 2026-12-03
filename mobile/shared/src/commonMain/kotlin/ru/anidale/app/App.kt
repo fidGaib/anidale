@@ -613,27 +613,38 @@ private fun MainTabs(
 }
 
 /**
- * Нижнее меню в духе Instagram: лёгкое, сливается с фоном (тонкая линия сверху), только иконки сайта
- * без подписей. Активная вкладка — в цвете сайта, остальные — серые.
+ * Нижнее меню — плавающая капсула, как в Instagram: отступы от краёв, скругление, лёгкая полупрозрачная
+ * подложка с тенью, только иконки сайта. Активная вкладка — в «таблетке» и в цвете сайта.
  */
 @Composable
 private fun SiteTabBar(selected: Tab, unread: Int, onSelect: (Tab) -> Unit) {
-    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background.copy(alpha = 0.94f))) {
-        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
-        Row(Modifier.fillMaxWidth().navigationBarsPadding().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
-            Tab.entries.forEach { t ->
-                val active = t == selected
-                Box(
-                    Modifier.weight(1f).fillMaxHeight().clickable(
-                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                        indication = null,
-                    ) { onSelect(t) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box {
-                        SiteIcon(t.icon, 26.dp, muted = !active)
-                        if (t == Tab.Messenger && unread > 0) {
-                            Badge(Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-4).dp)) { Text(if (unread > 99) "99+" else unread.toString()) }
+    val c = MaterialTheme.colorScheme
+    val capsule = androidx.compose.foundation.shape.RoundedCornerShape(50)
+    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 8.dp)) {
+        Surface(
+            shape = capsule,
+            color = c.surfaceContainerLowest.copy(alpha = 0.94f),
+            shadowElevation = 10.dp,
+            border = androidx.compose.foundation.BorderStroke(1.dp, c.outlineVariant),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(Modifier.fillMaxWidth().height(60.dp).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Tab.entries.forEach { t ->
+                    val active = t == selected
+                    Box(
+                        Modifier.weight(1f).fillMaxHeight().clip(capsule)
+                            .background(if (active) c.onSurface.copy(alpha = 0.08f) else Color.Transparent)
+                            .clickable(
+                                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                indication = null,
+                            ) { onSelect(t) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box {
+                            SiteIcon(t.icon, 26.dp, muted = !active)
+                            if (t == Tab.Messenger && unread > 0) {
+                                Badge(Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-6).dp)) { Text(if (unread > 99) "99+" else unread.toString()) }
+                            }
                         }
                     }
                 }
