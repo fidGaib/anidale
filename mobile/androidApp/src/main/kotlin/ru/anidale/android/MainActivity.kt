@@ -29,8 +29,25 @@ class MainActivity : ComponentActivity() {
         // Ссылка из письма: https://anidale.ru/verify-email?token=… или /reset-password?token=…
         val uri = intent?.data
         if (uri != null && uri.host == "anidale.ru") {
-            val token = uri.getQueryParameter("token").orEmpty()
-            if (token.isNotEmpty()) Push.open(mapOf("kind" to "link", "path" to uri.path.orEmpty(), "token" to token))
+            val segments = uri.pathSegments
+            when (segments.firstOrNull()) {
+                // Серия или приглашение в комнату совместного просмотра
+                "watch" -> segments.getOrNull(1)?.toIntOrNull()?.let { id ->
+                    Push.open(
+                        buildMap {
+                            put("kind", "watch")
+                            put("releaseId", id.toString())
+                            uri.getQueryParameter("episode")?.let { put("episodeId", it) }
+                            uri.getQueryParameter("party")?.let { put("party", it) }
+                        },
+                    )
+                }
+                "anime" -> segments.getOrNull(1)?.toIntOrNull()?.let { Push.open(mapOf("kind" to "release", "releaseId" to it.toString())) }
+                else -> {
+                    val token = uri.getQueryParameter("token").orEmpty()
+                    if (token.isNotEmpty()) Push.open(mapOf("kind" to "link", "path" to uri.path.orEmpty(), "token" to token))
+                }
+            }
             return
         }
         val extras = intent?.extras ?: return

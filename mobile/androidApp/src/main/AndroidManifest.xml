@@ -32,6 +32,8 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="anidale.ru" android:pathPrefix="/verify-email" />
                 <data android:scheme="https" android:host="anidale.ru" android:pathPrefix="/reset-password" />
+                <data android:scheme="https" android:host="anidale.ru" android:pathPrefix="/watch/" />
+                <data android:scheme="https" android:host="anidale.ru" android:pathPrefix="/anime/" />
             </intent-filter>
         </activity>
         <!-- Push через Firebase: свой канал уведомлений, токен и сообщения -->

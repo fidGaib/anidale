@@ -143,3 +143,30 @@ mutation AddEpisodeComment($episodeId: Int!, $text: String!) {
 mutation DeleteEpisodeComment($id: Int!) {
   deleteAnimeEpisodeComment(id: $id)
 }
+
+fragment WatchPartyFields on WatchParty {
+  code
+  host { ...OwnerFields }
+  releaseId
+  episodeId
+  position
+  paused
+  updatedAt
+  members { ...OwnerFields }
+}
+
+mutation CreateWatchParty($releaseId: Int!, $episodeId: Int!) {
+  createWatchParty(releaseId: $releaseId, episodeId: $episodeId) { ...WatchPartyFields }
+}
+
+mutation JoinWatchParty($code: String!) {
+  joinWatchParty(code: $code) { ...WatchPartyFields }
+}
+
+mutation LeaveWatchParty($code: String!) {
+  leaveWatchParty(code: $code)
+}
+
+mutation SyncWatchParty($code: String!, $episodeId: Int!, $position: Float!, $paused: Boolean!) {
+  syncWatchParty(code: $code, episodeId: $episodeId, position: $position, paused: $paused) { code }
+}

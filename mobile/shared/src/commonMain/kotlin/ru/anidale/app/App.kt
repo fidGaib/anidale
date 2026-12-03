@@ -130,7 +130,7 @@ private val DarkColors = darkColorScheme(
 
 @Serializable private data class ReleaseRoute(val id: Int)
 
-@Serializable private data class WatchRoute(val releaseId: Int, val episodeId: Int? = null)
+@Serializable private data class WatchRoute(val releaseId: Int, val episodeId: Int? = null, val party: String? = null)
 
 @Serializable private data class AnimeCatalogRoute(val genreId: Int? = null, val genreName: String? = null, val franchise: String? = null)
 
@@ -295,6 +295,9 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
         when (d["kind"]) {
             "message" -> d["peerId"]?.toIntOrNull()?.let { nav.navigate(ChatRoute(it, d["login"].orEmpty(), d["avatar"].orEmpty())) }
             "notification" -> openNotification(notificationFromData(d))
+            // Ссылка на сайт: серия (в том числе приглашение в комнату) или релиз
+            "watch" -> d["releaseId"]?.toIntOrNull()?.let { nav.navigate(WatchRoute(it, d["episodeId"]?.toIntOrNull(), d["party"])) }
+            "release" -> d["releaseId"]?.toIntOrNull()?.let { nav.navigate(ReleaseRoute(it)) }
         }
     }
     CompositionLocalProvider(LocalOpener provides opener, LocalMeId provides me.id) {
@@ -461,7 +464,7 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
         }
         composable<WatchRoute> { entry ->
             val r = entry.toRoute<WatchRoute>()
-            WatchScreen(me, r.releaseId, r.episodeId, onBack = { nav.popBackStack() }, onProfile = { nav.navigate(ProfileRoute(it)) })
+            WatchScreen(me, r.releaseId, r.episodeId, onBack = { nav.popBackStack() }, onProfile = { nav.navigate(ProfileRoute(it)) }, partyCode = r.party)
         }
         composable<AnimeCatalogRoute> { entry ->
             val r = entry.toRoute<AnimeCatalogRoute>()

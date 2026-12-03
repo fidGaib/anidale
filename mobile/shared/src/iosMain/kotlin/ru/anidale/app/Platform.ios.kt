@@ -60,6 +60,7 @@ actual fun EpisodePlayer(
     startAt: Double,
     marks: List<Pair<Double, Double>>,
     modifier: Modifier,
+    control: PlayerControl?,
     onProgress: (position: Double, duration: Double, ended: Boolean) -> Unit,
 ) {
     Box(modifier, contentAlignment = Alignment.Center) { Text("Видео пока недоступно на iOS", color = Color.White) }

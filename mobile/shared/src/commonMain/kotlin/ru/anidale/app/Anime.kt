@@ -50,6 +50,8 @@ expect fun EpisodePlayer(
     startAt: Double,
     marks: List<Pair<Double, Double>>,
     modifier: Modifier = Modifier,
+    /** Внешнее управление (совместный просмотр); null — обычный плеер. */
+    control: PlayerControl? = null,
     onProgress: (position: Double, duration: Double, ended: Boolean) -> Unit,
 )
 
@@ -580,8 +582,8 @@ private fun ListControls(status: String, score: Int?, rating: ru.anidale.app.gra
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WatchScreen(me: Me, releaseId: Int, episodeId: Int?, onBack: () -> Unit, onProfile: (Int) -> Unit) {
-    val vm: WatchViewModel = viewModel(key = "watch-$releaseId") { WatchViewModel(releaseId, episodeId) }
+fun WatchScreen(me: Me, releaseId: Int, episodeId: Int?, onBack: () -> Unit, onProfile: (Int) -> Unit, partyCode: String? = null) {
+    val vm: WatchViewModel = viewModel(key = "watch-$releaseId-${partyCode.orEmpty()}") { WatchViewModel(releaseId, episodeId, partyCode) }
     val s by vm.state.collectAsStateWithLifecycle()
     var draft by remember { mutableStateOf("") }
     var removeFor by remember { mutableStateOf<EpisodeComment?>(null) }
@@ -609,6 +611,7 @@ fun WatchScreen(me: Me, releaseId: Int, episodeId: Int?, onBack: () -> Unit, onP
                         startAt = s.startAt,
                         marks = listOf(ep.openingStart to ep.openingEnd, ep.endingStart to ep.endingEnd),
                         modifier = m.background(Color.Black),
+                        control = vm.control,
                     ) { pos, dur, ended ->
                         vm.progress(pos, dur, force = ended)
                         if (ended) vm.next()
@@ -674,6 +677,17 @@ fun WatchScreen(me: Me, releaseId: Int, episodeId: Int?, onBack: () -> Unit, onP
                             FilterChip(selected = e.id == ep.id, onClick = { vm.select(e) }, label = { Text(e.number.toString()) })
                         }
                     }
+                }
+                item {
+                    WatchPartyPanel(
+                        party = s.party,
+                        myId = me.id,
+                        inviteLink = s.party?.let { p -> "$SITE_URL/watch/$releaseId?episode=${p.episodeId}&party=${p.code}" }.orEmpty(),
+                        busy = s.partyBusy,
+                        onCreate = vm::createParty,
+                        onJoin = vm::join,
+                        onLeave = vm::leaveParty,
+                    )
                 }
                 if (ep.description.isNotBlank()) item { Text(ep.description, modifier = Modifier.padding(16.dp), fontSize = 14.sp) }
                 item { SectionTitle("Комментарии" + if (ep.commentsCount > 0) " · ${ep.commentsCount}" else "") }

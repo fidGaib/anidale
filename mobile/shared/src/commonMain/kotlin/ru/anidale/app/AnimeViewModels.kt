@@ -275,6 +275,9 @@ data class WatchState(
     val commentsEnd: Boolean = false,
     val sending: Boolean = false,
     val notice: String? = null,
+    /** Комната совместного просмотра; null — смотрим одни. */
+    val party: Party? = null,
+    val partyBusy: Boolean = false,
 ) {
     val episode get() = episodes.firstOrNull { it.id == episodeId }
     val index get() = episodes.indexOfFirst { it.id == episodeId }
@@ -282,10 +285,17 @@ data class WatchState(
 
 private const val COMMENTS_PAGE = 30
 
-class WatchViewModel(private val releaseId: Int, requested: Int?) : ViewModel() {
+/** Выход из комнаты, когда экран уже закрыт. */
+private val partyScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob())
+
+class WatchViewModel(private val releaseId: Int, requested: Int?, private val partyCode: String? = null) : ViewModel() {
     private val _state = MutableStateFlow(WatchState())
     val state: StateFlow<WatchState> = _state.asStateFlow()
     private var lastSaved = 0L
+
+    /** Управление плеером для совместного просмотра. */
+    val control = PlayerControl()
+    private var syncJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -308,14 +318,103 @@ class WatchViewModel(private val releaseId: Int, requested: Int?) : ViewModel() 
             val startAt = if (ep != null && ep.id == progress?.episode?.id && !progress.completed) progress.position else 0.0
             _state.update { it.copy(loading = false, release = rel, episodes = eps, episodeId = ep?.id, startAt = startAt) }
             ep?.let { loadComments(it.id, reset = true) }
+            partyCode?.takeIf { it.isNotBlank() }?.let { join(it) }
         }
+        // События комнаты от других участников
+        viewModelScope.launch {
+            Realtime.events.collect { e ->
+                if (e.type != "watchParty") return@collect
+                val (p, action) = parseWsParty(e.data) ?: return@collect
+                val mine = _state.value.party ?: return@collect
+                if (p.code != mine.code) return@collect
+                when (action) {
+                    "close" -> _state.update { it.copy(party = null, notice = "${p.hostLogin} закрыл(а) комнату") }
+                    "sync" -> { _state.update { it.copy(party = p) }; apply(p) }
+                    else -> _state.update { it.copy(party = p) }
+                }
+            }
+        }
+        // Свои пауза и перемотка — в комнату (с небольшой задержкой, чтобы не слать каждую мелочь)
+        viewModelScope.launch {
+            control.userActions.collect {
+                syncJob?.cancel()
+                syncJob = launch {
+                    delay(150)
+                    sendSync(control.position, !control.playing)
+                }
+            }
+        }
+    }
+
+    private suspend fun sendSync(position: Double, paused: Boolean) {
+        val p = _state.value.party ?: return
+        val ep = _state.value.episodeId ?: return
+        apollo.mutation(ru.anidale.app.graphql.SyncWatchPartyMutation(p.code, ep, position, paused)).execute()
+    }
+
+    /** Подогнать плеер под комнату: серия, позиция (с поправкой на прошедшее время), пауза. */
+    private fun apply(p: Party) {
+        val elapsed = if (p.paused) 0.0 else ((Clock.System.now().toEpochMilliseconds() - p.updatedAt) / 1000.0).coerceAtLeast(0.0)
+        val target = p.position + elapsed
+        if (p.episodeId != _state.value.episodeId) {
+            val ep = _state.value.episodes.firstOrNull { it.id == p.episodeId } ?: return
+            switchTo(ep, target)
+            viewModelScope.launch {
+                delay(1500)
+                control.play(!p.paused)
+            }
+            return
+        }
+        if (kotlin.math.abs(control.position - target) > 1.5) control.seek(target)
+        control.play(!p.paused)
+    }
+
+    fun createParty() {
+        val ep = _state.value.episodeId ?: return
+        _state.update { it.copy(partyBusy = true) }
+        viewModelScope.launch {
+            val r = apollo.mutation(ru.anidale.app.graphql.CreateWatchPartyMutation(releaseId, ep)).execute()
+            val p = r.data?.createWatchParty?.watchPartyFields?.toParty()
+            _state.update { it.copy(partyBusy = false, party = p, notice = if (p == null) r.errorText() ?: "Не получилось" else null) }
+            if (p != null) sendSync(control.position, !control.playing)
+        }
+    }
+
+    fun join(code: String) {
+        _state.update { it.copy(partyBusy = true) }
+        viewModelScope.launch {
+            val r = apollo.mutation(ru.anidale.app.graphql.JoinWatchPartyMutation(code.trim())).execute()
+            val p = r.data?.joinWatchParty?.watchPartyFields?.toParty()
+            _state.update { it.copy(partyBusy = false, party = p, notice = if (p == null) r.errorText() ?: "Комната не найдена" else "Вы в комнате ${p.code}") }
+            if (p != null) apply(p)
+        }
+    }
+
+    fun leaveParty() {
+        val p = _state.value.party ?: return
+        _state.update { it.copy(party = null) }
+        viewModelScope.launch { apollo.mutation(ru.anidale.app.graphql.LeaveWatchPartyMutation(p.code)).execute() }
+    }
+
+    override fun onCleared() {
+        _state.value.party?.let { p ->
+            // Ушли со страницы — выходим из комнаты (в фоне, экран уже закрыт)
+            partyScope.launch { runCatching { apollo.mutation(ru.anidale.app.graphql.LeaveWatchPartyMutation(p.code)).execute() } }
+        }
+        super.onCleared()
+    }
+
+    private fun switchTo(ep: AnimeEpisodeFields, startAt: Double) {
+        _state.update { it.copy(episodeId = ep.id, startAt = startAt, comments = emptyList(), commentsEnd = false) }
+        lastSaved = 0
+        loadComments(ep.id, reset = true)
     }
 
     fun select(ep: AnimeEpisodeFields) {
         if (ep.id == _state.value.episodeId) return
-        _state.update { it.copy(episodeId = ep.id, startAt = 0.0, comments = emptyList(), commentsEnd = false) }
-        lastSaved = 0
-        loadComments(ep.id, reset = true)
+        switchTo(ep, 0.0)
+        // В комнате смена серии — для всех
+        if (_state.value.party != null) viewModelScope.launch { sendSync(0.0, false) }
     }
 
     fun next() = _state.value.let { s -> s.episodes.getOrNull(s.index + 1)?.let(::select) }

@@ -70,10 +70,14 @@ actual fun EpisodePlayer(
     startAt: Double,
     marks: List<Pair<Double, Double>>,
     modifier: Modifier,
+    control: PlayerControl?,
     onProgress: (position: Double, duration: Double, ended: Boolean) -> Unit,
 ) {
     val context = LocalContext.current
     val report by rememberUpdatedState(onProgress)
+    val ctrl by rememberUpdatedState(control)
+    // Пока выполняем команду комнаты, свои «действия» плеера наружу не отправляем
+    val applying = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
     val sources = remember(hls, video) { episodeSources(hls, video) }
     val player = remember(hls, video) {
         ExoPlayer.Builder(context)
@@ -96,6 +100,14 @@ actual fun EpisodePlayer(
                 if (current + 1 < sources.size) play(current + 1, player.currentPosition)
             }
 
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST && !applying.get()) ctrl?.userAction()
+            }
+
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                if (reason == Player.DISCONTINUITY_REASON_SEEK && !applying.get()) ctrl?.userAction()
+            }
+
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_ENDED) report(player.duration / 1000.0, player.duration / 1000.0, true)
             }
@@ -110,10 +122,23 @@ actual fun EpisodePlayer(
     }
     // Позиция для кнопки «Пропустить» и сохранения прогресса
     var position by remember(player) { mutableDoubleStateOf(0.0) }
+    // Команды комнаты совместного просмотра
+    LaunchedEffect(player, control) {
+        control?.commands?.collect { c ->
+            applying.set(true)
+            when (c) {
+                is PlayerControl.Command.Seek -> player.seekTo((c.seconds * 1000).toLong())
+                is PlayerControl.Command.Play -> player.playWhenReady = c.playing
+            }
+            delay(400)
+            applying.set(false)
+        }
+    }
     LaunchedEffect(player) {
         while (true) {
             delay(500)
             position = player.currentPosition / 1000.0
+            ctrl?.let { it.position = position; it.playing = player.playWhenReady }
             if (player.isPlaying && player.duration > 0) report(position, player.duration / 1000.0, false)
         }
     }
