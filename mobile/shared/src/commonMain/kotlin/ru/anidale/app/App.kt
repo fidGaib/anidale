@@ -156,7 +156,7 @@ private fun siteTypography(): androidx.compose.material3.Typography {
 
 @Serializable private data class CommentsRoute(val postId: Int, val count: Int)
 
-@Serializable private data object CreatePostRoute
+@Serializable private data class CreatePostRoute(val start: String = "")
 
 @Serializable private data class ProfileRoute(val id: Int)
 
@@ -319,6 +319,27 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
             else -> nav.navigate(ProfileRoute(n.actorId))
         }
     }
+    val openRoute: (String) -> Unit = { route ->
+        when (route) {
+            "communities" -> nav.navigate(CommunitiesRoute)
+            "bookmarks" -> nav.navigate(BookmarksRoute)
+            "settings" -> nav.navigate(SettingsRoute)
+            "edit-profile" -> nav.navigate(SettingsPageRoute(SettingsPage.Profile.name))
+            "lists" -> nav.navigate(AnimeListsRoute(me.id))
+            "videos" -> nav.navigate(VideosRoute(null))
+            "search" -> nav.navigate(SearchRoute)
+            "reports" -> nav.navigate(ReportsRoute)
+            "admin" -> nav.navigate(AnimeAdminRoute)
+            "article" -> nav.navigate(ArticleEditorRoute())
+            "schedule" -> nav.navigate(AnimeScheduleRoute)
+            "services" -> nav.navigate(ServicesRoute)
+            "music" -> nav.navigate(MusicRoute)
+            "anime" -> nav.navigate(AnimeHomeRoute)
+            "clips" -> nav.navigate(VideoFeedRoute(true))
+            "videos-feed" -> nav.navigate(VideoFeedRoute(false))
+        }
+    }
+    var createSheet by remember { mutableStateOf(false) }
     val opener = remember(nav) {
         Opener(
             community = { nav.navigate(CommunityRoute(it)) },
@@ -329,8 +350,23 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
             photos = { nav.navigate(PhotosRoute(it)) },
             videos = { nav.navigate(VideosRoute(it)) },
             animeLists = { nav.navigate(AnimeListsRoute(it)) },
-            newPost = { nav.navigate(CreatePostRoute) },
+            newPost = { nav.navigate(CreatePostRoute()) },
+            create = { createSheet = true },
+            route = { openRoute(it) },
         )
+    }
+    if (createSheet) {
+        CreateSheet(onDismiss = { createSheet = false }) { k ->
+            when (k) {
+                CreateKind.Story -> addStory = true
+                CreateKind.Post -> nav.navigate(CreatePostRoute())
+                CreateKind.Article -> nav.navigate(ArticleEditorRoute())
+                CreateKind.Poll -> nav.navigate(CreatePostRoute("poll"))
+                CreateKind.Photo -> nav.navigate(CreatePostRoute("photo"))
+                CreateKind.Clip -> nav.navigate(CreatePostRoute("clip"))
+                CreateKind.Video -> nav.navigate(VideosRoute(me.id))
+            }
+        }
     }
     // Push: токен телефона — серверу; нажатое уведомление — на нужный экран
     LaunchedEffect(me.id) { Push.register() }
@@ -357,7 +393,7 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
                 onOpenChat = { nav.navigate(ChatRoute(it.id, it.login, it.avatar)) },
                 onNewChat = { nav.navigate(NewChatRoute) },
                 onComments = { nav.navigate(CommentsRoute(it.id, it.comments)) },
-                onCreatePost = { nav.navigate(CreatePostRoute) },
+                onCreatePost = { nav.navigate(CreatePostRoute()) },
                 onProfile = { nav.navigate(ProfileRoute(it)) },
                 onPeople = { id, tab -> nav.navigate(PeopleRoute(id, tab)) },
                 onMessage = { nav.navigate(ChatRoute(it.id, it.login, it.avatar)) },
@@ -368,25 +404,7 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
                 unreadNotifications = notify.unread,
                 onNotifications = { nav.navigate(NotificationsRoute) },
                 feedHeader = { storiesRow(me, stories, onOpen = { storyGroup = it }, onAdd = { addStory = true }) },
-                onServices = { route ->
-                    when (route) {
-                        "communities" -> nav.navigate(CommunitiesRoute)
-                        "bookmarks" -> nav.navigate(BookmarksRoute)
-                        "settings" -> nav.navigate(SettingsRoute)
-                        "lists" -> nav.navigate(AnimeListsRoute(me.id))
-                        "videos" -> nav.navigate(VideosRoute(null))
-                        "search" -> nav.navigate(SearchRoute)
-                        "reports" -> nav.navigate(ReportsRoute)
-                        "admin" -> nav.navigate(AnimeAdminRoute)
-                        "article" -> nav.navigate(ArticleEditorRoute())
-                        "schedule" -> nav.navigate(AnimeScheduleRoute)
-                        "services" -> nav.navigate(ServicesRoute)
-                        "music" -> nav.navigate(MusicRoute)
-                        "anime" -> nav.navigate(AnimeHomeRoute)
-                        "clips" -> nav.navigate(VideoFeedRoute(true))
-                        "videos-feed" -> nav.navigate(VideoFeedRoute(false))
-                    }
-                },
+                onServices = openRoute,
                 onLogout = onLogout,
             )
         }
@@ -608,9 +626,10 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
             val r = entry.toRoute<PeopleRoute>()
             PeopleScreen(r.id, r.tab, onBack = { nav.popBackStack() }, onProfile = { nav.navigate(ProfileRoute(it)) })
         }
-        composable<CreatePostRoute> {
+        composable<CreatePostRoute> { entry ->
             CreatePostScreen(
                 me,
+                start = entry.toRoute<CreatePostRoute>().start,
                 onBack = { nav.popBackStack() },
                 onPublished = { post ->
                     feed.prepend(post)

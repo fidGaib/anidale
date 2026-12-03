@@ -69,6 +69,10 @@ class Opener(
     val videos: (Int) -> Unit = {},
     val animeLists: (Int) -> Unit = {},
     val newPost: () -> Unit = {},
+    /** Меню «Создать» (пост, история, статья, опрос, фото, клип, видео). */
+    val create: () -> Unit = {},
+    /** Разделы по имени, как в «Сервисах»: settings, bookmarks, edit-profile, services… */
+    val route: (String) -> Unit = {},
 )
 
 val LocalOpener = staticCompositionLocalOf { Opener() }

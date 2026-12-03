@@ -65,6 +65,8 @@ fun CreatePostScreen(
     communityId: Int? = null,
     title: String = "Новая запись",
     action: String = "Опубликовать",
+    /** С чего начать: poll — сразу с опросом, photo/clip — сразу выбор фото или видео. */
+    start: String = "",
 ) {
     var text by remember { mutableStateOf("") }
     val media = remember { mutableStateListOf<PickedMedia>() }
@@ -87,6 +89,13 @@ fun CreatePostScreen(
     var pickVideos by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(start) {
+        when (start) {
+            "poll" -> withPoll = true
+            "photo", "clip" -> pick()
+        }
+    }
 
     val pollReady = !withPoll || (question.isNotBlank() && options.count { it.isNotBlank() } >= 2)
     val canPublish = !busy && pollReady && (text.isNotBlank() || media.isNotEmpty() || withPoll || tracks.isNotEmpty() || myVideos.isNotEmpty() || audio.isNotEmpty())

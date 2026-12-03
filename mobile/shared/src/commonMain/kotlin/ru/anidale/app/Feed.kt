@@ -90,7 +90,14 @@ fun FeedScreen(
                         Avatar(me.avatar, 34.dp)
                     }
                 },
-                title = { Text("Лента", fontWeight = FontWeight.Bold) },
+                title = {
+                    // Плюсик справа от «Лента» — меню «Создать»
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Лента", fontWeight = FontWeight.Bold)
+                        val open = LocalOpener.current
+                        IconButton(onClick = open.create) { SiteIcon("plus", 26.dp) }
+                    }
+                },
                 actions = {
                     IconButton(onClick = onSearch) { SiteIcon("search") }
                     IconButton(onClick = onNotifications) {
@@ -108,7 +115,6 @@ fun FeedScreen(
     ) { padding ->
         PostList(me, vm, Modifier.padding(padding), onComments = onComments, onProfile = onProfile, emptyText = "Записей пока нет", header = {
             header()
-            item(key = "composer") { Composer(me, onCreate) }
         })
     }
 }

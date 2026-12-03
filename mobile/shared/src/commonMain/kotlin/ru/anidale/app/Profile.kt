@@ -38,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -194,6 +195,11 @@ fun ProfileScreen(
     // Чёрный список и закрытый профиль — как на сайте
     var access by remember { mutableStateOf<ru.anidale.app.graphql.ProfileAccessQuery.GetProfileAccess?>(null) }
     var menu by remember { mutableStateOf(false) }
+    var ownMenu by remember { mutableStateOf(false) }
+    val opener = LocalOpener.current
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
+    val fab = remember { HideOnScroll() }
     var askBlock by remember { mutableStateOf(false) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     androidx.compose.runtime.LaunchedEffect(userId) {
@@ -219,12 +225,28 @@ fun ProfileScreen(
     }
 
     Scaffold(
+        snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 navigationIcon = { if (onBack != null) IconButton(onClick = onBack) { BackArrow() } },
                 title = { Text(state.info?.login ?: "Профиль", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 actions = {
-                    if (onMenu != null) IconButton(onClick = onMenu) { SiteIcon("menu", 24.dp) }
+                    if (mine) {
+                        androidx.compose.foundation.layout.Box {
+                            IconButton(onClick = { ownMenu = true }) { SiteIcon("menu_post", 26.dp) }
+                            OwnProfileMenu(
+                                expanded = ownMenu,
+                                onDismiss = { ownMenu = false },
+                                onRoute = { ownMenu = false; opener.route(it) },
+                                onShare = {
+                                    ownMenu = false
+                                    clipboard.setText(androidx.compose.ui.text.AnnotatedString("$SITE_URL/profile/$userId"))
+                                    scope.launch { snackbar.showSnackbar("Ссылка на профиль скопирована") }
+                                },
+                                onArchive = { ownMenu = false; showArchive = true; archived.refresh() },
+                            )
+                        }
+                    }
                     if (!mine && access != null) {
                         androidx.compose.foundation.layout.Box {
                             IconButton(onClick = { menu = true }) { LineIcon(LineIcons.Dots) }
@@ -260,10 +282,11 @@ fun ProfileScreen(
             }
             return@Scaffold
         }
+        Box(Modifier.fillMaxSize().padding(padding).nestedScroll(fab)) {
         PostList(
             me,
             if (showArchive) archived else posts,
-            Modifier.padding(padding),
+            Modifier,
             onComments = onComments,
             onProfile = { if (it != userId) onProfile(it) },
             emptyText = if (showArchive) "Архив пуст" else if (mine) "У вас пока нет записей" else "Записей пока нет",
@@ -296,8 +319,9 @@ fun ProfileScreen(
                     }
                 }
             }
-            // Своя страница: «Что у вас нового?», как на сайте
-            if (mine && !showArchive && state.info != null) item(key = "composer") { Composer(me, LocalOpener.current.newPost) }
+        }
+        // Своя страница: плавающая «Создать» — прячется при прокрутке вниз, возвращается при прокрутке вверх
+        if (mine && state.info != null) CreateFab(fab.visible, Modifier.align(Alignment.BottomCenter), onClick = opener.create)
         }
     }
 }
@@ -477,5 +501,34 @@ private fun ProfileExtras(userId: Int, mine: Boolean, archive: Boolean, onNewArt
                 }
             }
         }
+    }
+}
+
+/** Меню ⋯ своей страницы, как во ВКонтакте: тёмная карточка со скруглением и иконками сайта. */
+@Composable
+private fun OwnProfileMenu(expanded: Boolean, onDismiss: () -> Unit, onRoute: (String) -> Unit, onShare: () -> Unit, onArchive: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    androidx.compose.material3.DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(18.dp),
+        containerColor = c.surfaceContainerLowest,
+        shadowElevation = 10.dp,
+    ) {
+        @Composable
+        fun item(title: String, icon: String, onClick: () -> Unit) = androidx.compose.material3.DropdownMenuItem(
+            text = { Text(title, fontSize = 17.sp) },
+            leadingIcon = { SiteIcon(icon, 24.dp, tint = c.onSurface) },
+            onClick = onClick,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 4.dp),
+        )
+        item("Редактировать профиль", "edit") { onRoute("edit-profile") }
+        item("Настройки", "settings") { onRoute("settings") }
+        item("Поделиться профилем", "share", onShare)
+        androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 4.dp, horizontal = 16.dp), color = c.outlineVariant)
+        item("Архив записей", "archive", onArchive)
+        item("Закладки", "bookmark") { onRoute("bookmarks") }
+        item("Списки аниме", "note") { onRoute("lists") }
+        item("Сервисы", "menu") { onRoute("services") }
     }
 }
