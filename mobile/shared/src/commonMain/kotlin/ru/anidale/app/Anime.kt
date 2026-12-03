@@ -167,6 +167,7 @@ fun AnimeScreen(
     onWatch: (releaseId: Int, episodeId: Int?) -> Unit,
     onLists: () -> Unit,
     onSchedule: () -> Unit = {},
+    onBack: (() -> Unit)? = null,
 ) {
     val vm: AnimeHomeViewModel = viewModel { AnimeHomeViewModel() }
     val s by vm.state.collectAsStateWithLifecycle()
@@ -175,6 +176,7 @@ fun AnimeScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                navigationIcon = { if (onBack != null) IconButton(onClick = onBack) { BackArrow() } },
                 title = { Text("Аниме", fontWeight = FontWeight.Bold) },
                 actions = {
                     TextButton(onClick = onLists) { Text("Мои списки") }

@@ -176,6 +176,8 @@ fun ProfileScreen(
     onComments: (FeedPost) -> Unit,
     onProfile: (Int) -> Unit,
     onNewArticle: () -> Unit,
+    /** Своя страница во вкладке «Профиль»: кнопка меню (Сервисы) в шапке. */
+    onMenu: (() -> Unit)? = null,
 ) {
     val vm: ProfileViewModel = viewModel(key = "profile-$userId") { ProfileViewModel(userId) }
     val posts: UserPostsViewModel = viewModel(key = "posts-$userId") { UserPostsViewModel(userId) }
@@ -223,6 +225,7 @@ fun ProfileScreen(
                 navigationIcon = { if (onBack != null) IconButton(onClick = onBack) { BackArrow() } },
                 title = { Text(state.info?.login ?: "Профиль", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 actions = {
+                    if (onMenu != null) IconButton(onClick = onMenu) { SiteIcon("menu", 24.dp) }
                     if (!mine && access != null) {
                         androidx.compose.foundation.layout.Box {
                             IconButton(onClick = { menu = true }) { LineIcon(LineIcons.Dots) }

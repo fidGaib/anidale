@@ -264,7 +264,7 @@ fun TrackCover(t: Track?, size: Dp, playing: Boolean = false) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MusicScreen(me: Me) {
+fun MusicScreen(me: Me, onBack: (() -> Unit)? = null) {
     val vm: MusicViewModel = viewModel(key = "music-${me.id}") { MusicViewModel(me.id) }
     val s by vm.state.collectAsStateWithLifecycle()
     val player by MusicPlayer.state.collectAsStateWithLifecycle()
@@ -337,7 +337,10 @@ fun MusicScreen(me: Me) {
     Scaffold(
         topBar = {
             TopAppBar(
-                navigationIcon = { if (playlist != null && search.isEmpty()) IconButton(onClick = { openPlaylist = null }) { BackArrow() } },
+                navigationIcon = {
+                    if (playlist != null && search.isEmpty()) IconButton(onClick = { openPlaylist = null }) { BackArrow() }
+                    else if (onBack != null) IconButton(onClick = onBack) { BackArrow() }
+                },
                 title = { Text(if (playlist != null && search.isEmpty()) playlist.title else "Музыка", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 actions = { TextButton(onClick = pick, enabled = s.uploading == null) { Text("Загрузить") } },
             )

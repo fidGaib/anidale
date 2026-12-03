@@ -27,6 +27,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -210,6 +211,14 @@ private fun siteTypography(): androidx.compose.material3.Typography {
 
 @Serializable private data object AnimeScheduleRoute
 
+@Serializable private data object ServicesRoute
+
+@Serializable private data object MusicRoute
+
+@Serializable private data object AnimeHomeRoute
+
+@Serializable private data class VideoFeedRoute(val clips: Boolean)
+
 @Serializable private data class TagRoute(val tag: String)
 
 @Serializable private data class PostRoute(val id: Int)
@@ -221,11 +230,12 @@ private fun siteTypography(): androidx.compose.material3.Typography {
 /** Нижние вкладки — как на сайте. */
 /** Иконки — те же файлы, что в нижней панели сайта (client/public/icons). */
 private enum class Tab(val title: String, val icon: String) {
-    Feed("Лента", "feed"),
-    Anime("Аниме", "manga"),
-    Messenger("Мессенджер", "chat"),
-    Music("Музыка", "music"),
+    Home("Главная", "feed"),
+    Video("Видео", "video"),
+    Messenger("Сообщения", "chat"),
+    Search("Поиск", "search"),
     Services("Сервисы", "menu"),
+    Profile("Профиль", "profile"),
 }
 
 @Composable
@@ -371,6 +381,11 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
                         "admin" -> nav.navigate(AnimeAdminRoute)
                         "article" -> nav.navigate(ArticleEditorRoute())
                         "schedule" -> nav.navigate(AnimeScheduleRoute)
+                        "services" -> nav.navigate(ServicesRoute)
+                        "music" -> nav.navigate(MusicRoute)
+                        "anime" -> nav.navigate(AnimeHomeRoute)
+                        "clips" -> nav.navigate(VideoFeedRoute(true))
+                        "videos-feed" -> nav.navigate(VideoFeedRoute(false))
                     }
                 },
                 onLogout = onLogout,
@@ -385,6 +400,45 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
                 onBack = { nav.popBackStack() },
                 onSaved = { nav.navigate(AnimeAdminReleaseRoute(it)) { popUpTo<AnimeAdminReleaseRoute> { inclusive = true } } },
             )
+        }
+        composable<ServicesRoute> {
+            ServicesScreen(
+                me,
+                onProfile = { nav.navigate(ProfileRoute(me.id)) },
+                onFriends = { nav.navigate(PeopleRoute(me.id, 0)) },
+                onOpen = { route ->
+                    when (route) {
+                        "communities" -> nav.navigate(CommunitiesRoute)
+                        "bookmarks" -> nav.navigate(BookmarksRoute)
+                        "settings" -> nav.navigate(SettingsRoute)
+                        "lists" -> nav.navigate(AnimeListsRoute(me.id))
+                        "videos" -> nav.navigate(VideosRoute(null))
+                        "search" -> nav.navigate(SearchRoute)
+                        "reports" -> nav.navigate(ReportsRoute)
+                        "admin" -> nav.navigate(AnimeAdminRoute)
+                        "article" -> nav.navigate(ArticleEditorRoute())
+                        "music" -> nav.navigate(MusicRoute)
+                        "anime" -> nav.navigate(AnimeHomeRoute)
+                    }
+                },
+                onLogout = onLogout,
+                onBack = { nav.popBackStack() },
+            )
+        }
+        composable<MusicRoute> { MusicScreen(me, onBack = { nav.popBackStack() }) }
+        composable<AnimeHomeRoute> {
+            AnimeScreen(
+                me,
+                onRelease = { nav.navigate(ReleaseRoute(it)) },
+                onCatalog = { nav.navigate(AnimeCatalogRoute(it.genreId, it.genreName, it.franchise)) },
+                onWatch = { r, e -> nav.navigate(WatchRoute(r, e)) },
+                onLists = { nav.navigate(AnimeListsRoute(me.id)) },
+                onSchedule = { nav.navigate(AnimeScheduleRoute) },
+                onBack = { nav.popBackStack() },
+            )
+        }
+        composable<VideoFeedRoute> { entry ->
+            VideoFeedScreen(entry.toRoute<VideoFeedRoute>().clips, onBack = { nav.popBackStack() }, onProfile = { nav.navigate(ProfileRoute(it)) }, onPost = { nav.navigate(PostRoute(it)) })
         }
         composable<AnimeScheduleRoute> { AnimeScheduleScreen(onBack = { nav.popBackStack() }, onRelease = { nav.navigate(ReleaseRoute(it)) }) }
         composable<ReportsRoute> { ReportsScreen(onBack = { nav.popBackStack() }, onProfile = { nav.navigate(ProfileRoute(it)) }) }
@@ -591,7 +645,7 @@ private fun MainTabs(
     onServices: (String) -> Unit,
     onLogout: () -> Unit,
 ) {
-    var tab by rememberSaveable { mutableStateOf(Tab.Feed) }
+    var tab by rememberSaveable { mutableStateOf(Tab.Home) }
     val chats by conversations.state.collectAsStateWithLifecycle()
     // Непрочитанные во всех диалогах, кроме приглушённых, — как счётчик на сайте
     val unread = chats.rows.filter { !it.muted }.sumOf { it.unread }
@@ -599,16 +653,31 @@ private fun MainTabs(
         // Нижняя панель сама отступает от системной полосы навигации — экраны над ней её не учитывают
         Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(WindowInsets.navigationBars)) {
             when (tab) {
-                Tab.Feed -> FeedScreen(me, feed, onComments = onComments, onCreate = onCreatePost, onProfile = onProfile, unread = unreadNotifications, onNotifications = onNotifications, header = feedHeader, onSearch = { onServices("search") })
-                Tab.Anime -> AnimeScreen(me, onRelease = onRelease, onCatalog = onCatalog, onWatch = onWatch, onLists = onAnimeLists, onSchedule = { onServices("schedule") })
+                Tab.Home -> FeedScreen(me, feed, onComments = onComments, onCreate = onCreatePost, onProfile = onProfile, unread = unreadNotifications, onNotifications = onNotifications, header = feedHeader, onSearch = { tab = Tab.Search })
+                Tab.Video -> VideoHubScreen(
+                    onClips = { onServices("clips") },
+                    onAnime = { onServices("anime") },
+                    onVideos = { onServices("videos-feed") },
+                    onRelease = onRelease,
+                )
                 Tab.Messenger -> ConversationsScreen(me, conversations, onOpen = onOpenChat, onNewChat = onNewChat, onLogout = onLogout)
-                Tab.Music -> MusicScreen(me)
-                Tab.Services -> ServicesScreen(me, onProfile = { onProfile(me.id) }, onFriends = { onPeople(me.id, 0) }, onOpen = onServices, onLogout = onLogout)
+                Tab.Search -> ExploreScreen(onSearch = { onServices("search") }, onPost = LocalOpener.current.post, onRelease = onRelease)
+                Tab.Profile -> ProfileScreen(
+                    me,
+                    userId = me.id,
+                    onBack = null,
+                    onMessage = onMessage,
+                    onPeople = onPeople,
+                    onComments = onComments,
+                    onProfile = onProfile,
+                    onNewArticle = { onServices("article") },
+                )
+                Tab.Services -> ServicesScreen(me, onProfile = { tab = Tab.Profile }, onFriends = { onPeople(me.id, 0) }, onOpen = onServices, onLogout = onLogout)
             }
         }
         // Что играет — над вкладками, как плеер внизу сайта
         MiniPlayer()
-        SiteTabBar(tab, unread) { tab = it }
+        SiteTabBar(tab, unread, me.avatar) { tab = it }
     }
 }
 
@@ -617,7 +686,7 @@ private fun MainTabs(
  * подложка с тенью, только иконки сайта. Активная вкладка — в «таблетке» и в цвете сайта.
  */
 @Composable
-private fun SiteTabBar(selected: Tab, unread: Int, onSelect: (Tab) -> Unit) {
+private fun SiteTabBar(selected: Tab, unread: Int, avatar: String, onSelect: (Tab) -> Unit) {
     val c = MaterialTheme.colorScheme
     val capsule = androidx.compose.foundation.shape.RoundedCornerShape(50)
     Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 8.dp)) {
@@ -641,7 +710,15 @@ private fun SiteTabBar(selected: Tab, unread: Int, onSelect: (Tab) -> Unit) {
                         contentAlignment = Alignment.Center,
                     ) {
                         Box {
-                            SiteIcon(t.icon, 26.dp, muted = !active)
+                            // Профиль — своя аватарка, как в Instagram; активная — в кольце цвета сайта
+                            if (t == Tab.Profile) {
+                                Box(
+                                    Modifier.size(30.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                                        .background(if (active) c.primary else Color.Transparent).padding(2.dp),
+                                ) { Avatar(avatar, 26.dp) }
+                            } else {
+                                SiteIcon(t.icon, 26.dp, tint = if (active) null else Color(0xFF8A8A8A))
+                            }
                             if (t == Tab.Messenger && unread > 0) {
                                 Badge(Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-6).dp)) { Text(if (unread > 99) "99+" else unread.toString()) }
                             }
@@ -656,7 +733,7 @@ private fun SiteTabBar(selected: Tab, unread: Int, onSelect: (Tab) -> Unit) {
 /** «Сервисы» — как шторка на сайте: плитки с иконками сайта в белой карточке. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ServicesScreen(me: Me, onProfile: () -> Unit, onFriends: () -> Unit, onOpen: (String) -> Unit, onLogout: () -> Unit) {
+private fun ServicesScreen(me: Me, onProfile: () -> Unit, onFriends: () -> Unit, onOpen: (String) -> Unit, onLogout: () -> Unit, onBack: (() -> Unit)? = null) {
     val uri = LocalUriHandler.current
     var askLogout by remember { mutableStateOf(false) }
     if (askLogout) {
@@ -672,7 +749,8 @@ private fun ServicesScreen(me: Me, onProfile: () -> Unit, onFriends: () -> Unit,
     val tiles = buildList {
         add(Triple("Профиль", "profile", onProfile))
         add(Triple("Друзья", "friends", onFriends))
-        add(Triple("Поиск", "search") { onOpen("search") })
+        add(Triple("Музыка", "music") { onOpen("music") })
+        add(Triple("Аниме", "manga") { onOpen("anime") })
         add(Triple("Сообщества", "groups") { onOpen("communities") })
         add(Triple("Видео", "video") { onOpen("videos") })
         add(Triple("Закладки", "note") { onOpen("bookmarks") })
@@ -685,7 +763,7 @@ private fun ServicesScreen(me: Me, onProfile: () -> Unit, onFriends: () -> Unit,
         add(Triple("Сайт", "forward") { uri.openUri(SITE_URL) })
         add(Triple("Выйти", "logout") { askLogout = true })
     }
-    Scaffold(topBar = { TopAppBar(title = { Text("Сервисы", fontWeight = FontWeight.Bold) }) }) { padding ->
+    Scaffold(topBar = { TopAppBar(navigationIcon = { if (onBack != null) IconButton(onClick = onBack) { BackArrow() } }, title = { Text("Сервисы", fontWeight = FontWeight.Bold) }) }) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
