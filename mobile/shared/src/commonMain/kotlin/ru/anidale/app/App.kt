@@ -3,7 +3,6 @@ package ru.anidale.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -233,7 +232,9 @@ private enum class Tab(val title: String, val icon: String) {
 fun App() {
     // Картинки грузятся тем же HTTP-клиентом, что и API (с cookie сессии)
     setSingletonImageLoaderFactory { context -> platformImageLoader(context) }
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors, typography = siteTypography()) {
+    val dark = isDarkTheme()
+    SystemBarsTheme(dark)
+    MaterialTheme(colorScheme = if (dark) DarkColors else LightColors, typography = siteTypography()) {
         Surface(Modifier.fillMaxSize()) {
             val session: SessionViewModel = viewModel { SessionViewModel() }
             val state by session.state.collectAsStateWithLifecycle()
@@ -655,6 +656,7 @@ private fun ServicesScreen(me: Me, onProfile: () -> Unit, onFriends: () -> Unit,
             dismissButton = { androidx.compose.material3.TextButton(onClick = { askLogout = false }) { Text("Отмена") } },
         )
     }
+    val dark = isDarkTheme()
     // Плитка: иконка сайта и подпись (как .tile в шторке сайта)
     val tiles = buildList {
         add(Triple("Профиль", "profile", onProfile))
@@ -668,6 +670,7 @@ private fun ServicesScreen(me: Me, onProfile: () -> Unit, onFriends: () -> Unit,
         add(Triple("Настройки", "settings") { onOpen("settings") })
         if (me.isAdmin) add(Triple("Админка", "edit") { onOpen("admin") })
         if (me.isAdmin) add(Triple("Жалобы", "archive") { onOpen("reports") })
+        add(Triple(if (dark) "Светлый режим" else "Тёмный режим", "turn") { ThemeSettings.toggle(dark) })
         add(Triple("Сайт", "forward") { uri.openUri(SITE_URL) })
         add(Triple("Выйти", "logout") { askLogout = true })
     }

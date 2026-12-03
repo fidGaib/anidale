@@ -38,6 +38,7 @@ import ru.anidale.app.graphql.type.UpdateUser
 /** Разделы настроек — как на сайте. */
 enum class SettingsPage(val title: String) {
     Profile("Профиль"),
+    Theme("Оформление"),
     Privacy("Приватность"),
     Blacklist("Чёрный список"),
     Notifications("Уведомления"),
@@ -87,6 +88,7 @@ fun SettingsPageScreen(me: Me, page: SettingsPage, onBack: () -> Unit, onProfile
         SettingsPage.Security -> SecuritySettings(me, onBack)
         SettingsPage.Sessions -> SessionsSettings(onBack)
         SettingsPage.Delete -> DeleteAccount(onBack, onLoggedOut)
+        SettingsPage.Theme -> ThemeSettingsPage(onBack)
     }
 }
 
@@ -387,6 +389,25 @@ private fun DeleteAccount(onBack: () -> Unit, onDeleted: () -> Unit) {
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
             ) { Text("Удалить аккаунт") }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        }
+    }
+}
+
+
+// ---------- Оформление ----------
+
+@Composable
+private fun ThemeSettingsPage(onBack: () -> Unit) {
+    Page("Оформление", onBack) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Тема", fontWeight = FontWeight.SemiBold)
+            ThemeMode.entries.forEach { m ->
+                Row(Modifier.fillMaxWidth().clickable { ThemeSettings.set(m) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = ThemeSettings.mode == m, onClick = { ThemeSettings.set(m) })
+                    Text(m.title, modifier = Modifier.padding(start = 8.dp))
+                }
+            }
+            Text("Быстро переключить можно плиткой «Тёмный режим» в «Сервисах».", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

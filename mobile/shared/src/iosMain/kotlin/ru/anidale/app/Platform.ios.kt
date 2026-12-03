@@ -108,3 +108,6 @@ actual suspend fun uploadAnimeVideo(file: PickedMedia, onProgress: (Int) -> Unit
     Result.failure(IllegalStateException("Загрузка серий пока доступна только на Android"))
 
 actual suspend fun deleteUploadedAnimeVideo(path: String) = Unit
+
+@Composable
+actual fun SystemBarsTheme(dark: Boolean) = Unit
