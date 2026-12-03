@@ -50,7 +50,7 @@ fun parseArticle(content: String): List<ArticleBlock> = runCatching {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ArticleScreen(id: Int, onBack: () -> Unit, onProfile: (Int) -> Unit, onComments: (postId: Int) -> Unit) {
+fun ArticleScreen(me: Me, id: Int, onBack: () -> Unit, onProfile: (Int) -> Unit, onComments: (postId: Int) -> Unit, onEdit: (Int) -> Unit) {
     var article by remember { mutableStateOf<ArticleQuery.GetArticle?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
@@ -67,7 +67,12 @@ fun ArticleScreen(id: Int, onBack: () -> Unit, onProfile: (Int) -> Unit, onComme
             TopAppBar(
                 navigationIcon = { IconButton(onClick = onBack) { Text("←", fontSize = 22.sp) } },
                 title = { Text("Статья", fontWeight = FontWeight.Bold) },
-                actions = { article?.let { a -> TextButton(onClick = { onComments(a.postId) }) { Text("💬 Комментарии") } } },
+                actions = {
+                    article?.let { a ->
+                        TextButton(onClick = { onComments(a.postId) }) { Text("💬 Комментарии") }
+                        if (a.user.ownerFields.id == me.id) TextButton(onClick = { onEdit(a.id) }) { Text("Изменить") }
+                    }
+                },
             )
         },
     ) { padding ->

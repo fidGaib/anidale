@@ -11,6 +11,20 @@ query Article($id: Int!) {
   }
 }
 
+mutation CreateArticle($article: CreateArticle!) {
+  createArticle(article: $article) {
+    id
+    article { id title cover }
+  }
+}
+
+mutation EditArticle($article: EditArticle!) {
+  editArticle(article: $article) {
+    id
+    article { id title cover }
+  }
+}
+
 query Bookmarks($limit: Int!, $page: Int!) {
   getBookmarks(limit: $limit, page: $page) { ...PostFields }
 }

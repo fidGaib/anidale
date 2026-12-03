@@ -239,6 +239,7 @@ fun CommunityScreen(
     onComments: (FeedPost) -> Unit,
     onProfile: (Int) -> Unit,
     onNewPost: (communityId: Int, publish: Boolean) -> Unit,
+    onNewArticle: (communityId: Int) -> Unit,
     onTopic: (Int) -> Unit,
     onSuggested: (Int) -> Unit,
     onRequests: (Int) -> Unit,
@@ -265,7 +266,10 @@ fun CommunityScreen(
             TopAppBar(
                 navigationIcon = { Back(onBack) },
                 title = { Text(c?.communityCard?.name ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold) },
-                actions = { if (c?.isAdmin == true) TextButton(onClick = { onEdit(id) }) { Text("Изменить") } },
+                actions = {
+                    if (c?.canPublish == true) TextButton(onClick = { onNewArticle(id) }) { Text("Статья") }
+                    if (c?.isAdmin == true) TextButton(onClick = { onEdit(id) }) { Text("Изменить") }
+                },
             )
         },
         floatingActionButton = {

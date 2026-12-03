@@ -175,6 +175,7 @@ fun ProfileScreen(
     onPeople: (userId: Int, tab: Int) -> Unit,
     onComments: (FeedPost) -> Unit,
     onProfile: (Int) -> Unit,
+    onNewArticle: () -> Unit,
 ) {
     val vm: ProfileViewModel = viewModel(key = "profile-$userId") { ProfileViewModel(userId) }
     val posts: UserPostsViewModel = viewModel(key = "posts-$userId") { UserPostsViewModel(userId) }
@@ -287,7 +288,7 @@ fun ProfileScreen(
             }
             if (state.info != null) {
                 item(key = "extras") {
-                    ProfileExtras(userId, mine, showArchive) {
+                    ProfileExtras(userId, mine, showArchive, onNewArticle) {
                         showArchive = it
                         if (it) archived.refresh()
                     }
@@ -447,7 +448,7 @@ fun PeopleScreen(userId: Int, startTab: Int, onBack: () -> Unit, onProfile: (Int
 
 /** Под шапкой профиля: фото, видео, аниме, сообщества и (на своей странице) архив записей. */
 @androidx.compose.runtime.Composable
-private fun ProfileExtras(userId: Int, mine: Boolean, archive: Boolean, onArchive: (Boolean) -> Unit) {
+private fun ProfileExtras(userId: Int, mine: Boolean, archive: Boolean, onNewArticle: () -> Unit, onArchive: (Boolean) -> Unit) {
     val open = LocalOpener.current
     var counts by remember { mutableStateOf<ru.anidale.app.graphql.MediaCountsQuery.Data?>(null) }
     androidx.compose.runtime.LaunchedEffect(userId) { counts = apollo.query(ru.anidale.app.graphql.MediaCountsQuery(userId)).execute().data }
@@ -456,6 +457,7 @@ private fun ProfileExtras(userId: Int, mine: Boolean, archive: Boolean, onArchiv
             androidx.compose.material3.AssistChip(onClick = { open.photos(userId) }, label = { Text("Фото" + (counts?.photosCount?.takeIf { it > 0 }?.let { " · $it" } ?: "")) })
             androidx.compose.material3.AssistChip(onClick = { open.videos(userId) }, label = { Text("Видео" + (counts?.videosCount?.takeIf { it > 0 }?.let { " · $it" } ?: "")) })
             androidx.compose.material3.AssistChip(onClick = { open.animeLists(userId) }, label = { Text("Аниме") })
+            if (mine) androidx.compose.material3.AssistChip(onClick = onNewArticle, label = { Text("✎ Статья") })
             if (mine) androidx.compose.material3.FilterChip(selected = archive, onClick = { onArchive(!archive) }, label = { Text("Архив") })
         }
         val c = counts?.getUserCommunities

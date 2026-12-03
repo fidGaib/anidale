@@ -158,6 +158,8 @@ private val DarkColors = darkColorScheme(
 
 @Serializable private data class ArticleRoute(val id: Int)
 
+@Serializable private data class ArticleEditorRoute(val id: Int? = null, val communityId: Int? = null)
+
 @Serializable private data object BookmarksRoute
 
 @Serializable private data object SettingsRoute
@@ -358,6 +360,7 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
                 onComments = { nav.navigate(CommentsRoute(it.id, it.comments)) },
                 onProfile = { nav.navigate(ProfileRoute(it)) },
                 onNewPost = { id, publish -> nav.navigate(CommunityPostRoute(id, publish)) },
+                onNewArticle = { nav.navigate(ArticleEditorRoute(communityId = it)) },
                 onTopic = { nav.navigate(TopicRoute(it)) },
                 onSuggested = { nav.navigate(SuggestedRoute(it)) },
                 onRequests = { nav.navigate(RequestsRoute(it)) },
@@ -385,7 +388,27 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
             )
         }
         composable<ArticleRoute> { entry ->
-            ArticleScreen(entry.toRoute<ArticleRoute>().id, onBack = { nav.popBackStack() }, onProfile = { nav.navigate(ProfileRoute(it)) }, onComments = { nav.navigate(CommentsRoute(it, 0)) })
+            ArticleScreen(
+                me,
+                entry.toRoute<ArticleRoute>().id,
+                onBack = { nav.popBackStack() },
+                onProfile = { nav.navigate(ProfileRoute(it)) },
+                onComments = { nav.navigate(CommentsRoute(it, 0)) },
+                onEdit = { nav.navigate(ArticleEditorRoute(it)) },
+            )
+        }
+        composable<ArticleEditorRoute> { entry ->
+            val r = entry.toRoute<ArticleEditorRoute>()
+            ArticleEditorScreen(
+                me,
+                articleId = r.id,
+                communityId = r.communityId,
+                onBack = { nav.popBackStack() },
+                onSaved = { id ->
+                    // Из редактора сразу в статью; экран редактора из стека убираем
+                    nav.navigate(ArticleRoute(id)) { popUpTo<ArticleEditorRoute> { inclusive = true } }
+                },
+            )
         }
         composable<BookmarksRoute> {
             val vm: BookmarksViewModel = viewModel { BookmarksViewModel() }
@@ -464,6 +487,7 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
                 onPeople = { id, tab -> nav.navigate(PeopleRoute(id, tab)) },
                 onComments = { nav.navigate(CommentsRoute(it.id, it.comments)) },
                 onProfile = { nav.navigate(ProfileRoute(it)) },
+                onNewArticle = { nav.navigate(ArticleEditorRoute()) },
             )
         }
         composable<PeopleRoute> { entry ->
