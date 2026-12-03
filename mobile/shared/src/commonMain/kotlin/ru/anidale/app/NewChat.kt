@@ -77,7 +77,7 @@ fun NewChatScreen(me: Me, onOpen: (Peer) -> Unit, onBack: () -> Unit) {
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
-            OutlinedTextField(
+            SiteField(
                 value = query,
                 onValueChange = { query = it },
                 placeholder = { Text("Имя пользователя") },

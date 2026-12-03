@@ -113,7 +113,7 @@ fun WatchPartyPanel(
                 Text("Пауза, перемотка и смена серии синхронно у всех в комнате.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (joining) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(code, { code = it.trim().take(8) }, placeholder = { Text("Код комнаты") }, singleLine = true, modifier = Modifier.weight(1f))
+                        SiteField(code, { code = it.trim().take(8) }, placeholder = { Text("Код комнаты") }, singleLine = true, modifier = Modifier.weight(1f))
                         TextButton(onClick = { onJoin(code) }, enabled = code.length >= 4 && !busy) { Text("Войти") }
                     }
                 } else {

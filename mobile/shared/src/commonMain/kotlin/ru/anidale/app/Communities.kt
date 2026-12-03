@@ -123,7 +123,7 @@ fun CommunitiesScreen(onBack: () -> Unit, onOpen: (Int) -> Unit, onCreate: () ->
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding)) {
             item {
-                OutlinedTextField(
+                SiteField(
                     value = search,
                     onValueChange = { search = it },
                     placeholder = { Text("Поиск сообществ") },
@@ -468,8 +468,8 @@ private fun TopicsTab(c: CommunityFull, modifier: Modifier, header: LazyListScop
             title = { Text("Новая тема") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(title, { title = it }, placeholder = { Text("Название") }, singleLine = true)
-                    OutlinedTextField(text, { text = it }, placeholder = { Text("Первое сообщение") }, minLines = 3)
+                    SiteField(title, { title = it }, placeholder = { Text("Название") }, singleLine = true)
+                    SiteField(text, { text = it }, placeholder = { Text("Первое сообщение") }, minLines = 3)
                     err?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
                 }
             },
@@ -581,7 +581,7 @@ fun TopicScreen(me: Me, topicId: Int, onBack: () -> Unit, onProfile: (Int) -> Un
                 Column(Modifier.background(MaterialTheme.colorScheme.surface).navigationBarsPadding().imePadding()) {
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 12.dp)) }
                     Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(draft, { draft = it }, placeholder = { Text("Сообщение") }, maxLines = 4, shape = RoundedCornerShape(20.dp), modifier = Modifier.weight(1f))
+                        SiteField(draft, { draft = it }, placeholder = { Text("Сообщение") }, maxLines = 4, shape = RoundedCornerShape(20.dp), modifier = Modifier.weight(1f))
                         TextButton(enabled = draft.isNotBlank() && !sending, onClick = {
                             sending = true
                             scope.launch {
@@ -742,8 +742,8 @@ fun CreateCommunityScreen(onBack: () -> Unit, onCreated: (Int) -> Unit) {
 
 @Composable
 private fun CommunityForm(name: String, onName: (String) -> Unit, description: String, onDescription: (String) -> Unit, closed: Boolean, onClosed: (Boolean) -> Unit) {
-    OutlinedTextField(name, { onName(it.take(100)) }, label = { Text("Название") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-    OutlinedTextField(description, onDescription, label = { Text("Описание") }, minLines = 3, modifier = Modifier.fillMaxWidth())
+    SiteField(name, { onName(it.take(100)) }, label = { Text("Название") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    SiteField(description, onDescription, label = { Text("Описание") }, minLines = 3, modifier = Modifier.fillMaxWidth())
     Row(Modifier.fillMaxWidth().clickable { onClosed(!closed) }, verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Закрытое сообщество")
@@ -786,8 +786,8 @@ fun EditCommunityScreen(id: Int, onBack: () -> Unit, onRemoved: () -> Unit = onB
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(16.dp).imePadding().verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             CommunityForm(name, { name = it }, description, { description = it }, closed, { closed = it })
-            OutlinedTextField(status, { status = it.take(140) }, label = { Text("Статус") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(website, { website = it }, label = { Text("Сайт") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            SiteField(status, { status = it.take(140) }, label = { Text("Статус") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            SiteField(website, { website = it }, label = { Text("Сайт") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = pickAvatar) { Text(if (avatar != null) "Аватар ✓" else "Сменить аватар") }
                 OutlinedButton(onClick = pickCover) { Text(if (cover != null) "Обложка ✓" else "Сменить обложку") }
@@ -959,8 +959,8 @@ private fun LinksEditor(c: CommunityFull, onSaved: () -> Unit) {
     links.forEachIndexed { i, (t, u) ->
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                OutlinedTextField(t, { links[i] = it.take(60) to u }, label = { Text("Название") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(u, { links[i] = t to it }, label = { Text("Адрес") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                SiteField(t, { links[i] = it.take(60) to u }, label = { Text("Название") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                SiteField(u, { links[i] = t to it }, label = { Text("Адрес") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             }
             IconButton(onClick = { links.removeAt(i) }) { LineIcon(LineIcons.Close, 20.dp) }
         }
@@ -995,7 +995,7 @@ private fun ContactsEditor(c: CommunityFull, onSaved: () -> Unit) {
     contacts.forEachIndexed { i, (uid, login, pos) ->
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(login, modifier = Modifier.width(110.dp), maxLines = 1)
-            OutlinedTextField(pos, { contacts[i] = Triple(uid, login, it.take(60)) }, label = { Text("Должность") }, singleLine = true, modifier = Modifier.weight(1f))
+            SiteField(pos, { contacts[i] = Triple(uid, login, it.take(60)) }, label = { Text("Должность") }, singleLine = true, modifier = Modifier.weight(1f))
             IconButton(onClick = { contacts.removeAt(i) }) { LineIcon(LineIcons.Close, 20.dp) }
         }
     }

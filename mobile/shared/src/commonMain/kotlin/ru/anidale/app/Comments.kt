@@ -199,7 +199,7 @@ fun CommentsScreen(me: Me, postId: Int, initialCount: Int, onBack: () -> Unit, o
         AlertDialog(
             onDismissRequest = { editFor = null },
             title = { Text("Изменить комментарий") },
-            text = { OutlinedTextField(value = text, onValueChange = { text = it }, minLines = 2, maxLines = 8) },
+            text = { SiteField(value = text, onValueChange = { text = it }, minLines = 2, maxLines = 8) },
             confirmButton = { TextButton(onClick = { vm.edit(c, text); editFor = null }, enabled = text.isNotBlank()) { Text("Сохранить") } },
             dismissButton = { TextButton(onClick = { editFor = null }) { Text("Отмена") } },
         )
@@ -279,7 +279,7 @@ fun CommentsScreen(me: Me, postId: Int, initialCount: Int, onBack: () -> Unit, o
                 Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                OutlinedTextField(
+                SiteField(
                     value = draft,
                     onValueChange = { draft = it },
                     placeholder = { Text("Комментарий") },

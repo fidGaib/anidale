@@ -138,7 +138,7 @@ private fun ReleasesTab(onRelease: (Int?) -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(search, { search = it }, placeholder = { Text("Поиск релизов") }, singleLine = true, modifier = Modifier.weight(1f))
+                SiteField(search, { search = it }, placeholder = { Text("Поиск релизов") }, singleLine = true, modifier = Modifier.weight(1f))
                 Button(onClick = { onRelease(null) }, modifier = Modifier.padding(start = 8.dp)) { Text("Релиз") }
             }
         }
@@ -188,7 +188,7 @@ private fun ScheduleTab() {
             title = { Text("Запланировать серию") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(filter, { filter = it }, placeholder = { Text("Найти релиз") }, singleLine = true)
+                    SiteField(filter, { filter = it }, placeholder = { Text("Найти релиз") }, singleLine = true)
                     LazyColumn(Modifier.heightIn(max = 180.dp)) {
                         items(releases.filter { filter.isBlank() || it.animeCard.title.contains(filter, true) }, key = { it.animeCard.id }) { r ->
                             Text(
@@ -201,8 +201,8 @@ private fun ScheduleTab() {
                             )
                         }
                     }
-                    OutlinedTextField(number, { number = it.filter(Char::isDigit) }, label = { Text("Номер серии") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                    OutlinedTextField(at, { at = it }, label = { Text("Выход: ДД.ММ.ГГГГ ЧЧ:ММ") }, singleLine = true)
+                    SiteField(number, { number = it.filter(Char::isDigit) }, label = { Text("Номер серии") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    SiteField(at, { at = it }, label = { Text("Выход: ДД.ММ.ГГГГ ЧЧ:ММ") }, singleLine = true)
                     err?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             },
@@ -372,18 +372,18 @@ fun AnimeAdminReleaseScreen(id: Int?, onBack: () -> Unit, onSaved: (Int) -> Unit
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             message?.let { (t, ok) -> Text(t, color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) }
-            OutlinedTextField(title, { title = it }, label = { Text("Название") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(original, { original = it }, label = { Text("Оригинальное название") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(description, { description = it }, label = { Text("Описание") }, minLines = 3, modifier = Modifier.fillMaxWidth())
+            SiteField(title, { title = it }, label = { Text("Название") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            SiteField(original, { original = it }, label = { Text("Оригинальное название") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            SiteField(description, { description = it }, label = { Text("Описание") }, minLines = 3, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(year, { year = it.filter(Char::isDigit).take(4) }, label = { Text("Год") }, singleLine = true, modifier = Modifier.width(110.dp), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                OutlinedTextField(franchise, { franchise = it }, label = { Text("Франшиза") }, singleLine = true, modifier = Modifier.weight(1f))
+                SiteField(year, { year = it.filter(Char::isDigit).take(4) }, label = { Text("Год") }, singleLine = true, modifier = Modifier.width(110.dp), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                SiteField(franchise, { franchise = it }, label = { Text("Франшиза") }, singleLine = true, modifier = Modifier.weight(1f))
             }
             Choice("Сезон", season, Seasons.map { it to it }) { season = it }
             Choice("Тип", type, Types.map { it to it }) { type = it }
             Choice("Возраст", age, Ages.map { it to it }) { age = it }
             Choice("Статус", status, Statuses) { status = it }
-            OutlinedTextField(genres, { genres = it }, label = { Text("Жанры через запятую") }, modifier = Modifier.fillMaxWidth())
+            SiteField(genres, { genres = it }, label = { Text("Жанры через запятую") }, modifier = Modifier.fillMaxWidth())
             Row(Modifier.fillMaxWidth().clickable { published = !published }, verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Опубликован")
@@ -575,24 +575,24 @@ private fun EpisodeDialog(releaseId: Int, episode: AdminEpisode?, nextNumber: In
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(number, { number = it.filter(Char::isDigit) }, label = { Text("№") }, singleLine = true, modifier = Modifier.width(80.dp), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                    OutlinedTextField(duration, { duration = it }, label = { Text("Длительность") }, placeholder = { Text("24:00") }, singleLine = true, modifier = Modifier.weight(1f))
+                    SiteField(number, { number = it.filter(Char::isDigit) }, label = { Text("№") }, singleLine = true, modifier = Modifier.width(80.dp), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    SiteField(duration, { duration = it }, label = { Text("Длительность") }, placeholder = { Text("24:00") }, singleLine = true, modifier = Modifier.weight(1f))
                 }
-                OutlinedTextField(title, { title = it }, label = { Text("Название") }, singleLine = true)
-                OutlinedTextField(description, { description = it }, label = { Text("Описание") }, maxLines = 4)
-                OutlinedTextField(at, { at = it }, label = { Text("Выход: ДД.ММ.ГГГГ ЧЧ:ММ") }, singleLine = true)
+                SiteField(title, { title = it }, label = { Text("Название") }, singleLine = true)
+                SiteField(description, { description = it }, label = { Text("Описание") }, maxLines = 4)
+                SiteField(at, { at = it }, label = { Text("Выход: ДД.ММ.ГГГГ ЧЧ:ММ") }, singleLine = true)
                 OutlinedButton(onClick = pickVideo, enabled = !busy) {
                     Text(video?.let { "Видео: ${it.name}" } ?: if (episode?.video?.isNotBlank() == true) "Заменить видео" else "Выбрать видео")
                 }
                 OutlinedButton(onClick = pickPreview, enabled = !busy) { Text(if (preview != null) "Кадр выбран ✓" else "Кадр-превью") }
                 Text("Опенинг и эндинг (мин:сек)", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(opStart, { opStart = it }, label = { Text("ОП от") }, singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(opEnd, { opEnd = it }, label = { Text("до") }, singleLine = true, modifier = Modifier.weight(1f))
+                    SiteField(opStart, { opStart = it }, label = { Text("ОП от") }, singleLine = true, modifier = Modifier.weight(1f))
+                    SiteField(opEnd, { opEnd = it }, label = { Text("до") }, singleLine = true, modifier = Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(edStart, { edStart = it }, label = { Text("ЭД от") }, singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(edEnd, { edEnd = it }, label = { Text("до") }, singleLine = true, modifier = Modifier.weight(1f))
+                    SiteField(edStart, { edStart = it }, label = { Text("ЭД от") }, singleLine = true, modifier = Modifier.weight(1f))
+                    SiteField(edEnd, { edEnd = it }, label = { Text("до") }, singleLine = true, modifier = Modifier.weight(1f))
                 }
                 progress?.let {
                     Text("Загрузка видео: $it%", fontSize = 13.sp)
@@ -617,8 +617,8 @@ private fun WatchLinksEditor(releaseId: Int, releaseTitle: String, initial: List
     links.forEachIndexed { i, (t, u) ->
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                OutlinedTextField(t, { links[i] = it to u }, label = { Text("Площадка") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(u, { links[i] = t to it }, label = { Text("Ссылка") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                SiteField(t, { links[i] = it to u }, label = { Text("Площадка") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                SiteField(u, { links[i] = t to it }, label = { Text("Ссылка") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             }
             IconButton(onClick = { links.removeAt(i) }) { LineIcon(LineIcons.Close, 20.dp) }
         }

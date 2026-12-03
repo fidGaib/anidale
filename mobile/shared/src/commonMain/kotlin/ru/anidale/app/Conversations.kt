@@ -183,14 +183,6 @@ fun ConversationsScreen(me: Me, vm: ConversationsViewModel, onOpen: (Peer) -> Un
                     if (showArchive) IconButton(onClick = { showArchive = false }) { BackArrow() }
                 },
                 title = { Text(if (showArchive) "Архив" else "Сообщения", fontWeight = FontWeight.Bold) },
-                actions = {
-                    Box {
-                        TextButton(onClick = { menu = true }) { Text(me.login) }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text("Выйти") }, onClick = { menu = false; onLogout() })
-                        }
-                    }
-                },
             )
         },
         floatingActionButton = {
@@ -213,7 +205,7 @@ fun ConversationsScreen(me: Me, vm: ConversationsViewModel, onOpen: (Peer) -> Un
             if (state.loading) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             } else {
-                LazyColumn(Modifier.fillMaxSize()) {
+                LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceContainerLowest)) {
                     if (!showArchive) item(key = "online") { FriendsOnline(me.id, onOpen) }
                     if (!showArchive && archivedCount > 0) {
                         item(key = "archive") {

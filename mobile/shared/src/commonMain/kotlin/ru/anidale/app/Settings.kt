@@ -11,6 +11,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -56,7 +58,7 @@ private fun Page(title: String, onBack: () -> Unit, actions: @Composable RowScop
 @Composable
 fun SettingsScreen(me: Me, onBack: () -> Unit, onPage: (SettingsPage) -> Unit) {
     Page("Настройки", onBack) { padding ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding)) {
+        LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 8.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceContainerLowest)) {
             items(SettingsPage.entries) { p ->
                 Row(Modifier.fillMaxWidth().clickable { onPage(p) }.padding(horizontal = 24.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(p.title, fontSize = 16.sp, modifier = Modifier.weight(1f), color = if (p == SettingsPage.Delete) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
@@ -145,14 +147,14 @@ private fun ProfileSettings(me: Me, onBack: () -> Unit) {
     }) { padding ->
         if (!loaded) return@Page Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         Column(Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedTextField(login, { login = it.take(32) }, label = { Text("Логин") }, supportingText = { Text("Под этим именем вас видят в ленте и сообщениях") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(status, { status = it.take(140) }, label = { Text("Статус") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(birth, { birth = it.take(10) }, label = { Text("Дата рождения") }, placeholder = { Text("05.03.2001") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(city, { city = it.take(100) }, label = { Text("Город") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(work, { work = it.take(100) }, label = { Text("Работа") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(education, { education = it.take(100) }, label = { Text("Учёба") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(website, { website = it.take(200) }, label = { Text("Сайт") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(about, { about = it.take(1000) }, label = { Text("О себе") }, minLines = 3, modifier = Modifier.fillMaxWidth())
+            SiteField(login, { login = it.take(32) }, label = { Text("Логин") }, supportingText = { Text("Под этим именем вас видят в ленте и сообщениях") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            SiteField(status, { status = it.take(140) }, label = { Text("Статус") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            SiteField(birth, { birth = it.take(10) }, label = { Text("Дата рождения") }, placeholder = { Text("05.03.2001") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            SiteField(city, { city = it.take(100) }, label = { Text("Город") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            SiteField(work, { work = it.take(100) }, label = { Text("Работа") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            SiteField(education, { education = it.take(100) }, label = { Text("Учёба") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            SiteField(website, { website = it.take(200) }, label = { Text("Сайт") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            SiteField(about, { about = it.take(1000) }, label = { Text("О себе") }, minLines = 3, modifier = Modifier.fillMaxWidth())
             Text("Аватар и обложку меняйте на своей странице.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
         }
@@ -281,7 +283,7 @@ private fun SecuritySettings(me: Me, onBack: () -> Unit) {
 }
 
 @Composable
-private fun PasswordField(value: String, onChange: (String) -> Unit, label: String) = OutlinedTextField(
+private fun PasswordField(value: String, onChange: (String) -> Unit, label: String) = SiteField(
     value,
     onChange,
     label = { Text(label) },

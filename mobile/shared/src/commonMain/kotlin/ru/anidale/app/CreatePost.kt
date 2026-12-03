@@ -141,7 +141,7 @@ fun CreatePostScreen(
             Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            OutlinedTextField(
+            SiteField(
                 value = text,
                 onValueChange = { text = it },
                 placeholder = { Text("Что нового?") },
@@ -212,10 +212,10 @@ fun CreatePostScreen(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    OutlinedTextField(value = question, onValueChange = { question = it }, placeholder = { Text("Вопрос") }, modifier = Modifier.fillMaxWidth())
+                    SiteField(value = question, onValueChange = { question = it }, placeholder = { Text("Вопрос") }, modifier = Modifier.fillMaxWidth())
                     options.forEachIndexed { i, o ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(
+                            SiteField(
                                 value = o,
                                 onValueChange = { options[i] = it },
                                 placeholder = { Text("Вариант ${i + 1}") },

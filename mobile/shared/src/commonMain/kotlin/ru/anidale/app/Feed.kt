@@ -85,6 +85,12 @@ fun FeedScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                // Своя аватарка слева — в профиль
+                navigationIcon = {
+                    Box(Modifier.padding(start = 12.dp, end = 4.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable { onProfile(me.id) }) {
+                        Avatar(me.avatar, 34.dp)
+                    }
+                },
                 title = { Text("Лента", fontWeight = FontWeight.Bold) },
                 actions = {
                     IconButton(onClick = onSearch) { SiteIcon("search") }
@@ -139,7 +145,7 @@ fun PostList(
         AlertDialog(
             onDismissRequest = { editFor = null },
             title = { Text("Изменить запись") },
-            text = { OutlinedTextField(value = text, onValueChange = { text = it }, minLines = 4, maxLines = 12) },
+            text = { SiteField(value = text, onValueChange = { text = it }, minLines = 4, maxLines = 12) },
             confirmButton = { TextButton(onClick = { vm.edit(post, text); editFor = null }, enabled = text.isNotBlank() || post.images.isNotEmpty() || post.videos.isNotEmpty() || post.poll != null) { Text("Сохранить") } },
             dismissButton = { TextButton(onClick = { editFor = null }) { Text("Отмена") } },
         )
@@ -212,7 +218,7 @@ fun PostList(
             onDismissRequest = { repostFor = null },
             title = { Text("Репост к себе") },
             text = {
-                OutlinedTextField(
+                SiteField(
                     value = comment,
                     onValueChange = { comment = it },
                     placeholder = { Text("Комментарий (необязательно)") },

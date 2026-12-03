@@ -346,7 +346,7 @@ fun MusicScreen(me: Me) {
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 16.dp)) {
             item {
-                OutlinedTextField(
+                SiteField(
                     value = query,
                     onValueChange = { query = it },
                     placeholder = { Text("Поиск по трекам и исполнителям") },
@@ -502,7 +502,7 @@ private fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, on
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { OutlinedTextField(value = name, onValueChange = { name = it.take(100) }, placeholder = { Text("Название") }, singleLine = true) },
+        text = { SiteField(value = name, onValueChange = { name = it.take(100) }, placeholder = { Text("Название") }, singleLine = true) },
         confirmButton = { TextButton(onClick = { onSave(name) }, enabled = name.isNotBlank()) { Text("Сохранить") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
     )

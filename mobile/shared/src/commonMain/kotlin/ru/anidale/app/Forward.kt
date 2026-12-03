@@ -73,7 +73,7 @@ fun ForwardSheet(myId: Int, sending: Boolean, onDismiss: () -> Unit, onSend: (Li
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.navigationBarsPadding()) {
             Text("Переслать", fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
-            OutlinedTextField(
+            SiteField(
                 value = query,
                 onValueChange = { query = it },
                 placeholder = { Text("Найти человека") },

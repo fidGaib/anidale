@@ -342,7 +342,7 @@ fun ArticleEditorScreen(
                 }
             }
             item {
-                OutlinedTextField(
+                SiteField(
                     value = title,
                     onValueChange = { title = it.take(MAX_ARTICLE_TITLE); dirty = true },
                     label = { Text("Заголовок") },
@@ -376,7 +376,7 @@ fun ArticleEditorScreen(
                                     if (model != null) AsyncImage(model, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                     else Text("Выбрать фото", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                OutlinedTextField(
+                                SiteField(
                                     value = block.caption,
                                     onValueChange = { value -> updateBlock(block.id) { it.copy(caption = value) } },
                                     label = { Text("Подпись к фото") },
@@ -384,14 +384,14 @@ fun ArticleEditorScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             }
-                            "list" -> OutlinedTextField(
+                            "list" -> SiteField(
                                 value = block.text,
                                 onValueChange = { value -> updateBlock(block.id) { it.copy(text = value) } },
                                 label = { Text("Пункты — каждый с новой строки") },
                                 minLines = 3,
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                            else -> OutlinedTextField(
+                            else -> SiteField(
                                 value = block.text,
                                 onValueChange = { value -> updateBlock(block.id) { it.copy(text = value) } },
                                 label = { Text(blockLabel(block.type)) },

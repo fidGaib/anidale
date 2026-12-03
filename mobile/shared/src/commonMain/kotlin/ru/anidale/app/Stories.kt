@@ -295,7 +295,7 @@ fun AddStoryDialog(vm: StoriesViewModel, communityId: Int? = null, onClose: () -
                 } else {
                     OutlinedButton(onClick = pick) { Text("Выбрать фото") }
                 }
-                OutlinedTextField(text, { text = it.take(200) }, placeholder = { Text("Подпись (необязательно)") }, maxLines = 3)
+                SiteField(text, { text = it.take(200) }, placeholder = { Text("Подпись (необязательно)") }, maxLines = 3)
                 Text("История видна 24 часа", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 s.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }

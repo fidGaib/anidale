@@ -39,6 +39,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -610,93 +611,114 @@ private fun MainTabs(
     }
 }
 
-/** Нижняя панель как на сайте: белая, скруглённые верхние углы, иконки сайта; неактивные — серые. */
+/**
+ * Нижнее меню в духе Instagram: лёгкое, сливается с фоном (тонкая линия сверху), только иконки сайта
+ * без подписей. Активная вкладка — в цвете сайта, остальные — серые.
+ */
 @Composable
 private fun SiteTabBar(selected: Tab, unread: Int, onSelect: (Tab) -> Unit) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-        shadowElevation = 6.dp,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Row(Modifier.fillMaxWidth().navigationBarsPadding().height(56.dp)) {
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background.copy(alpha = 0.94f))) {
+        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
             Tab.entries.forEach { t ->
                 val active = t == selected
-                Column(
+                Box(
                     Modifier.weight(1f).fillMaxHeight().clickable(
                         interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                         indication = null,
                     ) { onSelect(t) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
+                    contentAlignment = Alignment.Center,
                 ) {
                     Box {
-                        SiteIcon(t.icon, 24.dp, muted = !active)
+                        SiteIcon(t.icon, 26.dp, muted = !active)
                         if (t == Tab.Messenger && unread > 0) {
                             Badge(Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-4).dp)) { Text(if (unread > 99) "99+" else unread.toString()) }
                         }
                     }
-                    Text(
-                        t.title,
-                        fontSize = 11.sp,
-                        maxLines = 1,
-                        color = if (active) MaterialTheme.colorScheme.primary else Color(0xFF8A8A8A),
-                        modifier = Modifier.padding(top = 3.dp),
-                    )
                 }
             }
         }
     }
 }
 
-/** «Сервисы» — как шторка на сайте: остальные разделы и выход. Пока они открываются на сайте. */
+/** «Сервисы» — как шторка на сайте: плитки с иконками сайта в белой карточке. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ServicesScreen(me: Me, onProfile: () -> Unit, onFriends: () -> Unit, onOpen: (String) -> Unit, onLogout: () -> Unit) {
     val uri = LocalUriHandler.current
-    // Всё уже в приложении; сайт — на всякий случай
-    val items = listOf("Открыть сайт" to SITE_URL)
+    var askLogout by remember { mutableStateOf(false) }
+    if (askLogout) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { askLogout = false },
+            title = { Text("Выйти из аккаунта?") },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { askLogout = false; onLogout() }) { Text("Выйти", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { askLogout = false }) { Text("Отмена") } },
+        )
+    }
+    // Плитка: иконка сайта и подпись (как .tile в шторке сайта)
+    val tiles = buildList {
+        add(Triple("Профиль", "profile", onProfile))
+        add(Triple("Друзья", "friends", onFriends))
+        add(Triple("Поиск", "search") { onOpen("search") })
+        add(Triple("Сообщества", "groups") { onOpen("communities") })
+        add(Triple("Видео", "video") { onOpen("videos") })
+        add(Triple("Закладки", "note") { onOpen("bookmarks") })
+        add(Triple("Списки аниме", "manga") { onOpen("lists") })
+        add(Triple("Статья", "edit") { onOpen("article") })
+        add(Triple("Настройки", "settings") { onOpen("settings") })
+        if (me.isAdmin) add(Triple("Админка", "edit") { onOpen("admin") })
+        if (me.isAdmin) add(Triple("Жалобы", "archive") { onOpen("reports") })
+        add(Triple("Сайт", "forward") { uri.openUri(SITE_URL) })
+        add(Triple("Выйти", "logout") { askLogout = true })
+    }
     Scaffold(topBar = { TopAppBar(title = { Text("Сервисы", fontWeight = FontWeight.Bold) }) }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
-            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.clickable(onClick = onProfile)) { Avatar(me.avatar, 48.dp) }
-                Column(Modifier.padding(start = 12.dp)) {
-                    Text(me.login, fontWeight = FontWeight.SemiBold)
-                    Text(me.email, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(
+            Modifier.fillMaxSize().padding(padding).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest) {
+                Column {
+                    Row(Modifier.fillMaxWidth().clickable(onClick = onProfile).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Avatar(me.avatar, 48.dp)
+                        Column(Modifier.padding(start = 12.dp)) {
+                            Text(me.login, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                            Text(me.email, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    if (!me.isActivated) {
+                        Text(
+                            "Почта не подтверждена: читать можно, а писать посты и комментарии — после подтверждения по ссылке из письма.",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                        )
+                    }
                 }
             }
-            if (!me.isActivated) {
-                Text(
-                    "Почта не подтверждена: читать можно, а писать посты и комментарии — после подтверждения по ссылке из письма.",
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-            }
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            // Уже в приложении
-            MenuAction("Мой профиль", action = onProfile)
-            MenuAction("Друзья и подписчики", action = onFriends)
-            MenuAction("Поиск") { onOpen("search") }
-            MenuAction("Сообщества") { onOpen("communities") }
-            MenuAction("Видео") { onOpen("videos") }
-            MenuAction("Закладки") { onOpen("bookmarks") }
-            MenuAction("Списки аниме") { onOpen("lists") }
-            MenuAction("Написать статью") { onOpen("article") }
-            MenuAction("Настройки") { onOpen("settings") }
-            if (me.isAdmin) MenuAction("Админка аниме") { onOpen("admin") }
-            if (me.isAdmin) MenuAction("Жалобы на записи") { onOpen("reports") }
-            items.forEach { (title, url) ->
-                Row(
-                    Modifier.fillMaxWidth().clickable { uri.openUri(url) }.padding(horizontal = 24.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(title, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                    Text("на сайте ↗", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest) {
+                Column(Modifier.padding(vertical = 8.dp)) {
+                    tiles.chunked(4).forEach { row ->
+                        Row(Modifier.fillMaxWidth()) {
+                            row.forEach { (title, icon, action) ->
+                                Column(
+                                    Modifier.weight(1f).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).clickable(onClick = action).padding(vertical = 10.dp, horizontal = 4.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    SiteIcon(icon, 26.dp)
+                                    Text(
+                                        title,
+                                        fontSize = 12.sp,
+                                        maxLines = 1,
+                                        color = if (icon == "logout") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(top = 6.dp),
+                                    )
+                                }
+                            }
+                            repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
                 }
             }
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            MenuAction("Выйти", danger = true, action = onLogout)
         }
     }
 }

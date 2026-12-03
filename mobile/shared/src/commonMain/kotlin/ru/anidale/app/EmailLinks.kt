@@ -67,7 +67,7 @@ private fun ResetDialog(token: String, onDone: () -> Unit) {
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(pass to "Новый пароль", pass2 to "Ещё раз").forEachIndexed { i, (v, label) ->
-                        OutlinedTextField(
+                        SiteField(
                             v,
                             { if (i == 0) pass = it else pass2 = it },
                             label = { Text(label) },

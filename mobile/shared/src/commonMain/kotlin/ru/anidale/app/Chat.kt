@@ -252,7 +252,7 @@ fun ChatScreen(me: Me, peer: Peer, onBack: () -> Unit, onProfile: (Int) -> Unit 
             ) else if (searching) TopAppBar(
                 navigationIcon = { IconButton(onClick = { searching = false; searchQuery = "" }) { BackArrow() } },
                 title = {
-                    androidx.compose.material3.OutlinedTextField(
+                    SiteField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
                         placeholder = { Text("Поиск по переписке") },
@@ -483,7 +483,7 @@ private fun Composer(
         IconButton(onClick = onAttach, enabled = canAttach && !sending) {
             SiteIcon("add_photo", 26.dp, muted = !canAttach)
         }
-        OutlinedTextField(
+        SiteField(
             value = text,
             onValueChange = onText,
             placeholder = { Text("Сообщение") },
@@ -624,9 +624,10 @@ private fun MessageBubble(
             .background(if (highlighted) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent),
         horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start,
     ) {
+        // Пузыри как на сайте: свои — красноватые, чужие — серые, у края скругление меньше
         Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+            shape = if (mine) RoundedCornerShape(16.dp, 5.dp, 5.dp, 16.dp) else RoundedCornerShape(5.dp, 16.dp, 16.dp, 5.dp),
+            color = if (mine) Color(0x26A52A2A) else Color(0x21808080),
             modifier = Modifier.widthIn(max = 300.dp).pointerInput(m.id) { detectTapGestures(onLongPress = { onMenu() }) },
         ) {
             Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

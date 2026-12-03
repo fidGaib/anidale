@@ -10,6 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -235,7 +236,7 @@ fun NotificationsScreen(vm: NotificationsViewModel, onBack: () -> Unit, onOpen: 
             s.items.isEmpty() -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 Text(s.error ?: "Уведомлений пока нет", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            else -> LazyColumn(Modifier.fillMaxSize().padding(padding), state = list) {
+            else -> LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 8.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceContainerLowest), state = list) {
                 items(s.items, key = { it.id }) { n ->
                     val fresh = n.id in unreadIds || !n.read
                     Row(

@@ -73,7 +73,7 @@ fun AuthScreen(state: SessionState.Guest, session: SessionViewModel) {
             },
             style = MaterialTheme.typography.titleMedium,
         )
-        OutlinedTextField(
+        SiteField(
             value = email,
             onValueChange = { email = it },
             label = { Text("Почта") },
@@ -86,7 +86,7 @@ fun AuthScreen(state: SessionState.Guest, session: SessionViewModel) {
             modifier = Modifier.fillMaxWidth(),
         )
         if (mode != AuthMode.Reset) {
-            OutlinedTextField(
+            SiteField(
                 value = pass,
                 onValueChange = { pass = it },
                 label = { Text("Пароль") },
@@ -101,7 +101,7 @@ fun AuthScreen(state: SessionState.Guest, session: SessionViewModel) {
             )
         }
         if (mode == AuthMode.Register) {
-            OutlinedTextField(
+            SiteField(
                 value = pass2,
                 onValueChange = { pass2 = it },
                 label = { Text("Пароль ещё раз") },

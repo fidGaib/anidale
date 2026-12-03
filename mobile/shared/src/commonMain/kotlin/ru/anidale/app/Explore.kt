@@ -85,7 +85,7 @@ fun SearchScreen(me: Me, onBack: () -> Unit, onProfile: (Int) -> Unit, onCommuni
             TopAppBar(
                 navigationIcon = { Back(onBack) },
                 title = {
-                    OutlinedTextField(
+                    SiteField(
                         value = query,
                         onValueChange = { query = it },
                         placeholder = { Text("Люди, записи, музыка, #теги") },

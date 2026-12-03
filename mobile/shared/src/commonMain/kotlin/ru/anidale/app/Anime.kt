@@ -321,7 +321,7 @@ fun AnimeCatalogScreen(start: CatalogFilter, onBack: () -> Unit, onRelease: (Int
             TopAppBar(
                 navigationIcon = { BackButton(onBack) },
                 title = {
-                    OutlinedTextField(
+                    SiteField(
                         value = f.search,
                         onValueChange = { vm.setFilter(f.copy(search = it)) },
                         placeholder = { Text("Поиск по названию…") },
@@ -651,7 +651,7 @@ fun WatchScreen(me: Me, releaseId: Int, episodeId: Int?, onBack: () -> Unit, onP
                         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).navigationBarsPadding().imePadding().padding(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        OutlinedTextField(
+                        SiteField(
                             value = draft,
                             onValueChange = { draft = it },
                             placeholder = { Text("Комментарий к серии") },
