@@ -1,6 +1,15 @@
 package ru.anidale.app
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
@@ -106,3 +115,27 @@ fun LineIcon(icon: ImageVector, size: Dp = 22.dp, tint: Color = LocalContentColo
 @Composable
 fun BackArrow() = LineIcon(LineIcons.Back, 24.dp)
 
+
+/**
+ * Нажатие с «пружинкой»: при удержании элемент чуть сжимается (как hover/active-эффект иконок сайта).
+ * ripple = false — без волны, только масштаб (вкладки, плитки).
+ */
+fun Modifier.pressable(enabled: Boolean = true, ripple: Boolean = true, onClick: () -> Unit): Modifier = composed {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed && enabled) 0.88f else 1f, spring(dampingRatio = 0.55f, stiffness = 700f))
+    this
+        .graphicsLayer { scaleX = scale; scaleY = scale }
+        .clickable(interactionSource = source, indication = if (ripple) LocalIndication.current else null, enabled = enabled, onClick = onClick)
+}
+
+/** IconButton приложения: та же кнопка Material, но иконка «пружинит» при нажатии. */
+@Composable
+fun IconButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed && enabled) 0.85f else 1f, spring(dampingRatio = 0.55f, stiffness = 700f))
+    androidx.compose.material3.IconButton(onClick = onClick, modifier = modifier, enabled = enabled, interactionSource = source) {
+        androidx.compose.foundation.layout.Box(Modifier.graphicsLayer { scaleX = scale; scaleY = scale }) { content() }
+    }
+}

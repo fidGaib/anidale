@@ -77,3 +77,29 @@ input[type='range']::-moz-range-thumb {
   border: 2px solid #ffffff;
   box-shadow: 0px 4px 0px rgba(0, 0, 0, 0);
 }
+
+/* Иконки сайта (/icons/*.svg): одна сетка 24×24, по центру, мягкая анимация при наведении и нажатии */
+img[src*='icons/'] {
+  object-fit: contain;
+  object-position: center;
+  vertical-align: middle;
+  transition: transform 0.15s ease, opacity 0.15s ease, filter 0.15s ease;
+}
+img[src*='icons/']:hover,
+a:hover > img[src*='icons/'],
+button:hover > img[src*='icons/'],
+[role='button']:hover > img[src*='icons/'] {
+  transform: scale(1.12);
+  filter: brightness(1.15);
+}
+img[src*='icons/']:active,
+a:active > img[src*='icons/'],
+button:active > img[src*='icons/'],
+[role='button']:active > img[src*='icons/'] {
+  transform: scale(0.9);
+}
+@media (prefers-reduced-motion: reduce) {
+  img[src*='icons/'] {
+    transition: none;
+  }
+}

@@ -23,7 +23,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -312,9 +311,8 @@ private fun MyVideosSheet(meId: Int, chosen: Set<Int>, onClose: () -> Unit, onTo
 @Composable
 private fun AttachButton(enabled: Boolean, active: Boolean = false, onClick: () -> Unit, icon: @Composable () -> Unit) {
     Box(
-        Modifier.size(46.dp).clip(CircleShape)
-            .background(if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest)
-            .clickable(enabled = enabled, onClick = onClick),
+        Modifier.size(46.dp).clip(CircleShape).pressable(enabled = enabled, onClick = onClick)
+            .background(if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest),
         contentAlignment = Alignment.Center,
     ) { icon() }
 }

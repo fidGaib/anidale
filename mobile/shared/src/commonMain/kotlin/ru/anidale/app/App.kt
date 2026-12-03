@@ -27,7 +27,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -701,12 +700,8 @@ private fun SiteTabBar(selected: Tab, unread: Int, avatar: String, onSelect: (Ta
                 Tab.entries.forEach { t ->
                     val active = t == selected
                     Box(
-                        Modifier.weight(1f).fillMaxHeight().clip(capsule)
-                            .background(if (active) c.onSurface.copy(alpha = 0.08f) else Color.Transparent)
-                            .clickable(
-                                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                                indication = null,
-                            ) { onSelect(t) },
+                        Modifier.weight(1f).fillMaxHeight().pressable(ripple = false) { onSelect(t) }.clip(capsule)
+                            .background(if (active) c.onSurface.copy(alpha = 0.08f) else Color.Transparent),
                         contentAlignment = Alignment.Center,
                     ) {
                         Box {
@@ -753,12 +748,12 @@ private fun ServicesScreen(me: Me, onProfile: () -> Unit, onFriends: () -> Unit,
         add(Triple("Аниме", "manga") { onOpen("anime") })
         add(Triple("Сообщества", "groups") { onOpen("communities") })
         add(Triple("Видео", "video") { onOpen("videos") })
-        add(Triple("Закладки", "note") { onOpen("bookmarks") })
-        add(Triple("Списки аниме", "manga") { onOpen("lists") })
-        add(Triple("Статья", "edit") { onOpen("article") })
+        add(Triple("Закладки", "bookmark") { onOpen("bookmarks") })
+        add(Triple("Списки аниме", "note") { onOpen("lists") })
+        add(Triple("Статья", "arts") { onOpen("article") })
         add(Triple("Настройки", "settings") { onOpen("settings") })
-        if (me.isAdmin) add(Triple("Админка", "edit") { onOpen("admin") })
-        if (me.isAdmin) add(Triple("Жалобы", "archive") { onOpen("reports") })
+        if (me.isAdmin) add(Triple("Админка", "select") { onOpen("admin") })
+        if (me.isAdmin) add(Triple("Жалобы", "notification") { onOpen("reports") })
         add(Triple(if (dark) "Светлый режим" else "Тёмный режим", "turn") { ThemeSettings.toggle(dark) })
         add(Triple("Сайт", "forward") { uri.openUri(SITE_URL) })
         add(Triple("Выйти", "logout") { askLogout = true })
@@ -793,7 +788,7 @@ private fun ServicesScreen(me: Me, onProfile: () -> Unit, onFriends: () -> Unit,
                         Row(Modifier.fillMaxWidth()) {
                             row.forEach { (title, icon, action) ->
                                 Column(
-                                    Modifier.weight(1f).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).clickable(onClick = action).padding(vertical = 10.dp, horizontal = 4.dp),
+                                    Modifier.weight(1f).pressable(ripple = false, onClick = action).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).padding(vertical = 10.dp, horizontal = 4.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                 ) {
                                     SiteIcon(icon, 26.dp)
