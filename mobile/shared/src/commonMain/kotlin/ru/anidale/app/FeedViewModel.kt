@@ -232,7 +232,17 @@ class FeedViewModel : PostListViewModel({ page ->
 class UserPostsViewModel(userId: Int, kind: String? = null) : PostListViewModel({ page ->
     val r = apollo.query(UserPostsQuery(userId, FEED_PAGE, page, Optional.presentIfNotNull(kind))).execute()
     r.data?.getPostsByUser?.map { it.postFields.toModel() } to r.errorText()
-})
+}) {
+    init {
+        // Новая запись с экрана «Новая запись» — сразу на стене профиля, не только в ленте
+        if (kind == null) viewModelScope.launch { PostEvents.published.collect { if (it == userId) refresh() } }
+    }
+}
+
+/** Опубликована своя запись: id владельца стены — страницы профиля обновляют записи. */
+object PostEvents {
+    val published = kotlinx.coroutines.flow.MutableSharedFlow<Int>(extraBufferCapacity = 4)
+}
 
 /** Записи с хэштегом. */
 class TagPostsViewModel(tag: String) : PostListViewModel({ page ->

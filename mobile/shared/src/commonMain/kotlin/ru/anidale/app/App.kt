@@ -633,6 +633,7 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
                 onBack = { nav.popBackStack() },
                 onPublished = { post ->
                     feed.prepend(post)
+                    PostEvents.published.tryEmit(me.id)
                     nav.popBackStack()
                 },
             )
