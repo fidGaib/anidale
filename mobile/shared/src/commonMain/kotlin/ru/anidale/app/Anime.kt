@@ -76,6 +76,17 @@ fun mediaTime(seconds: Double): String {
     return if (h > 0) "$h:${m.toString().padStart(2, '0')}:$sec" else "$m:$sec"
 }
 
+/** «1 оценка», «3 оценки», «5 оценок». */
+fun scoresWord(n: Int): String {
+    val m10 = n % 10
+    val m100 = n % 100
+    return when {
+        m10 == 1 && m100 != 11 -> "оценка"
+        m10 in 2..4 && m100 !in 12..14 -> "оценки"
+        else -> "оценок"
+    }
+}
+
 fun episodesWord(n: Int): String {
     val m10 = n % 10
     val m100 = n % 100
@@ -432,7 +443,7 @@ fun ReleaseScreen(id: Int, onBack: () -> Unit, onWatch: (releaseId: Int, episode
                             fontSize = 13.sp,
                         )
                         if (rel.rating.votes > 0) {
-                            Text("★ ${rel.rating.average} · ${rel.rating.votes} оценок", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
+                            Text("★ ${rel.rating.average} · ${rel.rating.votes} ${scoresWord(rel.rating.votes)}", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
                         }
                     }
                 }

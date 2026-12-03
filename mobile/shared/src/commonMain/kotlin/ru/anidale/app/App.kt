@@ -2,6 +2,7 @@ package ru.anidale.app
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -597,7 +598,7 @@ private fun ServicesScreen(me: Me, onProfile: () -> Unit, onFriends: () -> Unit,
     // Всё уже в приложении; сайт — на всякий случай
     val items = listOf("Открыть сайт" to SITE_URL)
     Scaffold(topBar = { TopAppBar(title = { Text("Сервисы", fontWeight = FontWeight.Bold) }) }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
