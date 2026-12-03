@@ -20,6 +20,8 @@ kotlin {
         minSdk = libs.versions.android.minSdk.get().toInt()
         // Тесты общего кода запускаются на компьютере (JVM), без эмулятора
         withHostTest {}
+        // Ресурсы Compose (шрифты) кладутся в APK как Android-ассеты
+        androidResources { enable = true }
     }
 
     // iOS собирается только на Mac; на Windows эти цели пропускаются
@@ -36,6 +38,8 @@ kotlin {
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)
             implementation(libs.compose.ui)
+            // Шрифт сайта (Carlito — свободная замена Calibri) в composeResources/font
+            implementation(libs.compose.resources)
             implementation(libs.androidx.lifecycle.viewmodel.compose)
             implementation(libs.apollo.runtime)
             implementation(libs.kotlinx.coroutines.core)
@@ -73,4 +77,9 @@ apollo {
         // Date — миллисекунды числом
         mapScalar("Date", "kotlin.Long", "com.apollographql.apollo.api.LongAdapter")
     }
+}
+
+compose.resources {
+    packageOfResClass = "ru.anidale.app.resources"
+    generateResClass = always
 }

@@ -54,6 +54,9 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ru.anidale.app.resources.Res
+import ru.anidale.app.resources.carlito_bold
+import ru.anidale.app.resources.carlito_regular
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
@@ -123,6 +126,25 @@ private val DarkColors = darkColorScheme(
     error = Color(0xFFFF6B6B),
 )
 
+
+/** Шрифт сайта: Calibri, а где его нет — Carlito с теми же размерами букв (как на сайте, fonts.css). */
+@Composable
+private fun siteTypography(): androidx.compose.material3.Typography {
+    val regular = org.jetbrains.compose.resources.Font(Res.font.carlito_regular, androidx.compose.ui.text.font.FontWeight.Normal)
+    val bold = org.jetbrains.compose.resources.Font(Res.font.carlito_bold, androidx.compose.ui.text.font.FontWeight.Bold)
+    val semi = org.jetbrains.compose.resources.Font(Res.font.carlito_bold, androidx.compose.ui.text.font.FontWeight.SemiBold)
+    val medium = org.jetbrains.compose.resources.Font(Res.font.carlito_bold, androidx.compose.ui.text.font.FontWeight.Medium)
+    val family = androidx.compose.ui.text.font.FontFamily(regular, medium, semi, bold)
+    val t = androidx.compose.material3.Typography()
+    fun androidx.compose.ui.text.TextStyle.site() = copy(fontFamily = family)
+    return t.copy(
+        displayLarge = t.displayLarge.site(), displayMedium = t.displayMedium.site(), displaySmall = t.displaySmall.site(),
+        headlineLarge = t.headlineLarge.site(), headlineMedium = t.headlineMedium.site(), headlineSmall = t.headlineSmall.site(),
+        titleLarge = t.titleLarge.site(), titleMedium = t.titleMedium.site(), titleSmall = t.titleSmall.site(),
+        bodyLarge = t.bodyLarge.site(), bodyMedium = t.bodyMedium.site(), bodySmall = t.bodySmall.site(),
+        labelLarge = t.labelLarge.site(), labelMedium = t.labelMedium.site(), labelSmall = t.labelSmall.site(),
+    )
+}
 
 // ---------- Экраны поверх вкладок ----------
 
@@ -210,7 +232,7 @@ private enum class Tab(val title: String, val icon: String) {
 fun App() {
     // Картинки грузятся тем же HTTP-клиентом, что и API (с cookie сессии)
     setSingletonImageLoaderFactory { context -> platformImageLoader(context) }
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors) {
+    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors, typography = siteTypography()) {
         Surface(Modifier.fillMaxSize()) {
             val session: SessionViewModel = viewModel { SessionViewModel() }
             val state by session.state.collectAsStateWithLifecycle()
@@ -637,10 +659,7 @@ private fun ServicesScreen(me: Me, onProfile: () -> Unit, onFriends: () -> Unit,
     Scaffold(topBar = { TopAppBar(title = { Text("Сервисы", fontWeight = FontWeight.Bold) }) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center,
-                ) { Text(me.login.take(1).uppercase(), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer) }
+                Box(Modifier.clickable(onClick = onProfile)) { Avatar(me.avatar, 48.dp) }
                 Column(Modifier.padding(start = 12.dp)) {
                     Text(me.login, fontWeight = FontWeight.SemiBold)
                     Text(me.email, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
