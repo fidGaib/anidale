@@ -228,7 +228,7 @@ fun CommentsScreen(me: Me, postId: Int, initialCount: Int, onBack: () -> Unit, o
     Scaffold(
         topBar = {
             TopAppBar(
-                navigationIcon = { IconButton(onClick = onBack) { Text("←", fontSize = 22.sp) } },
+                navigationIcon = { IconButton(onClick = onBack) { BackArrow() } },
                 title = { Text(if (state.total > 0) "Комментарии · ${state.total}" else "Комментарии", fontWeight = FontWeight.Bold) },
             )
         },
@@ -272,7 +272,7 @@ fun CommentsScreen(me: Me, postId: Int, initialCount: Int, onBack: () -> Unit, o
             replyTo?.let { r ->
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Ответ ${r.author?.login.orEmpty()}", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-                    IconButton(onClick = { replyTo = null }) { Text("✕") }
+                    IconButton(onClick = { replyTo = null }) { LineIcon(LineIcons.Close, 20.dp) }
                 }
             }
             Row(

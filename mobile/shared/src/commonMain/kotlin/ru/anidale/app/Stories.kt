@@ -130,7 +130,7 @@ private fun StoryBubble(avatar: String?, label: String, seen: Boolean, add: Bool
         Box(Modifier.size(64.dp).border(2.5.dp, ring, CircleShape).padding(4.dp), contentAlignment = Alignment.Center) {
             if (add) {
                 Box(Modifier.fillMaxSize().clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-                    Text("＋", fontSize = 24.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    SiteIcon("plus", 26.dp)
                 }
             } else {
                 Avatar(avatar.orEmpty(), 56.dp)
@@ -216,8 +216,8 @@ fun StoryViewer(me: Me, vm: StoriesViewModel, startGroup: Int, onAdd: () -> Unit
                         Text(group.login, color = Color.White, fontWeight = FontWeight.SemiBold)
                         Text(shortTime(story.date), color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
                     }
-                    if (mine) TextButton(onClick = onAdd) { Text("＋", color = Color.White, fontSize = 20.sp) }
-                    TextButton(onClick = onClose) { Text("✕", color = Color.White, fontSize = 20.sp) }
+                    if (mine) IconButton(onClick = onAdd) { LineIcon(LineIcons.Plus, tint = Color.White) }
+                    IconButton(onClick = onClose) { LineIcon(LineIcons.Close, tint = Color.White) }
                 }
             }
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -233,7 +233,7 @@ fun StoryViewer(me: Me, vm: StoriesViewModel, startGroup: Int, onAdd: () -> Unit
                     Row(Modifier.padding(top = 12.dp)) {
                         TextButton(onClick = {
                             scope.launch { viewers = apollo.query(StoryViewersQuery(story.id)).execute().data?.storyViewers ?: emptyList() }
-                        }) { Text("👁 ${story.viewsCount ?: 0}", color = Color.White) }
+                        }) { Text("Просмотры: ${story.viewsCount ?: 0}", color = Color.White) }
                         TextButton(onClick = { askDelete = true }) { Text("Удалить", color = Color.White) }
                     }
                 }

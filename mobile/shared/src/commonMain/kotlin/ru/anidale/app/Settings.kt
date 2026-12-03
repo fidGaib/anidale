@@ -45,7 +45,7 @@ enum class SettingsPage(val title: String) {
 }
 
 @Composable
-private fun Back(onBack: () -> Unit) = IconButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
+private fun Back(onBack: () -> Unit) = IconButton(onClick = onBack) { BackArrow() }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

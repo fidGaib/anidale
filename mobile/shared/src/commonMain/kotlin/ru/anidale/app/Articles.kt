@@ -65,11 +65,11 @@ fun ArticleScreen(me: Me, id: Int, onBack: () -> Unit, onProfile: (Int) -> Unit,
     Scaffold(
         topBar = {
             TopAppBar(
-                navigationIcon = { IconButton(onClick = onBack) { Text("←", fontSize = 22.sp) } },
+                navigationIcon = { IconButton(onClick = onBack) { BackArrow() } },
                 title = { Text("Статья", fontWeight = FontWeight.Bold) },
                 actions = {
                     article?.let { a ->
-                        TextButton(onClick = { onComments(a.postId) }) { Text("💬 Комментарии") }
+                        TextButton(onClick = { onComments(a.postId) }) { Text("Комментарии") }
                         if (a.user.ownerFields.id == me.id) TextButton(onClick = { onEdit(a.id) }) { Text("Изменить") }
                     }
                 },
@@ -138,7 +138,7 @@ fun BookmarksScreen(me: Me, vm: BookmarksViewModel, onBack: () -> Unit, onCommen
     Scaffold(
         topBar = {
             TopAppBar(
-                navigationIcon = { IconButton(onClick = onBack) { Text("←", fontSize = 22.sp) } },
+                navigationIcon = { IconButton(onClick = onBack) { BackArrow() } },
                 title = { Text("Закладки", fontWeight = FontWeight.Bold) },
             )
         },

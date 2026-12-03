@@ -14,7 +14,7 @@ import ru.anidale.app.graphql.RegistrationMutation
 import ru.anidale.app.graphql.RequestPasswordResetMutation
 
 /** Кто вошёл. */
-data class Me(val id: Int, val login: String, val email: String, val isActivated: Boolean, val isAdmin: Boolean)
+data class Me(val id: Int, val login: String, val email: String, val isActivated: Boolean, val isAdmin: Boolean, val avatar: String = "")
 
 sealed interface SessionState {
     /** Проверяем сохранённую сессию при запуске. */
@@ -42,7 +42,7 @@ class SessionViewModel : ViewModel() {
         val r = apollo.query(MeQuery()).execute()
         val user = r.data?.refresh
         _state.value = if (user != null) {
-            SessionState.SignedIn(Me(user.id, user.login, user.email, user.isActivated, user.isAdmin))
+            SessionState.SignedIn(Me(user.id, user.login, user.email, user.isActivated, user.isAdmin, user.avatar))
         } else {
             SessionState.Guest()
         }

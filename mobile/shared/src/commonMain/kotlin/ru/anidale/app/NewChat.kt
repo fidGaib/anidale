@@ -71,7 +71,7 @@ fun NewChatScreen(me: Me, onOpen: (Peer) -> Unit, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                navigationIcon = { IconButton(onClick = onBack) { Text("←", fontSize = 22.sp) } },
+                navigationIcon = { IconButton(onClick = onBack) { BackArrow() } },
                 title = { Text("Новый диалог", fontWeight = FontWeight.Bold) },
             )
         },

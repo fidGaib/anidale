@@ -243,14 +243,14 @@ fun ChatScreen(me: Me, peer: Peer, onBack: () -> Unit, onProfile: (Int) -> Unit 
     Scaffold(
         topBar = {
             if (selected.isNotEmpty()) TopAppBar(
-                navigationIcon = { IconButton(onClick = { selected.clear() }) { Text("✕", fontSize = 20.sp) } },
+                navigationIcon = { IconButton(onClick = { selected.clear() }) { LineIcon(LineIcons.Close, 20.dp) } },
                 title = { Text("Выбрано: ${selected.size}", fontWeight = FontWeight.SemiBold) },
                 actions = {
                     androidx.compose.material3.TextButton(onClick = { forwardSelected = true }) { Text("Переслать") }
                     androidx.compose.material3.TextButton(onClick = { deleteSelected = true }) { Text("Удалить", color = MaterialTheme.colorScheme.error) }
                 },
             ) else if (searching) TopAppBar(
-                navigationIcon = { IconButton(onClick = { searching = false; searchQuery = "" }) { Text("←", fontSize = 22.sp) } },
+                navigationIcon = { IconButton(onClick = { searching = false; searchQuery = "" }) { BackArrow() } },
                 title = {
                     androidx.compose.material3.OutlinedTextField(
                         value = searchQuery,
@@ -262,8 +262,8 @@ fun ChatScreen(me: Me, peer: Peer, onBack: () -> Unit, onProfile: (Int) -> Unit 
                     )
                 },
             ) else TopAppBar(
-                navigationIcon = { IconButton(onClick = onBack) { Text("←", fontSize = 22.sp) } },
-                actions = { IconButton(onClick = { searching = true }) { Text("⌕", fontSize = 22.sp) } },
+                navigationIcon = { IconButton(onClick = onBack) { BackArrow() } },
+                actions = { IconButton(onClick = { searching = true }) { SiteIcon("search") } },
                 title = {
                     Row(
                         Modifier.clickable { onProfile(peer.id) },
@@ -441,7 +441,7 @@ private fun PinnedBar(message: ChatMessage, position: Int, total: Int, onClick: 
                 )
                 Text(message.label(), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Text("📌", fontSize = 16.sp)
+            SiteIcon("pin", 18.dp)
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
     }
@@ -459,7 +459,7 @@ private fun ContextBar(title: String, text: String, onCancel: () -> Unit) {
             Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
             Text(text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        IconButton(onClick = onCancel) { Text("✕", fontSize = 16.sp) }
+        IconButton(onClick = onCancel) { LineIcon(LineIcons.Close, 20.dp) }
     }
 }
 
@@ -481,7 +481,7 @@ private fun Composer(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onAttach, enabled = canAttach && !sending) {
-            Text("＋", fontSize = 26.sp, color = if (canAttach) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+            SiteIcon("add_photo", 26.dp, muted = !canAttach)
         }
         OutlinedTextField(
             value = text,
@@ -492,11 +492,11 @@ private fun Composer(
             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
         )
         if (showMic) {
-            IconButton(onClick = onMic) { Text("🎤", fontSize = 22.sp) }
+            IconButton(onClick = onMic) { SiteIcon("record", 24.dp) }
         } else {
             IconButton(onClick = onSend, enabled = canSend) {
                 if (sending) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                else Text("➤", fontSize = 22.sp, color = if (canSend) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                else SiteIcon("send", 24.dp, muted = !canSend)
             }
         }
     }
@@ -516,7 +516,7 @@ private fun RecordingBar(seconds: Int, onCancel: () -> Unit, onSend: () -> Unit)
         )
         Text("Запись  ${recordTime(seconds)}", fontSize = 16.sp, modifier = Modifier.weight(1f))
         androidx.compose.material3.TextButton(onClick = onCancel) { Text("Отмена") }
-        IconButton(onClick = onSend) { Text("➤", fontSize = 22.sp, color = MaterialTheme.colorScheme.primary) }
+        IconButton(onClick = onSend) { SiteIcon("send", 24.dp) }
     }
 }
 
@@ -532,7 +532,7 @@ private fun PendingRow(files: List<PickedMedia>, enabled: Boolean, onRemove: (Pi
             Box(Modifier.size(72.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
                 if (f.isVideo) {
                     Box(Modifier.fillMaxSize().background(Color(0xFF1B1B1B)), contentAlignment = Alignment.Center) {
-                        Text("▶", color = Color.White, fontSize = 20.sp)
+                        LineIcon(LineIcons.Play, 20.dp, tint = Color.White)
                     }
                 } else {
                     AsyncImage(model = f.preview, contentDescription = f.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -770,7 +770,7 @@ private fun VideoTile(a: ChatAttachment, onMenu: () -> Unit, onClick: () -> Unit
         Box(
             Modifier.size(52.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)),
             contentAlignment = Alignment.Center,
-        ) { Text("▶", color = Color.White, fontSize = 22.sp) }
+        ) { LineIcon(LineIcons.Play, 22.dp, tint = Color.White) }
         Text(
             a.name,
             color = Color.White.copy(alpha = 0.85f),

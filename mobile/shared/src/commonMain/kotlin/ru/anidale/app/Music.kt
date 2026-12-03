@@ -256,7 +256,7 @@ private val CoverColors = listOf(
 fun TrackCover(t: Track?, size: Dp, playing: Boolean = false) {
     val (a, b) = CoverColors[((t?.file?.hashCode() ?: 0) and 0x7fffffff) % CoverColors.size]
     Box(Modifier.size(size).clip(RoundedCornerShape(8.dp)).background(Brush.linearGradient(listOf(a, b))), contentAlignment = Alignment.Center) {
-        Text(if (playing) "♫" else "♪", color = Color.White, fontSize = (size.value * 0.4f).sp)
+        LineIcon(if (playing) LineIcons.Wave else LineIcons.Note, size * 0.45f, tint = Color.White)
     }
 }
 
@@ -311,7 +311,7 @@ fun MusicScreen(me: Me) {
         ModalBottomSheet(onDismissRequest = { pickPlaylistFor = null }) {
             Text("В плейлист", fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
             s.playlists.forEach { p -> MenuAction("${p.title} · ${p.tracks.size}") { vm.addToPlaylist(p.id, t); pickPlaylistFor = null } }
-            MenuAction("＋ Новый плейлист") { createOpen = true }
+            MenuAction("Новый плейлист") { createOpen = true }
             Spacer(Modifier.navigationBarsPadding().height(12.dp))
         }
     }
@@ -337,9 +337,9 @@ fun MusicScreen(me: Me) {
     Scaffold(
         topBar = {
             TopAppBar(
-                navigationIcon = { if (playlist != null && search.isEmpty()) IconButton(onClick = { openPlaylist = null }) { Text("←", fontSize = 22.sp) } },
+                navigationIcon = { if (playlist != null && search.isEmpty()) IconButton(onClick = { openPlaylist = null }) { BackArrow() } },
                 title = { Text(if (playlist != null && search.isEmpty()) playlist.title else "Музыка", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                actions = { TextButton(onClick = pick, enabled = s.uploading == null) { Text("⇪ Загрузить") } },
+                actions = { TextButton(onClick = pick, enabled = s.uploading == null) { Text("Загрузить") } },
             )
         },
         snackbarHost = { SnackbarHost(snack) },
@@ -352,7 +352,7 @@ fun MusicScreen(me: Me) {
                     placeholder = { Text("Поиск по трекам и исполнителям") },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
-                    trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Text("✕") } },
+                    trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { LineIcon(LineIcons.Close, 20.dp) } },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
                 )
             }
@@ -378,10 +378,10 @@ fun MusicScreen(me: Me) {
                 item {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(tracksWord(tracks.size), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                        if (section == MusicSection.Wave && playlist == null) TextButton(onClick = vm::shuffleWave) { Text("↻ Новая волна") }
+                        if (section == MusicSection.Wave && playlist == null) TextButton(onClick = vm::shuffleWave) { Text("Новая волна") }
                         if (tracks.isNotEmpty()) {
-                            TextButton(onClick = { MusicPlayer.play(tracks.shuffled(), 0) }) { Text("⇄") }
-                            Button(onClick = { MusicPlayer.play(tracks, 0) }) { Text("▶ Слушать") }
+                            IconButton(onClick = { MusicPlayer.play(tracks.shuffled(), 0) }) { LineIcon(LineIcons.Shuffle) }
+                            Button(onClick = { MusicPlayer.play(tracks, 0) }) { Text("Слушать") }
                         }
                     }
                 }
@@ -395,7 +395,7 @@ fun MusicScreen(me: Me) {
                 }
             }
             if (search.isEmpty() && section == MusicSection.Playlists && playlist == null) {
-                item { MenuAction("＋ Создать плейлист") { createOpen = true } }
+                item { MenuAction("Создать плейлист") { createOpen = true } }
                 if (s.playlists.isEmpty()) item { Hint("Плейлистов пока нет") }
                 items(s.playlists, key = { "p" + it.id }) { p ->
                     Row(
@@ -490,9 +490,9 @@ private fun TrackRow(
             )
             if (t.artist.isNotBlank()) Text(t.artist, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        IconButton(onClick = onLike) { Text(if (liked) "♥" else "♡", fontSize = 20.sp, color = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
-        if (!mine) IconButton(onClick = onAdd) { Text("＋", fontSize = 20.sp) }
-        IconButton(onClick = onMenu) { Text("⋯", fontSize = 20.sp) }
+        IconButton(onClick = onLike) { LineIcon(if (liked) LineIcons.LikeFilled else LineIcons.Like, 22.dp, tint = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (!mine) IconButton(onClick = onAdd) { LineIcon(LineIcons.Plus) }
+        IconButton(onClick = onMenu) { LineIcon(LineIcons.Dots) }
     }
 }
 
@@ -535,9 +535,9 @@ fun MiniPlayer() {
                     Text(t.title.ifBlank { "Без названия" }, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (t.artist.isNotBlank()) Text(t.artist, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                IconButton(onClick = MusicPlayer::toggle) { Text(if (p.playing) "❚❚" else "▶", fontSize = 18.sp) }
-                IconButton(onClick = MusicPlayer::next, enabled = p.index < p.queue.size - 1 || p.repeat == 1 || p.shuffle) { Text("⏭", fontSize = 18.sp) }
-                IconButton(onClick = MusicPlayer::stop) { Text("✕", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                IconButton(onClick = MusicPlayer::toggle) { LineIcon(if (p.playing) LineIcons.Pause else LineIcons.Play, 24.dp) }
+                IconButton(onClick = MusicPlayer::next, enabled = p.index < p.queue.size - 1 || p.repeat == 1 || p.shuffle) { LineIcon(LineIcons.Next, 26.dp) }
+                IconButton(onClick = MusicPlayer::stop) { LineIcon(LineIcons.Close, 20.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
     }
@@ -567,13 +567,16 @@ private fun FullPlayer(p: PlayerState) {
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
             IconButton(onClick = { MusicPlayer.setShuffle(!p.shuffle) }) {
-                Text("⇄", fontSize = 22.sp, color = if (p.shuffle) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                LineIcon(LineIcons.Shuffle, 22.dp, tint = if (p.shuffle) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            IconButton(onClick = MusicPlayer::previous) { Text("⏮", fontSize = 26.sp) }
-            FilledIconButton(onClick = MusicPlayer::toggle, modifier = Modifier.size(64.dp)) { Text(if (p.playing) "❚❚" else "▶", fontSize = 24.sp) }
-            IconButton(onClick = MusicPlayer::next) { Text("⏭", fontSize = 26.sp) }
+            IconButton(onClick = MusicPlayer::previous) { LineIcon(LineIcons.Prev, 26.dp) }
+            FilledIconButton(onClick = MusicPlayer::toggle, modifier = Modifier.size(64.dp)) { LineIcon(if (p.playing) LineIcons.Pause else LineIcons.Play, 24.dp) }
+            IconButton(onClick = MusicPlayer::next) { LineIcon(LineIcons.Next, 26.dp) }
             IconButton(onClick = { MusicPlayer.setRepeat((p.repeat + 1) % 3) }) {
-                Text(if (p.repeat == 2) "↻¹" else "↻", fontSize = 22.sp, color = if (p.repeat > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                Box {
+                    LineIcon(LineIcons.Repeat, 22.dp, tint = if (p.repeat > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (p.repeat == 2) Text("1", fontSize = 9.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.align(Alignment.Center))
+                }
             }
         }
         if (p.queue.size > 1) Text("${p.index + 1} из ${p.queue.size}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))

@@ -138,9 +138,9 @@ fun notificationText(n: AppNotification): String {
 }
 
 private val Icons = mapOf(
-    "like" to "❤️", "comment" to "💬", "reply" to "↩️", "track" to "🎵", "repost" to "↪",
-    "community_request" to "👥", "community_accept" to "✅", "community_suggest" to "📝",
-    "community_invite" to "✉️", "episode" to "🎬", "mention" to "@",
+    "like" to "like", "comment" to "chat", "reply" to "reply", "track" to "music", "repost" to "forward",
+    "community_request" to "groups", "community_accept" to "check", "community_suggest" to "edit",
+    "community_invite" to "groups", "episode" to "video", "mention" to "comm",
 )
 
 data class NotificationsState(
@@ -224,7 +224,7 @@ fun NotificationsScreen(vm: NotificationsViewModel, onBack: () -> Unit, onOpen: 
     Scaffold(
         topBar = {
             TopAppBar(
-                navigationIcon = { IconButton(onClick = onBack) { Text("←", fontSize = 22.sp) } },
+                navigationIcon = { IconButton(onClick = onBack) { BackArrow() } },
                 title = { Text("Уведомления", fontWeight = FontWeight.Bold) },
                 actions = { TextButton(onClick = onSettings) { Text("Настроить") } },
             )
@@ -247,10 +247,10 @@ fun NotificationsScreen(vm: NotificationsViewModel, onBack: () -> Unit, onOpen: 
                     ) {
                         Box(Modifier.clickable { onProfile(n.actorId) }) {
                             Avatar(n.actorAvatar, 44.dp)
-                            Text(
-                                Icons[n.type] ?: "•",
-                                fontSize = 12.sp,
-                                modifier = Modifier.align(Alignment.BottomEnd).background(MaterialTheme.colorScheme.surface, androidx.compose.foundation.shape.CircleShape).padding(2.dp),
+                            SiteIcon(
+                                Icons[n.type] ?: "notification",
+                                16.dp,
+                                modifier = Modifier.align(Alignment.BottomEnd).background(MaterialTheme.colorScheme.surfaceContainerLowest, androidx.compose.foundation.shape.CircleShape).padding(2.dp),
                             )
                         }
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
@@ -304,7 +304,7 @@ fun NotificationSettingsScreen(onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                navigationIcon = { IconButton(onClick = onBack) { Text("←", fontSize = 22.sp) } },
+                navigationIcon = { IconButton(onClick = onBack) { BackArrow() } },
                 title = { Text("Уведомления", fontWeight = FontWeight.Bold) },
             )
         },

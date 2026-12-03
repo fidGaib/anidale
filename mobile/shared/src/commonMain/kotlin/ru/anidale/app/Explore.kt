@@ -47,7 +47,7 @@ import ru.anidale.app.graphql.fragment.PhotoFields
 import ru.anidale.app.graphql.fragment.UserVideoFields
 
 @Composable
-private fun Back(onBack: () -> Unit) = IconButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
+private fun Back(onBack: () -> Unit) = IconButton(onClick = onBack) { BackArrow() }
 
 @Composable
 private fun Hint(text: String) = Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
@@ -282,7 +282,7 @@ fun PhotosScreen(me: Me, userId: Int, onBack: () -> Unit, onPost: (Int) -> Unit)
             TopAppBar(
                 navigationIcon = { Back(onBack) },
                 title = { Text(if (saved) "Сохранённые фото" else if (total > 0) "Фото · $total" else "Фото", fontWeight = FontWeight.Bold) },
-                actions = { if (mine && !saved) TextButton(onClick = pick, enabled = !busy) { Text(if (busy) "Загрузка…" else "＋ Добавить") } },
+                actions = { if (mine && !saved) TextButton(onClick = pick, enabled = !busy) { Text(if (busy) "Загрузка…" else "Добавить") } },
             )
         },
         snackbarHost = { SnackbarHost(snack) },
@@ -394,7 +394,7 @@ fun VideosScreen(me: Me, userId: Int?, onBack: () -> Unit, onPost: (Int) -> Unit
             TopAppBar(
                 navigationIcon = { Back(onBack) },
                 title = { Text(if (saved) "Сохранённые видео" else if (userId == null) "Видео" else if (total > 0) "Видео · $total" else "Видео", fontWeight = FontWeight.Bold) },
-                actions = { if (mine && !saved && canUpload) TextButton(onClick = pick, enabled = !busy) { Text(if (busy) "Загрузка…" else "＋ Загрузить") } },
+                actions = { if (mine && !saved && canUpload) TextButton(onClick = pick, enabled = !busy) { Text(if (busy) "Загрузка…" else "Загрузить") } },
             )
         },
         snackbarHost = { SnackbarHost(snack) },
@@ -426,14 +426,14 @@ fun VideosScreen(me: Me, userId: Int?, onBack: () -> Unit, onPost: (Int) -> Unit
 private fun VideoCard(v: UserVideoFields, onPlay: () -> Unit, onMenu: () -> Unit) {
     Column(Modifier.clickable(onClick = onPlay)) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp)).background(Color(0xFF1B1B1B)), contentAlignment = Alignment.Center) {
-            Text("▶", color = Color.White, fontSize = 28.sp)
+            LineIcon(LineIcons.Play, 28.dp, tint = Color.White)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(top = 4.dp)) {
                 Text(v.title.ifBlank { "Видео" }, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(v.user.ownerFields.login.orEmpty() + " · " + shortTime(v.date), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
-            Text("⋯", fontSize = 18.sp, modifier = Modifier.clickable(onClick = onMenu).padding(6.dp))
+            Box(Modifier.clickable(onClick = onMenu).padding(6.dp)) { LineIcon(LineIcons.Dots, 18.dp) }
         }
     }
 }

@@ -220,12 +220,12 @@ fun ProfileScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                navigationIcon = { if (onBack != null) IconButton(onClick = onBack) { Text("←", fontSize = 22.sp) } },
+                navigationIcon = { if (onBack != null) IconButton(onClick = onBack) { BackArrow() } },
                 title = { Text(state.info?.login ?: "Профиль", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 actions = {
                     if (!mine && access != null) {
                         androidx.compose.foundation.layout.Box {
-                            IconButton(onClick = { menu = true }) { Text("⋯", fontSize = 22.sp) }
+                            IconButton(onClick = { menu = true }) { LineIcon(LineIcons.Dots) }
                             androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                 if (access?.blockedByMe == true) {
                                     androidx.compose.material3.DropdownMenuItem(text = { Text("Разблокировать") }, onClick = {
@@ -294,6 +294,8 @@ fun ProfileScreen(
                     }
                 }
             }
+            // Своя страница: «Что у вас нового?», как на сайте
+            if (mine && !showArchive && state.info != null) item(key = "composer") { Composer(me, LocalOpener.current.newPost) }
         }
     }
 }
@@ -409,7 +411,7 @@ fun PeopleScreen(userId: Int, startTab: Int, onBack: () -> Unit, onProfile: (Int
     Scaffold(
         topBar = {
             TopAppBar(
-                navigationIcon = { IconButton(onClick = onBack) { Text("←", fontSize = 22.sp) } },
+                navigationIcon = { IconButton(onClick = onBack) { BackArrow() } },
                 title = { Text("Люди", fontWeight = FontWeight.Bold) },
             )
         },
@@ -457,7 +459,7 @@ private fun ProfileExtras(userId: Int, mine: Boolean, archive: Boolean, onNewArt
             androidx.compose.material3.AssistChip(onClick = { open.photos(userId) }, label = { Text("Фото" + (counts?.photosCount?.takeIf { it > 0 }?.let { " · $it" } ?: "")) })
             androidx.compose.material3.AssistChip(onClick = { open.videos(userId) }, label = { Text("Видео" + (counts?.videosCount?.takeIf { it > 0 }?.let { " · $it" } ?: "")) })
             androidx.compose.material3.AssistChip(onClick = { open.animeLists(userId) }, label = { Text("Аниме") })
-            if (mine) androidx.compose.material3.AssistChip(onClick = onNewArticle, label = { Text("✎ Статья") })
+            if (mine) androidx.compose.material3.AssistChip(onClick = onNewArticle, label = { Text("Статья") })
             if (mine) androidx.compose.material3.FilterChip(selected = archive, onClick = { onArchive(!archive) }, label = { Text("Архив") })
         }
         val c = counts?.getUserCommunities

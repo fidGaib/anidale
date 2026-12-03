@@ -68,6 +68,7 @@ class Opener(
     val photos: (Int) -> Unit = {},
     val videos: (Int) -> Unit = {},
     val animeLists: (Int) -> Unit = {},
+    val newPost: () -> Unit = {},
 )
 
 val LocalOpener = staticCompositionLocalOf { Opener() }
@@ -86,7 +87,7 @@ fun membersWord(n: Int): String {
 }
 
 @Composable
-private fun Back(onBack: () -> Unit) = IconButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
+private fun Back(onBack: () -> Unit) = IconButton(onClick = onBack) { BackArrow() }
 
 @Composable
 private fun Empty(text: String) = Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
@@ -116,7 +117,7 @@ fun CommunitiesScreen(onBack: () -> Unit, onOpen: (Int) -> Unit, onCreate: () ->
             TopAppBar(
                 navigationIcon = { Back(onBack) },
                 title = { Text("Сообщества", fontWeight = FontWeight.Bold) },
-                actions = { TextButton(onClick = onCreate) { Text("＋ Создать") } },
+                actions = { TextButton(onClick = onCreate) { Text("Создать") } },
             )
         },
     ) { padding ->
@@ -277,7 +278,7 @@ fun CommunityScreen(
                 ExtendedFloatingActionButton(
                     onClick = { onNewPost(id, c.canPublish) },
                     text = { Text(if (c.canPublish) "Запись" else "Предложить") },
-                    icon = { Text("✎", fontSize = 18.sp) },
+                    icon = { SiteIcon("plus", 20.dp, tint = androidx.compose.ui.graphics.Color.White) },
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                 )
@@ -384,7 +385,7 @@ private fun AboutBlock(c: CommunityFull, onProfile: (Int) -> Unit) {
         if (c.website.isNotBlank()) Text("🔗 ${c.website}", color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable { uri.openUri(if (c.website.startsWith("http")) c.website else "https://${c.website}") })
         if (c.links.isNotEmpty()) {
             Text("Ссылки", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
-            c.links.forEach { l -> Text("↗ ${l.title}", color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable { uri.openUri(l.url) }.padding(vertical = 4.dp)) }
+            c.links.forEach { l -> Text(l.title, color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable { uri.openUri(l.url) }.padding(vertical = 4.dp)) }
         }
         if (c.contacts.isNotEmpty()) {
             Text("Контакты", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
@@ -444,7 +445,7 @@ private fun MembersTab(c: CommunityFull, modifier: Modifier, header: LazyListSco
                         val role = if (m.isOwner) "Создатель" else RoleLabel[m.role].takeIf { m.role != "member" }
                         if (role != null) Text(role, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
                     }
-                    if (c.isAdmin && !m.isOwner) IconButton(onClick = { menuFor = m }) { Text("⋯", fontSize = 20.sp) }
+                    if (c.isAdmin && !m.isOwner) IconButton(onClick = { menuFor = m }) { LineIcon(LineIcons.Dots) }
                 }
             }
         }
@@ -486,7 +487,7 @@ private fun TopicsTab(c: CommunityFull, modifier: Modifier, header: LazyListScop
     }
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(10.dp)) {
         header()
-        if (c.communityCard.isMember) item { MenuAction("＋ Новая тема") { create = true } }
+        if (c.communityCard.isMember) item { MenuAction("Новая тема") { create = true } }
         val list = topics
         when {
             list == null -> item { Loading() }
@@ -555,7 +556,7 @@ fun TopicScreen(me: Me, topicId: Int, onBack: () -> Unit, onProfile: (Int) -> Un
                 title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 actions = {
                     if (canModerate) Box {
-                        IconButton(onClick = { topicMenu = true }) { Text("⋯", fontSize = 22.sp) }
+                        IconButton(onClick = { topicMenu = true }) { LineIcon(LineIcons.Dots) }
                         DropdownMenu(expanded = topicMenu, onDismissRequest = { topicMenu = false }) {
                             DropdownMenuItem(text = { Text(if (pinned) "Открепить тему" else "Закрепить тему") }, onClick = {
                                 topicMenu = false
@@ -865,7 +866,7 @@ private fun CommunityMediaTab(c: CommunityFull, kind: String, modifier: Modifier
                 items(videos, key = { "v" + it.id }) { v ->
                     Row(Modifier.fillMaxWidth().clickable { video = storageUrl(v.file) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.width(120.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)).background(Color(0xFF1B1B1B)), contentAlignment = Alignment.Center) {
-                            Text("▶", color = Color.White, fontSize = 22.sp)
+                            LineIcon(LineIcons.Play, 22.dp, tint = Color.White)
                         }
                         Column(Modifier.padding(start = 12.dp)) {
                             Text(v.title.ifBlank { "Видео" }, fontWeight = FontWeight.SemiBold, maxLines = 2)
@@ -961,11 +962,11 @@ private fun LinksEditor(c: CommunityFull, onSaved: () -> Unit) {
                 OutlinedTextField(t, { links[i] = it.take(60) to u }, label = { Text("Название") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(u, { links[i] = t to it }, label = { Text("Адрес") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             }
-            IconButton(onClick = { links.removeAt(i) }) { Text("✕") }
+            IconButton(onClick = { links.removeAt(i) }) { LineIcon(LineIcons.Close, 20.dp) }
         }
     }
     Row {
-        if (links.size < 10) TextButton(onClick = { links.add("" to "") }) { Text("＋ Ссылка") }
+        if (links.size < 10) TextButton(onClick = { links.add("" to "") }) { Text("Ссылка") }
         TextButton(enabled = !busy, onClick = {
             busy = true
             scope.launch {
@@ -995,11 +996,11 @@ private fun ContactsEditor(c: CommunityFull, onSaved: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(login, modifier = Modifier.width(110.dp), maxLines = 1)
             OutlinedTextField(pos, { contacts[i] = Triple(uid, login, it.take(60)) }, label = { Text("Должность") }, singleLine = true, modifier = Modifier.weight(1f))
-            IconButton(onClick = { contacts.removeAt(i) }) { Text("✕") }
+            IconButton(onClick = { contacts.removeAt(i) }) { LineIcon(LineIcons.Close, 20.dp) }
         }
     }
     Row {
-        if (contacts.size < 10) TextButton(onClick = { picking = true }) { Text("＋ Контакт") }
+        if (contacts.size < 10) TextButton(onClick = { picking = true }) { Text("Контакт") }
         TextButton(onClick = {
             scope.launch {
                 val input = contacts.map { ru.anidale.app.graphql.type.CommunityContactInput(it.first, Optional.present(it.third.trim())) }

@@ -38,7 +38,7 @@ fun ReportsScreen(onBack: () -> Unit, onProfile: (Int) -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                navigationIcon = { IconButton(onClick = onBack) { Text("←", fontSize = 22.sp) } },
+                navigationIcon = { IconButton(onClick = onBack) { BackArrow() } },
                 title = { Text("Жалобы" + (items?.size?.takeIf { it > 0 }?.let { " · $it" } ?: ""), fontWeight = FontWeight.Bold) },
             )
         },

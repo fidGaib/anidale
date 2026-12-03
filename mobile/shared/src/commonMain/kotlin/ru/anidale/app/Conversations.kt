@@ -180,7 +180,7 @@ fun ConversationsScreen(me: Me, vm: ConversationsViewModel, onOpen: (Peer) -> Un
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    if (showArchive) IconButton(onClick = { showArchive = false }) { Text("←", fontSize = 22.sp) }
+                    if (showArchive) IconButton(onClick = { showArchive = false }) { BackArrow() }
                 },
                 title = { Text(if (showArchive) "Архив" else "Сообщения", fontWeight = FontWeight.Bold) },
                 actions = {
@@ -198,7 +198,7 @@ fun ConversationsScreen(me: Me, vm: ConversationsViewModel, onOpen: (Peer) -> Un
                 ExtendedFloatingActionButton(
                     onClick = onNewChat,
                     text = { Text("Написать") },
-                    icon = { Text("✎", fontSize = 18.sp) },
+                    icon = { SiteIcon("plus", 20.dp, tint = androidx.compose.ui.graphics.Color.White) },
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                 )
@@ -225,7 +225,7 @@ fun ConversationsScreen(me: Me, vm: ConversationsViewModel, onOpen: (Peer) -> Un
                                 Box(
                                     Modifier.size(52.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
                                     contentAlignment = Alignment.Center,
-                                ) { Text("🗄", fontSize = 22.sp) }
+                                ) { SiteIcon("archive", 26.dp) }
                                 Text("Архив", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                                 Text(archivedCount.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
@@ -317,7 +317,7 @@ private fun ConversationItem(row: ConversationRow, myId: Int, onLongClick: () ->
         Avatar(row.peer.avatar, 52.dp)
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (row.pinned) Text("📌 ", fontSize = 12.sp)
+                if (row.pinned) SiteIcon("pin", 14.dp, modifier = Modifier.padding(end = 4.dp))
                 Text(
                     row.peer.login,
                     fontWeight = FontWeight.SemiBold,

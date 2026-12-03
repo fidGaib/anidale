@@ -303,7 +303,7 @@ fun ArticleEditorScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                navigationIcon = { IconButton(onClick = { close() }) { Text("←", fontSize = 22.sp) } },
+                navigationIcon = { IconButton(onClick = { close() }) { BackArrow() } },
                 title = { Text(if (articleId == null) "Новая статья" else "Статья", fontWeight = FontWeight.Bold) },
                 actions = {
                     TextButton(enabled = !saving && !loading, onClick = { save() }) {
@@ -334,7 +334,7 @@ fun ArticleEditorScreen(
                     when {
                         cover != null -> AsyncImage(cover.preview, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                         existing != null && !coverRemoved -> AsyncImage(imageUrl(existing), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                        else -> Text("＋ Добавить обложку", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        else -> Text("Добавить обложку", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 if (coverPicked != null || (coverExisting != null && !coverRemoved)) {
@@ -374,7 +374,7 @@ fun ArticleEditorScreen(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     if (model != null) AsyncImage(model, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                    else Text("＋ Выбрать фото", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    else Text("Выбрать фото", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 OutlinedTextField(
                                     value = block.caption,

@@ -87,30 +87,24 @@ fun FeedScreen(
             TopAppBar(
                 title = { Text("Лента", fontWeight = FontWeight.Bold) },
                 actions = {
-                    IconButton(onClick = onSearch) { Text("⌕", fontSize = 24.sp) }
+                    IconButton(onClick = onSearch) { SiteIcon("search") }
                     IconButton(onClick = onNotifications) {
                         if (unread > 0) {
                             androidx.compose.material3.BadgedBox(badge = { androidx.compose.material3.Badge { Text(if (unread > 99) "99+" else unread.toString()) } }) {
-                                Text("🔔", fontSize = 20.sp)
+                                SiteIcon("notification")
                             }
                         } else {
-                            Text("🔔", fontSize = 20.sp)
+                            SiteIcon("notification")
                         }
                     }
                 },
             )
         },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onCreate,
-                text = { Text("Запись") },
-                icon = { Text("✎", fontSize = 18.sp) },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            )
-        },
     ) { padding ->
-        PostList(me, vm, Modifier.padding(padding), onComments = onComments, onProfile = onProfile, emptyText = "Записей пока нет", header = header)
+        PostList(me, vm, Modifier.padding(padding), onComments = onComments, onProfile = onProfile, emptyText = "Записей пока нет", header = {
+            header()
+            item(key = "composer") { Composer(me, onCreate) }
+        })
     }
 }
 
@@ -294,7 +288,7 @@ fun PostCard(
     onProfile: (Int) -> Unit = {},
 ) {
     val open = LocalOpener.current
-    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, tonalElevation = 1.dp) {
+    Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // Шапка: сообщество или автор, время, меню
             val head = post.community ?: post.author
@@ -317,7 +311,7 @@ fun PostCard(
                     }
                     Text(sub, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                TextButton(onClick = onMenu) { Text("⋯", fontSize = 20.sp) }
+                TextButton(onClick = onMenu) { LineIcon(LineIcons.Dots) }
             }
             if (post.text.isNotBlank()) ExpandableText(post.text, post.mentions)
             if (post.images.isNotEmpty()) PostAlbum(post.images, onPhoto)
@@ -341,18 +335,21 @@ fun PostCard(
             }
             // Счётчики
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Counter(if (post.liked) "♥" else "♡", post.likes, active = post.liked, onClick = onLike)
-                Counter("💬", post.comments, onClick = onComments)
-                Counter("↪", post.reposts, onClick = onRepost)
+                Counter(if (post.liked) LineIcons.HeartFilled else LineIcons.Heart, post.likes, active = post.liked, onClick = onLike)
+                Counter(LineIcons.Comment, post.comments, onClick = onComments)
+                Counter(LineIcons.Share, post.reposts, onClick = onRepost)
                 Spacer(Modifier.weight(1f))
-                if (post.views > 0) Text("👁 ${compactCount(post.views)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (post.views > 0) {
+                    LineIcon(LineIcons.Views, 18.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(compactCount(post.views), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun Counter(icon: String, count: Int, active: Boolean = false, onClick: () -> Unit) {
+private fun Counter(icon: androidx.compose.ui.graphics.vector.ImageVector, count: Int, active: Boolean = false, onClick: () -> Unit) {
     Row(
         Modifier.clip(RoundedCornerShape(16.dp))
             .background(if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
@@ -360,8 +357,26 @@ private fun Counter(icon: String, count: Int, active: Boolean = false, onClick: 
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(icon, fontSize = 16.sp, color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+        LineIcon(icon, 20.dp, tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
         if (count > 0) Text(compactCount(count), fontSize = 13.sp)
+    }
+}
+
+/**
+ * «Что у вас нового?» — как поле над лентой на сайте: аватар, серое поле, значок фото.
+ * Нажатие открывает экран новой записи.
+ */
+@Composable
+fun Composer(me: Me, onCreate: () -> Unit) {
+    Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.clickable(onClick = onCreate).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Avatar(me.avatar, 40.dp)
+            Box(
+                Modifier.weight(1f).padding(horizontal = 10.dp).clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(horizontal = 14.dp, vertical = 11.dp),
+            ) { Text("Что у вас нового?", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp) }
+            SiteIcon("add_photo", 26.dp)
+        }
     }
 }
 
@@ -457,7 +472,7 @@ private fun PostVideoTile(v: PostVideo, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.size(56.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
-            Text("▶", color = Color.White, fontSize = 24.sp)
+            LineIcon(LineIcons.Play, 24.dp, tint = Color.White)
         }
         if (v.title.isNotBlank()) {
             Text(
@@ -484,7 +499,7 @@ private fun TrackRow(t: PostTrack, onClick: () -> Unit) {
         Box(
             Modifier.size(38.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
             contentAlignment = Alignment.Center,
-        ) { Text("♪", color = MaterialTheme.colorScheme.primary, fontSize = 18.sp) }
+        ) { SiteIcon("music", 20.dp) }
         Column(Modifier.weight(1f)) {
             Text(t.title.ifBlank { "Без названия" }, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
             if (t.artist.isNotBlank()) Text(t.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

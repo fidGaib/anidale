@@ -127,7 +127,7 @@ fun CreatePostScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                navigationIcon = { IconButton(onClick = onBack, enabled = !busy) { Text("←", fontSize = 22.sp) } },
+                navigationIcon = { IconButton(onClick = onBack, enabled = !busy) { BackArrow() } },
                 title = { Text(title, fontWeight = FontWeight.Bold) },
                 actions = {
                     TextButton(onClick = ::publish, enabled = canPublish) {
@@ -153,7 +153,7 @@ fun CreatePostScreen(
                     items(media, key = { it.key }) { f ->
                         Box(Modifier.size(84.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
                             if (f.isVideo) {
-                                Box(Modifier.fillMaxSize().background(Color(0xFF1B1B1B)), contentAlignment = Alignment.Center) { Text("▶", color = Color.White, fontSize = 22.sp) }
+                                Box(Modifier.fillMaxSize().background(Color(0xFF1B1B1B)), contentAlignment = Alignment.Center) { LineIcon(LineIcons.Play, 22.dp, tint = Color.White) }
                             } else {
                                 AsyncImage(model = f.preview, contentDescription = f.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                             }
@@ -173,27 +173,27 @@ fun CreatePostScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TrackCover(t, 36.dp)
                     Text(t.label.ifBlank { "Без названия" }, modifier = Modifier.weight(1f).padding(start = 8.dp), maxLines = 1)
-                    if (!busy) IconButton(onClick = { tracks.remove(t) }) { Text("✕") }
+                    if (!busy) IconButton(onClick = { tracks.remove(t) }) { LineIcon(LineIcons.Close, 20.dp) }
                 }
             }
             audio.forEach { a ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("🎵  " + a.name, modifier = Modifier.weight(1f), maxLines = 1)
-                    if (!busy) IconButton(onClick = { audio.remove(a) }) { Text("✕") }
+                    if (!busy) IconButton(onClick = { audio.remove(a) }) { LineIcon(LineIcons.Close, 20.dp) }
                 }
             }
             myVideos.forEach { v ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("▶  " + v.second.ifBlank { "Видео" }, modifier = Modifier.weight(1f), maxLines = 1)
-                    if (!busy) IconButton(onClick = { myVideos.remove(v) }) { Text("✕") }
+                    Text(v.second.ifBlank { "Видео" }, modifier = Modifier.weight(1f), maxLines = 1)
+                    if (!busy) IconButton(onClick = { myVideos.remove(v) }) { LineIcon(LineIcons.Close, 20.dp) }
                 }
             }
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = pick, enabled = !busy && media.size < MAX_ATTACHMENTS) { Text("＋ Фото или видео") }
-                OutlinedButton(onClick = { withPoll = !withPoll }, enabled = !busy) { Text(if (withPoll) "Убрать опрос" else "＋ Опрос") }
-                OutlinedButton(onClick = { pickTracks = true }, enabled = !busy) { Text("♪ Из моей музыки") }
-                OutlinedButton(onClick = pickAudio, enabled = !busy) { Text("♪ Загрузить аудио") }
-                OutlinedButton(onClick = { pickVideos = true }, enabled = !busy) { Text("▶ Из моих видео") }
+                OutlinedButton(onClick = pick, enabled = !busy && media.size < MAX_ATTACHMENTS) { Text("Фото или видео") }
+                OutlinedButton(onClick = { withPoll = !withPoll }, enabled = !busy) { Text(if (withPoll) "Убрать опрос" else "Опрос") }
+                OutlinedButton(onClick = { pickTracks = true }, enabled = !busy) { Text("Из моей музыки") }
+                OutlinedButton(onClick = pickAudio, enabled = !busy) { Text("Загрузить аудио") }
+                OutlinedButton(onClick = { pickVideos = true }, enabled = !busy) { Text("Из моих видео") }
             }
             if (media.any { !it.isVideo }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -222,10 +222,10 @@ fun CreatePostScreen(
                                 singleLine = true,
                                 modifier = Modifier.weight(1f),
                             )
-                            if (options.size > 2) IconButton(onClick = { options.removeAt(i) }) { Text("✕") }
+                            if (options.size > 2) IconButton(onClick = { options.removeAt(i) }) { LineIcon(LineIcons.Close, 20.dp) }
                         }
                     }
-                    if (options.size < 10) TextButton(onClick = { options.add("") }) { Text("＋ Ещё вариант") }
+                    if (options.size < 10) TextButton(onClick = { options.add("") }) { Text("Ещё вариант") }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = multiple, onCheckedChange = { multiple = it })
                         Text("Несколько ответов")

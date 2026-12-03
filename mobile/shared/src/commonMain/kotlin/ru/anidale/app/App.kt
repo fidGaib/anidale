@@ -11,6 +11,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
@@ -59,57 +63,64 @@ import androidx.navigation.toRoute
 import coil3.compose.setSingletonImageLoaderFactory
 import kotlinx.serialization.Serializable
 
-// Цвета сайта: тёплый красно-коричневый акцент, как на обложке профиля. Палитра задана целиком —
-// иначе Material достраивает недостающие цвета сам (сиреневые подложки и фон)
-private val Accent = Color(0xFFB2452F)
+// Цвета сайта (client/src/app/themes.ts): серый фон, белые карточки, акцент #a52a2a. Палитра задана
+// целиком — иначе Material достраивает недостающие цвета сам (сиреневые подложки и фон)
+private val Accent = Color(0xFFA52A2A)
 private val LightColors = lightColorScheme(
     primary = Accent,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFF6DED8),
-    onPrimaryContainer = Color(0xFF3B0D04),
-    secondary = Color(0xFFE7925A),
+    primaryContainer = Color(0xFFF4E5E5),
+    onPrimaryContainer = Color(0xFF5C1414),
+    secondary = Accent,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFF6DED8),
-    onSecondaryContainer = Color(0xFF3B0D04),
-    background = Color(0xFFFFFBFA),
-    onBackground = Color(0xFF221A18),
-    surface = Color(0xFFFFFBFA),
-    onSurface = Color(0xFF221A18),
-    surfaceVariant = Color(0xFFF1E9E7),
-    onSurfaceVariant = Color(0xFF6B5E5B),
-    surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFFBF5F3),
-    surfaceContainer = Color(0xFFF7F1EF),
-    surfaceContainerHigh = Color(0xFFF1EBE9),
-    surfaceContainerHighest = Color(0xFFEBE4E2),
-    inverseSurface = Color(0xFF382F2D),
-    inverseOnSurface = Color(0xFFFBEEEB),
-    outline = Color(0xFF9C8D8A),
-    outlineVariant = Color(0xFFDCCFCC),
+    secondaryContainer = Color(0xFFF4E5E5),
+    onSecondaryContainer = Color(0xFF5C1414),
+    tertiary = Accent,
+    background = Color(0xFFEBEBEB),
+    onBackground = Color.Black,
+    surface = Color(0xFFEBEBEB),
+    onSurface = Color.Black,
+    surfaceVariant = Color(0xFFEBEBEB),
+    onSurfaceVariant = Color(0xFF6B7280),
+    surfaceTint = Color.Transparent,
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color.White,
+    surfaceContainer = Color.White,
+    surfaceContainerHigh = Color.White,
+    surfaceContainerHighest = Color(0xFFEBEBEB),
+    inverseSurface = Color(0xFF18181B),
+    inverseOnSurface = Color.White,
+    outline = Color(0x33000000),
+    outlineVariant = Color(0x1F000000),
+    error = Color(0xFFDC2626),
 )
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFFFFB4A3),
-    onPrimary = Color(0xFF5C1A0E),
-    primaryContainer = Color(0xFF7A2E20),
-    onPrimaryContainer = Color(0xFFFFDAD2),
-    secondary = Color(0xFFE7925A),
-    secondaryContainer = Color(0xFF5C2A20),
-    onSecondaryContainer = Color(0xFFFFDAD2),
-    background = Color(0xFF181212),
-    onBackground = Color(0xFFEDE0DD),
-    surface = Color(0xFF181212),
-    onSurface = Color(0xFFEDE0DD),
-    surfaceVariant = Color(0xFF2C2321),
-    onSurfaceVariant = Color(0xFFC9BBB8),
-    surfaceContainerLowest = Color(0xFF120D0C),
-    surfaceContainerLow = Color(0xFF1E1716),
-    surfaceContainer = Color(0xFF221B1A),
-    surfaceContainerHigh = Color(0xFF2C2524),
-    surfaceContainerHighest = Color(0xFF372F2E),
-    inverseSurface = Color(0xFFEDE0DD),
-    inverseOnSurface = Color(0xFF382F2D),
-    outline = Color(0xFF948683),
-    outlineVariant = Color(0xFF4A3F3D),
+    primary = Color(0xFFC0443E),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFF3A1A1A),
+    onPrimaryContainer = Color(0xFFF0C8C6),
+    secondary = Color(0xFFC0443E),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFF3A1A1A),
+    onSecondaryContainer = Color(0xFFF0C8C6),
+    tertiary = Color(0xFFC0443E),
+    background = Color(0xFF0A0A0A),
+    onBackground = Color(0xFFAAAAAA),
+    surface = Color(0xFF0A0A0A),
+    onSurface = Color(0xFFAAAAAA),
+    surfaceVariant = Color(0xFF0A0A0A),
+    onSurfaceVariant = Color(0xFF8A8A8A),
+    surfaceTint = Color.Transparent,
+    surfaceContainerLowest = Color(0xFF1E1E1E),
+    surfaceContainerLow = Color(0xFF1E1E1E),
+    surfaceContainer = Color(0xFF1E1E1E),
+    surfaceContainerHigh = Color(0xFF1E1E1E),
+    surfaceContainerHighest = Color(0xFF0A0A0A),
+    inverseSurface = Color(0xFFE4E4E7),
+    inverseOnSurface = Color(0xFF18181B),
+    outline = Color(0x33FFFFFF),
+    outlineVariant = Color(0x1AFFFFFF),
+    error = Color(0xFFFF6B6B),
 )
 
 
@@ -186,12 +197,13 @@ private val DarkColors = darkColorScheme(
 @Serializable private data class VideosRoute(val userId: Int? = null)
 
 /** Нижние вкладки — как на сайте. */
+/** Иконки — те же файлы, что в нижней панели сайта (client/public/icons). */
 private enum class Tab(val title: String, val icon: String) {
-    Feed("Лента", "▤"),
-    Anime("Аниме", "◉"),
-    Messenger("Мессенджер", "✉"),
-    Music("Музыка", "♪"),
-    Services("Сервисы", "▦"),
+    Feed("Лента", "feed"),
+    Anime("Аниме", "manga"),
+    Messenger("Мессенджер", "chat"),
+    Music("Музыка", "music"),
+    Services("Сервисы", "menu"),
 }
 
 @Composable
@@ -284,6 +296,7 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
             photos = { nav.navigate(PhotosRoute(it)) },
             videos = { nav.navigate(VideosRoute(it)) },
             animeLists = { nav.navigate(AnimeListsRoute(it)) },
+            newPost = { nav.navigate(CreatePostRoute) },
         )
     }
     // Push: токен телефона — серверу; нажатое уведомление — на нужный экран
@@ -571,20 +584,44 @@ private fun MainTabs(
         }
         // Что играет — над вкладками, как плеер внизу сайта
         MiniPlayer()
-        NavigationBar {
+        SiteTabBar(tab, unread) { tab = it }
+    }
+}
+
+/** Нижняя панель как на сайте: белая, скруглённые верхние углы, иконки сайта; неактивные — серые. */
+@Composable
+private fun SiteTabBar(selected: Tab, unread: Int, onSelect: (Tab) -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        shadowElevation = 6.dp,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().height(56.dp)) {
             Tab.entries.forEach { t ->
-                NavigationBarItem(
-                    selected = tab == t,
-                    onClick = { tab = t },
-                    icon = {
+                val active = t == selected
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().clickable(
+                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        indication = null,
+                    ) { onSelect(t) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Box {
+                        SiteIcon(t.icon, 24.dp, muted = !active)
                         if (t == Tab.Messenger && unread > 0) {
-                            BadgedBox(badge = { Badge { Text(if (unread > 99) "99+" else unread.toString()) } }) { Text(t.icon, fontSize = 20.sp) }
-                        } else {
-                            Text(t.icon, fontSize = 20.sp)
+                            Badge(Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-4).dp)) { Text(if (unread > 99) "99+" else unread.toString()) }
                         }
-                    },
-                    label = { Text(t.title, fontSize = 11.sp, maxLines = 1) },
-                )
+                    }
+                    Text(
+                        t.title,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        color = if (active) MaterialTheme.colorScheme.primary else Color(0xFF8A8A8A),
+                        modifier = Modifier.padding(top = 3.dp),
+                    )
+                }
             }
         }
     }

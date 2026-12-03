@@ -154,7 +154,7 @@ private fun Centered(text: String, modifier: Modifier = Modifier) =
     }
 
 @Composable
-private fun BackButton(onBack: () -> Unit) = IconButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
+private fun BackButton(onBack: () -> Unit) = IconButton(onClick = onBack) { BackArrow() }
 
 // ---------- Главная аниме (вкладка) ----------
 
@@ -178,7 +178,7 @@ fun AnimeScreen(
                 title = { Text("Аниме", fontWeight = FontWeight.Bold) },
                 actions = {
                     TextButton(onClick = onLists) { Text("Мои списки") }
-                    IconButton(onClick = { onCatalog(CatalogFilter()) }) { Text("⌕", fontSize = 24.sp) }
+                    IconButton(onClick = { onCatalog(CatalogFilter()) }) { SiteIcon("search") }
                 },
             )
         },
@@ -190,7 +190,8 @@ fun AnimeScreen(
                     onClick = { onCatalog(CatalogFilter()) },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
                     shape = RoundedCornerShape(12.dp),
-                ) { Text("⌕  Поиск по каталогу", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                ) { SiteIcon("search", 20.dp)
+                    Text("  Поиск по каталогу", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             when {
                 s.loading -> item { Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
@@ -465,8 +466,8 @@ fun ReleaseScreen(id: Int, onBack: () -> Unit, onWatch: (releaseId: Int, episode
                             Text(
                                 when {
                                     episodes.isEmpty() -> "Серий пока нет"
-                                    resume != null -> "▶  Продолжить с эпизода ${resume.number}"
-                                    else -> "▶  Смотреть"
+                                    resume != null -> "Продолжить с эпизода ${resume.number}"
+                                    else -> "Смотреть"
                                 },
                             )
                         }
@@ -539,7 +540,7 @@ fun ReleaseScreen(id: Int, onBack: () -> Unit, onWatch: (releaseId: Int, episode
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    if (s.playback) Text("▶", color = MaterialTheme.colorScheme.primary)
+                    if (s.playback) LineIcon(LineIcons.Play, 18.dp, tint = MaterialTheme.colorScheme.primary)
                 }
             }
             if (rel.similar.isNotEmpty()) {

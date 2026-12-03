@@ -83,7 +83,7 @@ private fun parseSeconds(text: String): Double? {
 }
 
 @Composable
-private fun Back(onBack: () -> Unit) = IconButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
+private fun Back(onBack: () -> Unit) = IconButton(onClick = onBack) { BackArrow() }
 
 @Composable
 private fun Choice(label: String, value: String, options: List<Pair<String, String>>, onPick: (String) -> Unit) {
@@ -139,7 +139,7 @@ private fun ReleasesTab(onRelease: (Int?) -> Unit) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(search, { search = it }, placeholder = { Text("Поиск релизов") }, singleLine = true, modifier = Modifier.weight(1f))
-                Button(onClick = { onRelease(null) }, modifier = Modifier.padding(start = 8.dp)) { Text("＋ Релиз") }
+                Button(onClick = { onRelease(null) }, modifier = Modifier.padding(start = 8.dp)) { Text("Релиз") }
             }
         }
         val l = list
@@ -221,7 +221,7 @@ private fun ScheduleTab() {
         )
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
-        item { Button(onClick = { adding = true }) { Text("＋ Запланировать серию") } }
+        item { Button(onClick = { adding = true }) { Text("Запланировать серию") } }
         val l = list
         when {
             l == null -> item { CircularProgressIndicator(Modifier.padding(24.dp)) }
@@ -414,7 +414,7 @@ private fun ImageSlot(label: String, picked: PickedMedia?, current: String?, rat
             contentAlignment = Alignment.Center,
         ) {
             val model: Any? = picked?.preview ?: animeImage(current)
-            if (model != null) AsyncImage(model, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Text("＋", fontSize = 24.sp)
+            if (model != null) AsyncImage(model, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else LineIcon(LineIcons.Plus)
         }
         Text(label + if (picked != null) " ✓" else "", fontSize = 12.sp)
     }
@@ -451,7 +451,7 @@ private fun EpisodesSection(releaseId: Int, releaseTitle: String) {
     }
     Text("Серии · ${list?.size ?: 0}", fontWeight = FontWeight.Bold, fontSize = 17.sp)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = { creating = true }) { Text("＋ Серия") }
+        Button(onClick = { creating = true }) { Text("Серия") }
         OutlinedButton(enabled = !detecting && !list.isNullOrEmpty(), onClick = {
             detecting = true
             scope.launch {
@@ -476,7 +476,7 @@ private fun EpisodesSection(releaseId: Int, releaseTitle: String) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Text("✎")
+            LineIcon(LineIcons.Edit, 18.dp)
         }
     }
     HorizontalDivider(Modifier.padding(vertical = 8.dp))
@@ -620,11 +620,11 @@ private fun WatchLinksEditor(releaseId: Int, releaseTitle: String, initial: List
                 OutlinedTextField(t, { links[i] = it to u }, label = { Text("Площадка") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(u, { links[i] = t to it }, label = { Text("Ссылка") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             }
-            IconButton(onClick = { links.removeAt(i) }) { Text("✕") }
+            IconButton(onClick = { links.removeAt(i) }) { LineIcon(LineIcons.Close, 20.dp) }
         }
     }
     Row {
-        TextButton(onClick = { links.add("" to "") }) { Text("＋ Ссылка") }
+        TextButton(onClick = { links.add("" to "") }) { Text("Ссылка") }
         TextButton(onClick = {
             scope.launch {
                 val input = links.filter { it.first.isNotBlank() && it.second.isNotBlank() }.map { AnimeWatchLinkInput(it.first.trim(), it.second.trim()) }

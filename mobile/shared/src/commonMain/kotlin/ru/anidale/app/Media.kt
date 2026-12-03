@@ -55,7 +55,7 @@ private fun FullScreen(onClose: () -> Unit, content: @Composable BoxScope.() -> 
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             content()
             IconButton(onClick = onClose, modifier = Modifier.safeDrawingPadding().padding(8.dp).align(Alignment.TopStart)) {
-                Text("✕", color = Color.White, fontSize = 22.sp)
+                LineIcon(LineIcons.Close, 24.dp, tint = Color.White)
             }
         }
     }
@@ -141,7 +141,7 @@ fun AudioViewer(name: String, url: String, onClose: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().pointerInput(Unit) { detectTapGestures { } },
             ) {
                 androidx.compose.foundation.layout.Column(Modifier.navigationBarsPadding().padding(16.dp)) {
-                    Text("♪ $name", color = Color.White, fontSize = 15.sp, maxLines = 1)
+                    Text(name, color = Color.White, fontSize = 15.sp, maxLines = 1)
                     VideoPlayer(url, Modifier.fillMaxWidth().height(150.dp), audioOnly = true)
                 }
             }
