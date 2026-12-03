@@ -188,12 +188,17 @@ fun CreatePostScreen(
                     if (!busy) IconButton(onClick = { myVideos.remove(v) }) { LineIcon(LineIcons.Close, 20.dp) }
                 }
             }
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = pick, enabled = !busy && media.size < MAX_ATTACHMENTS) { Text("Фото или видео") }
-                OutlinedButton(onClick = { withPoll = !withPoll }, enabled = !busy) { Text(if (withPoll) "Убрать опрос" else "Опрос") }
-                OutlinedButton(onClick = { pickTracks = true }, enabled = !busy) { Text("Из моей музыки") }
-                OutlinedButton(onClick = pickAudio, enabled = !busy) { Text("Загрузить аудио") }
-                OutlinedButton(onClick = { pickVideos = true }, enabled = !busy) { Text("Из моих видео") }
+            // Вложения — иконками сайта: фото и видео, опрос, своя музыка, загрузка аудио, свои видео
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                AttachButton(enabled = !busy && media.size < MAX_ATTACHMENTS, onClick = pick) { SiteIcon("add_photo", 26.dp, muted = busy) }
+                AttachButton(enabled = !busy, active = withPoll, onClick = { withPoll = !withPoll }) {
+                    LineIcon(LineIcons.Poll, 24.dp, tint = MaterialTheme.colorScheme.primary)
+                }
+                AttachButton(enabled = !busy, active = tracks.isNotEmpty(), onClick = { pickTracks = true }) { SiteIcon("music", 26.dp, muted = busy) }
+                AttachButton(enabled = !busy, active = audio.isNotEmpty(), onClick = pickAudio) {
+                    LineIcon(LineIcons.Upload, 24.dp, tint = MaterialTheme.colorScheme.primary)
+                }
+                AttachButton(enabled = !busy, active = myVideos.isNotEmpty(), onClick = { pickVideos = true }) { SiteIcon("video", 26.dp, muted = busy) }
             }
             if (media.any { !it.isVideo }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -300,4 +305,16 @@ private fun MyVideosSheet(meId: Int, chosen: Set<Int>, onClose: () -> Unit, onTo
         }
         TextButton(onClick = onClose, modifier = Modifier.align(Alignment.End).padding(end = 16.dp).navigationBarsPadding()) { Text("Готово") }
     }
+}
+
+
+/** Круглая кнопка-иконка вложения; active — подсвечена (опрос включён, что-то выбрано). */
+@Composable
+private fun AttachButton(enabled: Boolean, active: Boolean = false, onClick: () -> Unit, icon: @Composable () -> Unit) {
+    Box(
+        Modifier.size(46.dp).clip(CircleShape)
+            .background(if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { icon() }
 }

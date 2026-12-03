@@ -89,6 +89,7 @@ object LineIcons {
     val Wave = icon("wave", false, 1.8f, "M3 12h2.5l2-6 3 12 2.5-9 2 6H21")
     val Clock = icon("clock", false, 1.8f, circle(12f, 12f, 8.5f), "M12 7v5.5l3.5 2")
     val Disc = icon("disc", false, 1.8f, circle(12f, 12f, 9f), circle(12f, 12f, 2.5f))
+    val Poll = icon("poll", false, 2f, "M5 20V11M12 20V4M19 20v-7")
     val Back = icon("back", false, 2f, "M15 5l-7 7 7 7")
     val Lock = icon("lock", false, 1.8f, rect(5f, 11f, 14f, 9f, 2f), "M8 11V8a4 4 0 0 1 8 0v3")
     val Pin = icon("pin", false, 1.8f, "M9 4h6l-1 6 3 3H7l3-3z", "M12 13v7")

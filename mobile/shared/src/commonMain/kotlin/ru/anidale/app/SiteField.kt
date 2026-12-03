@@ -22,8 +22,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 
 /**
- * Поле ввода как на сайте (shared/ui/input): серая подложка без рамки, скругление 10,
- * в фокусе — тонкая рамка акцентного цвета. Параметры те же, что у OutlinedTextField.
+ * Поле ввода в стиле сайта (shared/ui/input): скругление 10, в фокусе — рамка акцентного цвета.
+ * Белое с тонкой рамкой, чтобы было видно и на сером фоне страниц, и в белых окнах. Параметры те же, что у OutlinedTextField.
  */
 @Composable
 fun SiteField(
@@ -54,7 +54,7 @@ fun SiteField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier.border(
-            BorderStroke(1.dp, if (isError) c.error else if (focused) c.primary else Color.Transparent),
+            BorderStroke(1.dp, if (isError) c.error else if (focused) c.primary else c.outlineVariant),
             shape,
         ),
         enabled = enabled,
@@ -75,10 +75,10 @@ fun SiteField(
         interactionSource = interaction,
         shape = shape,
         colors = TextFieldDefaults.colors(
-            focusedContainerColor = c.surfaceContainerHighest,
-            unfocusedContainerColor = c.surfaceContainerHighest,
-            disabledContainerColor = c.surfaceContainerHighest,
-            errorContainerColor = c.surfaceContainerHighest,
+            focusedContainerColor = c.surfaceContainerLowest,
+            unfocusedContainerColor = c.surfaceContainerLowest,
+            disabledContainerColor = c.surfaceContainerLowest,
+            errorContainerColor = c.surfaceContainerLowest,
             focusedIndicatorColor = Color.Transparent,
             unfocusedIndicatorColor = Color.Transparent,
             disabledIndicatorColor = Color.Transparent,
