@@ -10,7 +10,7 @@
   --page-width: min(1000px, 100% - 32px);
   --wide-width: min(1240px, 94vw);
   /* Место под панель вкладок внизу экрана: контент и нижние панели — над ней */
-  --dock-space: calc(56px + env(safe-area-inset-bottom));
+  --dock-space: calc(80px + env(safe-area-inset-bottom));
 }
 
 @media (max-width: 600px) {

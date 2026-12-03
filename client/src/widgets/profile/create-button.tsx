@@ -1,54 +1,34 @@
-import { useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
 
-import { AddStory } from '@/features/stories'
-import { ContextMenu, ContextMenuItem } from '@/shared/ui/context-menu'
+import { useCreateSheet } from '@/features/header'
+import { assetUrl } from '@/shared/config'
 
 import cl from './create-button.module.css'
 
-interface Props {
-  /** Открыть окно «Новый пост». */
-  onPost: () => void
-  /** Открыть окно «Новое видео»; нет — загрузка видео выключена, пункта в меню нет. */
-  onVideo?: () => void
-  /** Перейти на полную вкладку профиля (2 — музыка, 3 — видео, 4 — фото): там есть добавление. */
-  onOpenTab: (layout: number) => void
-}
+/**
+ * Плавающая кнопка «Создать» на своей странице, как в приложении: открывает меню «Создать».
+ * Прячется при прокрутке вниз и появляется при прокрутке вверх.
+ */
+export const CreateButton = () => {
+  const show = useCreateSheet((s) => s.show)
+  const [visible, setVisible] = useState(true)
 
-/** Кнопка «Создать» с меню: пост, история, фото, видео, музыка. Показывается только на своём профиле. */
-export const CreateButton = ({ onPost, onVideo, onOpenTab }: Props) => {
-  const navigate = useNavigate()
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
-  // Окно выбора файла для истории открывается из пункта меню
-  const openStoryPicker = useRef<(() => void) | null>(null)
-
-  const items: ContextMenuItem[] = [
-    { label: 'Пост', svg: '/icons/note.svg', onClick: onPost },
-    { label: 'История', svg: '/icons/arts.svg', onClick: () => openStoryPicker.current?.() },
-    { label: 'Статья', svg: '/icons/edit.svg', onClick: () => navigate('/article/new') },
-    { label: 'Фото', svg: '/icons/add_photo.svg', onClick: () => onOpenTab(4) },
-    ...(onVideo ? [{ label: 'Видео', svg: '/icons/video.svg', onClick: onVideo }] : []),
-    { label: 'Музыка', svg: '/icons/music.svg', onClick: () => onOpenTab(2) },
-  ]
+  useEffect(() => {
+    let last = window.scrollY
+    const onScroll = () => {
+      const y = window.scrollY
+      if (Math.abs(y - last) < 6) return
+      setVisible(y < last || y < 80)
+      last = y
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
 
   return (
-    <>
-      <AddStory openRef={openStoryPicker} />
-      <button
-        type='button'
-        className={`playground ${cl.button}`}
-        aria-haspopup='menu'
-        aria-expanded={menu !== null}
-        onClick={(e) => {
-          const rect = e.currentTarget.getBoundingClientRect()
-          setMenu({ x: rect.left + rect.width / 2 - 100, y: rect.bottom + 4 })
-        }}
-      >
-        <span className={cl.plus}>＋</span>
-        Создать
-        <span className={cl.arrow}>⌄</span>
-      </button>
-      {menu && <ContextMenu x={menu.x} y={menu.y} items={items} onClose={() => setMenu(null)} />}
-    </>
+    <button type='button' className={`playground ${cl.button}`} data-hidden={!visible || undefined} onClick={show} aria-haspopup='dialog'>
+      <img src={assetUrl('icons/plus.svg')} alt='' />
+      Создать
+    </button>
   )
 }

@@ -4,6 +4,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { useRefreshStore } from '@/entities/session'
 import { useMessagesStore } from '@/features/messages'
 import { assetUrl } from '@/shared/config'
+import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
 import { useDarkModeStore } from '@/shared/lib/theme'
 
 import cl from './bottom-nav.module.css'
@@ -32,6 +33,8 @@ export const BottomNav = () => {
   const unread = useMessagesStore((s) => s.conversations.reduce((sum, c) => sum + (c.muted ? 0 : c.unread), 0))
   const [sheet, setSheet] = useState(false)
   const { pathname } = useLocation()
+  const avatar = useSrcAvatar(refreshData.avatar || '')
+  const profileLink = `/profile/${refreshData.id}`
   const signedIn = (refreshData.id ?? 0) > 0
 
   // Переход на другую страницу закрывает шторку
@@ -50,7 +53,7 @@ export const BottomNav = () => {
     ? [
         { link: '/feed', text: 'Лента', icon: 'feed.svg' },
         { link: '/anime', text: 'Аниме', icon: 'manga.svg' },
-        { link: '/messages', text: 'Мессенджер', icon: 'chat.svg', badge: unread },
+        { link: '/messages', text: 'Сообщения', icon: 'chat.svg', badge: unread },
         { link: '/music', text: 'Музыка', icon: 'music.svg' },
       ]
     : [
@@ -61,11 +64,11 @@ export const BottomNav = () => {
 
   const services: NavItem[] = signedIn
     ? [
-        { link: `/profile/${refreshData.id}`, text: 'Профиль', icon: 'profile.svg' },
         { link: '/friends', text: 'Друзья', icon: 'friends.svg' },
         { link: '/communities', text: 'Сообщества', icon: 'groups.svg' },
-        { link: '/bookmarks', text: 'Закладки', icon: 'note.svg' },
-        ...(refreshData.isAdmin ? [{ link: '/admin/anime', text: 'Админка', icon: 'edit.svg' }] : []),
+        { link: '/bookmarks', text: 'Закладки', icon: 'bookmark.svg' },
+        { link: '/article/new', text: 'Статья', icon: 'arts.svg' },
+        ...(refreshData.isAdmin ? [{ link: '/admin/anime', text: 'Админка', icon: 'select.svg' }] : []),
         { link: '/settings', text: 'Настройки', icon: 'settings.svg' },
         { onClick: setTheme, text: 'Тёмный режим', icon: 'turn.svg' },
         { link: '/signout', text: 'Выйти', icon: 'logout.svg' },
@@ -126,6 +129,7 @@ export const BottomNav = () => {
             to={item.link ?? '/'}
             className={`${cl.tab} ${isActive(pathname, item.link) ? cl.active : ''}`}
             aria-current={isActive(pathname, item.link) ? 'page' : undefined}
+            title={item.text}
           >
             <span className={cl.tabIcon}>
               <img src={assetUrl('icons/' + item.icon)} alt='' />
@@ -140,12 +144,26 @@ export const BottomNav = () => {
           aria-expanded={sheet}
           aria-controls='services-sheet'
           onClick={() => setSheet((value) => !value)}
+          title='Сервисы'
         >
           <span className={cl.tabIcon}>
             <img src={assetUrl('icons/menu.svg')} alt='' />
           </span>
           <span className={cl.tabText}>Сервисы</span>
         </button>
+        {signedIn && (
+          <Link
+            to={profileLink}
+            className={`${cl.tab} ${isActive(pathname, profileLink) ? cl.active : ''}`}
+            aria-current={isActive(pathname, profileLink) ? 'page' : undefined}
+            title='Профиль'
+          >
+            <span className={cl.avatar}>
+              <img src={avatar} alt='' />
+            </span>
+            <span className={cl.tabText}>Профиль</span>
+          </Link>
+        )}
       </nav>
     </>
   )

@@ -1,11 +1,12 @@
 import { useMutation, useQuery } from '@apollo/client'
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import { useRefreshStore } from '@/entities/session'
 import { ProfileMusicList } from '@/features/music'
 import { PostDialog } from '@/features/profile'
 import type { WallKind } from '@/features/profile'
+import { usePollDraft } from '@/features/poll'
 import { useStoriesStore } from '@/features/stories'
 import { VideoUploadDialog } from '@/features/video-upload'
 import { assetUrl } from '@/shared/config'
@@ -196,6 +197,24 @@ export const ArtWork = () => {
     setVideoDialog(false)
   }, [id])
 
+  // Пункт меню «Создать» (шапка, плавающая кнопка) приходит сюда как ?create=post|poll|photo|video
+  const [searchParams, setSearchParams] = useSearchParams()
+  const createAction = searchParams.get('create')
+  useEffect(() => {
+    if (!createAction || !isOwn) return
+    if (createAction === 'post' || createAction === 'poll') {
+      if (createAction === 'poll') usePollDraft.setState({ open: true })
+      isLayout(1)
+      setComposerOpen(true)
+    } else if (createAction === 'photo') {
+      isLayout(4)
+    } else if (createAction === 'video') {
+      if (videoUpload) setVideoDialog(true)
+      else isLayout(3)
+    }
+    setSearchParams({}, { replace: true })
+  }, [createAction, isOwn, videoUpload, setSearchParams])
+
   return (
     <>
       <div className={`playground ${cl.card}`}>
@@ -333,13 +352,6 @@ export const ArtWork = () => {
             {layout === 1 && (
               <>
                 <MediaPreview id={id} onShowAll={isLayout} />
-                {isOwn && (
-                  <CreateButton
-                    onPost={() => setComposerOpen(true)}
-                    onVideo={videoUpload ? () => setVideoDialog(true) : undefined}
-                    onOpenTab={isLayout}
-                  />
-                )}
                 <WallTabs
                   isOwn={isOwn}
                   kind={wallKind}
@@ -389,6 +401,7 @@ export const ArtWork = () => {
           }}
         />
       )}
+      {isOwn && !restricted && <CreateButton />}
       {isOwn && composerOpen && <PostDialog onClose={() => setComposerOpen(false)} />}
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menuItems} onClose={() => setMenu(null)} />}
     </>

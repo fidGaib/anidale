@@ -3,7 +3,7 @@ import React, { Suspense } from 'react'
 import { BrowserRouter } from 'react-router-dom'
 import { ThemeProvider } from 'styled-components'
 
-import { BottomNav } from '@/features/header'
+import { BottomNav, CreateSheet } from '@/features/header'
 import { MessagesBridge } from '@/features/messages'
 import { GlobalPlayer } from '@/features/music'
 import { NotificationsBridge } from '@/features/notifications'
@@ -39,6 +39,7 @@ export const withRouter = (Component: () => React.ReactElement) =>
                 </Suspense>
                 <GlobalPlayer />
                 <BottomNav />
+                <CreateSheet />
                 <MessagesBridge />
                 <NotificationsBridge />
                 <PostModalHost />

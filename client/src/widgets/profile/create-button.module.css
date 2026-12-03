@@ -1,29 +1,52 @@
-.button {
+/* Плавающая «Создать» над нижним меню, той же ширины */
+.button.button {
+  position: fixed;
+  left: 50%;
+  bottom: calc(80px + env(safe-area-inset-bottom));
+  z-index: 850;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  width: 100%;
-  margin-bottom: 10px;
-  padding: 12px;
-  border: 0;
-  border-radius: var(--playground-border);
+  width: min(460px, 100vw - 24px);
+  height: 50px;
+  border: 1px solid rgba(128, 128, 128, 0.22);
+  border-radius: 999px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.16);
   color: var(--color-text-main);
   font-family: var(--font-text-main);
-  font-size: 15px;
+  font-size: 17px;
+  font-weight: bold;
   cursor: pointer;
+  transform: translateX(-50%);
+  backdrop-filter: blur(14px);
+  transition:
+    transform 0.25s ease,
+    opacity 0.2s ease,
+    filter 0.15s ease;
 }
 
 .button:hover {
-  filter: brightness(1.12);
+  filter: brightness(1.08);
 }
 
-.plus {
-  font-size: 18px;
-  line-height: 1;
+.button:active {
+  transform: translateX(-50%) scale(0.97);
 }
 
-.arrow {
-  font-size: 16px;
-  line-height: 1;
+.button[data-hidden] {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 140%);
+}
+
+.button img {
+  width: 22px;
+  height: 22px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button {
+    transition: none;
+  }
 }
