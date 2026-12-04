@@ -43,7 +43,9 @@ export const AddStory = ({ children, openRef, communityId }: Props) => {
         <Suspense fallback={null}>
           <StoryEditor
             onClose={() => setOpen(false)}
-            onPublish={(image) => create(image, undefined, communityId)}
+            onPublish={async (image) =>
+              (await create(image, undefined, communityId)) || useStoriesStore.getState().error || false
+            }
             publishing={uploading}
           />
         </Suspense>

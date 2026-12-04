@@ -25,8 +25,8 @@ import { TOOLS, Tool, ToolPanel } from './tools'
 
 interface Props {
   onClose: () => void
-  /** Публикует готовую картинку; true — получилось. */
-  onPublish: (image: File) => Promise<boolean>
+  /** Публикует готовую картинку; true — получилось, строка — текст ошибки. */
+  onPublish: (image: File) => Promise<boolean | string>
   publishing: boolean
 }
 
@@ -159,8 +159,9 @@ export const StoryEditor = ({ onClose, onPublish, publishing }: Props) => {
     setError('')
     try {
       const image = await exportStory({ photo, bg, filter, items, strokes, selectedId: null })
-      if (await onPublish(image)) onClose()
-      else setError('Не удалось опубликовать историю')
+      const result = await onPublish(image)
+      if (result === true) onClose()
+      else setError(typeof result === 'string' && result ? result : 'Не удалось опубликовать историю')
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Не удалось опубликовать историю')
     }
