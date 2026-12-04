@@ -1,5 +1,6 @@
 import { Suspense, lazy, useState } from 'react'
 
+import { CreateButton } from '@/features/header'
 import { StoriesRow } from '@/features/stories'
 import { assetUrl } from '@/shared/config'
 import Posts from '@/widgets/post'
@@ -57,6 +58,7 @@ export const MeshBlockFeed = () => {
       <div className={cl.sideOnly}>
         <FeedAnimeSide />
       </div>
+      <CreateButton />
     </div>
   )
 }

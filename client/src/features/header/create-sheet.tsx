@@ -70,14 +70,3 @@ export const CreateSheet = () => {
   )
 }
 
-/** Плюсик рядом с логотипом — открывает «Создать». */
-export const CreatePlus = () => {
-  const show = useCreateSheet((s) => s.show)
-  const signedIn = useRefreshStore((s) => (s.refreshData.id ?? 0) > 0)
-  if (!signedIn) return null
-  return (
-    <button type='button' className={cl.plus} onClick={show} title='Создать' aria-label='Создать'>
-      <img src={assetUrl('icons/plus.svg')} alt='' />
-    </button>
-  )
-}
