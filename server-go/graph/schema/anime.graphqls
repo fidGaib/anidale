@@ -16,12 +16,18 @@ type AnimeRelease {
   ageRating: String!
   "ongoing, completed или announced"
   status: String!
-  "Путь постера в хранилище без расширения"
+  "Путь постера в хранилище без расширения или внешняя ссылка источника"
   poster: String!
-  "Путь кадра-превью в хранилище без расширения"
+  "Путь кадра-превью в хранилище без расширения или внешняя ссылка источника"
   preview: String!
   "Название франшизы; пустая строка — без франшизы"
   franchise: String!
+  "Оценка из источника по 10-балльной шкале; 0 — нет данных"
+  score: Float!
+  "Источник метаданных: Shikimori, AniList…; пустая строка — заполнено вручную"
+  source: String!
+  "Ссылка на страницу релиза в источнике; пустая строка — нет"
+  sourceUrl: String!
   isPublished: Boolean!
   createdAt: Date!
   updatedAt: Date!

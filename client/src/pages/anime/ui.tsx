@@ -62,7 +62,9 @@ const episodeImage = (episode: AnimeEpisodeFieldsFragment) =>
   imageUrl(episode.preview || episode.release.preview || episode.release.poster, 960)
 
 const releaseMeta = (release: AnimeReleaseCardFragment) =>
-  [release.year, release.season, release.type, release.ageRating].filter(Boolean).join(' • ')
+  [release.year, release.season, release.type, release.ageRating, release.score > 0 ? `★ ${release.score.toFixed(1)}` : '']
+    .filter(Boolean)
+    .join(' • ')
 
 const genreList = (release: AnimeReleaseCardFragment, limit = 3) =>
   release.genres

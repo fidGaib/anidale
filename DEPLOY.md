@@ -106,6 +106,11 @@ React при загрузке заменяет карточку своим ин�
 
 Роль администратора (каталог аниме, жалобы): `anidale admin <почта или логин>`.
 
+Каталог можно заполнить метаданными Shikimori/AniList:
+`anidale anime import --season 2026-fall --limit 20 --dry-run`, затем тем же без `--dry-run`.
+Постеры хранятся внешними ссылками (CSP nginx уже разрешает shikimori.one и anilist.co), серии не создаются,
+а повторный запуск обновляет те же релизы по ключу `mal:<id>` / `anilist:<id>`.
+
 ## 5. nginx
 
 Возьмите `nginx/anidale.prod.conf` (домен `anidale.ru`, пути `/srv/anidale`; сертификат — раздел 0).

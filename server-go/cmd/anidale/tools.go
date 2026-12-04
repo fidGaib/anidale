@@ -3,6 +3,7 @@ package main
 // Служебные команды сервера (вместо скриптов прежнего Node-сервера):
 //
 //	anidale admin <почта или логин>   выдать роль администратора
+//	anidale anime import [флаги]       заполнить каталог метаданными Shikimori/AniList (см. anime_import.go)
 //	anidale backup                     pg_dump базы и архив хранилища (BACKUP_DIR, BACKUP_KEEP_DAYS, BACKUP_DB_ONLY, PG_DUMP)
 //	anidale storage report             место по папкам хранилища; код 1, если больше STORAGE_WARN_GB (20)
 //	anidale storage prune [--apply]    видео и каталоги HLS, на которые не ссылается база (старше PRUNE_HOURS, 24 ч)
@@ -347,6 +348,11 @@ func runTool(ctx context.Context, pool *pgxpool.Pool, cfg *config.Config, args [
 	switch args[0] {
 	case "admin":
 		return true, grantAdmin(ctx, pool, strings.Join(args[1:], " "))
+	case "anime":
+		if len(args) > 1 && args[1] == "import" {
+			return true, animeImport(ctx, pool, args[2:])
+		}
+		return true, errors.New("использование: anidale anime import [--source shikimori|anilist] [--season 2026-fall] [--limit 20] [--dry-run] [--draft] [--no-schedule]")
 	case "backup":
 		return true, backup(cfg)
 	case "storage":

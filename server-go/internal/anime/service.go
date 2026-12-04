@@ -702,7 +702,7 @@ func (s *Service) SaveRelease(ctx context.Context, in ReleaseInput) (*Release, e
 		if err != nil {
 			return err
 		}
-		return s.setGenres(ctx, q, saved.ID, in.Genres)
+		return setGenres(ctx, q, saved.ID, in.Genres)
 	})
 	if err != nil {
 		discard()
@@ -724,7 +724,7 @@ func (s *Service) SaveRelease(ctx context.Context, in ReleaseInput) (*Release, e
 }
 
 // setGenres связывает релиз с жанрами по названиям. Регистр не важен: «Экшен» и «экшен» — один жанр.
-func (s *Service) setGenres(ctx context.Context, q *animedb.Queries, releaseID int, names []string) error {
+func setGenres(ctx context.Context, q *animedb.Queries, releaseID int, names []string) error {
 	if err := q.ClearReleaseGenres(ctx, releaseID); err != nil {
 		return err
 	}

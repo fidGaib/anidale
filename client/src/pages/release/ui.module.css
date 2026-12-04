@@ -127,6 +127,12 @@
   font-weight: 700;
 }
 
+.meta .score {
+  background: rgba(212, 160, 23, 0.16);
+  color: #c9971f;
+  font-weight: 700;
+}
+
 .genres {
   display: flex;
   flex-wrap: wrap;
@@ -222,6 +228,18 @@
   color: var(--muted);
   font-size: 15px;
   line-height: 1.65;
+  white-space: pre-line;
+}
+
+.source {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.source a {
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .next {

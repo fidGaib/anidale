@@ -62,6 +62,9 @@ ORDER BY r.franchise;
 -- name: Release :one
 SELECT * FROM "AnimeRelease" WHERE id = $1;
 
+-- name: ReleaseBySourceID :one
+SELECT * FROM "AnimeRelease" WHERE "sourceId" = $1 LIMIT 1;
+
 -- name: ReleaseEpisodes :many
 SELECT * FROM "AnimeEpisode" WHERE "releaseId" = $1 ORDER BY number DESC;
 
@@ -178,6 +181,28 @@ UPDATE "AnimeRelease" SET
   status = sqlc.arg(status), franchise = sqlc.arg(franchise), "isPublished" = sqlc.arg(is_published),
   poster = COALESCE(sqlc.narg(poster), poster), preview = COALESCE(sqlc.narg(preview), preview),
   "updatedAt" = sqlc.arg(updated_at)
+WHERE id = sqlc.arg(id)
+RETURNING *;
+
+-- Импорт из внешнего каталога: источник, ссылка и оценка пишутся только здесь,
+-- чтобы правка релиза в админке их не затирала.
+-- name: InsertImportedRelease :one
+INSERT INTO "AnimeRelease" (title, "originalTitle", description, year, season, type, "ageRating", status,
+                            franchise, "isPublished", poster, preview, score, source, "sourceId", "sourceUrl",
+                            "updatedAt")
+VALUES (sqlc.arg(title), sqlc.arg(original_title), sqlc.arg(description), sqlc.arg(year), sqlc.arg(season),
+        sqlc.arg(type), sqlc.arg(age_rating), sqlc.arg(status), sqlc.arg(franchise), sqlc.arg(is_published),
+        sqlc.arg(poster), sqlc.arg(preview), sqlc.arg(score), sqlc.arg(source), sqlc.arg(source_id),
+        sqlc.arg(source_url), sqlc.arg(updated_at))
+RETURNING *;
+
+-- name: UpdateImportedRelease :one
+UPDATE "AnimeRelease" SET
+  title = sqlc.arg(title), "originalTitle" = sqlc.arg(original_title), description = sqlc.arg(description),
+  year = sqlc.arg(year), season = sqlc.arg(season), type = sqlc.arg(type), "ageRating" = sqlc.arg(age_rating),
+  status = sqlc.arg(status), franchise = sqlc.arg(franchise), "isPublished" = sqlc.arg(is_published),
+  poster = sqlc.arg(poster), preview = sqlc.arg(preview), score = sqlc.arg(score), source = sqlc.arg(source),
+  "sourceId" = sqlc.arg(source_id), "sourceUrl" = sqlc.arg(source_url), "updatedAt" = sqlc.arg(updated_at)
 WHERE id = sqlc.arg(id)
 RETURNING *;
 

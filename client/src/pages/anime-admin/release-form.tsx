@@ -97,6 +97,18 @@ export const ReleaseForm = ({ release, onClose, onSaved }: Props) => {
       }
     >
       <form id='anime-release-form' className={cl.form} onSubmit={submit}>
+        {release?.source && (
+          <Hint>
+            Метаданные: {release.sourceUrl ? (
+              <a href={release.sourceUrl} target='_blank' rel='noopener noreferrer'>
+                {release.source}
+              </a>
+            ) : (
+              release.source
+            )}
+            {release.score > 0 ? ` · ★ ${release.score.toFixed(1)}` : ''}. Источник и оценку обновляет импорт, форма их не меняет.
+          </Hint>
+        )}
         <Field label='Название' value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={200} />
         <Field
           label='Оригинальное название'

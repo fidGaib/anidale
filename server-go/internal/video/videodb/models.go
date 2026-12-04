@@ -68,6 +68,10 @@ type AnimeRelease struct {
 	IsPublished   bool
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
+	Score         float64
+	Source        string
+	SourceId      string
+	SourceUrl     string
 }
 
 type AnimeReleaseGenre struct {
@@ -435,6 +439,14 @@ type PostView struct {
 	Date   time.Time
 	PostId int
 	UserId int
+}
+
+type PushToken struct {
+	Token     string
+	UserId    int
+	Platform  string
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 type RateLimit struct {

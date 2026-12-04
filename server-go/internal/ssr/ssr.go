@@ -161,6 +161,10 @@ func (h *Handler) imageURL(stem string, width int) string {
 	if stem == "" {
 		return ""
 	}
+	// Импортированные постеры лежат внешними ссылками — у них нет наших вариантов -480/-960.
+	if strings.Contains(stem, "://") {
+		return stem
+	}
 	return h.fileURL(fmt.Sprintf("%s-%d.webp", stem, width))
 }
 

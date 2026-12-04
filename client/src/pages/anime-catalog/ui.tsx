@@ -19,9 +19,10 @@ const STATUS_LABEL: Record<string, string> = {
   announced: 'Анонс',
 }
 
-/** Путь постера в хранилище: в базе он без расширения, на диске — webp. */
+/** Постер: путь в хранилище (без расширения) или внешняя ссылка источника. */
 
-const releaseMeta = (release: AnimeReleaseCardFragment) => `${release.year} • ${release.type} • ${release.ageRating}`
+const releaseMeta = (release: AnimeReleaseCardFragment) =>
+  `${release.year} • ${release.type} • ${release.ageRating}${release.score > 0 ? ` • ★ ${release.score.toFixed(1)}` : ''}`
 
 /** Каталог аниме: поиск по названию, фильтры по жанру, году и типу, сортировка. */
 export const AnimeCatalog = () => {

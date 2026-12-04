@@ -110,6 +110,9 @@ func (h *Handler) releaseCard(rel *anime.Release) *renderpb.ReleaseCard {
 	if rel.Year > 0 {
 		c.Facts = append(c.Facts, strconv.Itoa(rel.Year))
 	}
+	if rel.Score > 0 {
+		c.Facts = append(c.Facts, fmt.Sprintf("★ %.1f", rel.Score))
+	}
 	for _, f := range []string{rel.Season, rel.Type, rel.AgeRating, statusLabel[rel.Status]} {
 		if f != "" {
 			c.Facts = append(c.Facts, f)

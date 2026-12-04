@@ -28,3 +28,15 @@ describe('адреса картинок', () => {
     expect(thumbUrl('', 'posts/bb/medium')).toMatch(/medium-480\.webp$/)
   })
 })
+
+describe('внешние ссылки источника', () => {
+  it('imageUrl возвращает ссылку как есть, без вариантов ширины', () => {
+    const url = 'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/1.png'
+    expect(imageUrl(url)).toBe(url)
+    expect(imageUrl(url, 480)).toBe(url)
+  })
+
+  it('srcset для внешней ссылки пуст — браузер возьмёт src', () => {
+    expect(imageSrcSet('https://example.com/a.png')).toBe('')
+  })
+})

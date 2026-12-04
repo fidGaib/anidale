@@ -12,7 +12,7 @@ import (
 
 const adminReleases = `-- name: AdminReleases :many
 
-SELECT id, title, "originalTitle", description, year, season, type, "ageRating", status, poster, preview, franchise, "isPublished", "createdAt", "updatedAt" FROM "AnimeRelease"
+SELECT id, title, "originalTitle", description, year, season, type, "ageRating", status, poster, preview, franchise, "isPublished", "createdAt", "updatedAt", score, source, "sourceId", "sourceUrl" FROM "AnimeRelease"
 WHERE $1::text = '' OR title ILIKE '%' || $1::text || '%'
    OR "originalTitle" ILIKE '%' || $1::text || '%'
 ORDER BY "updatedAt" DESC, id DESC
@@ -51,6 +51,10 @@ func (q *Queries) AdminReleases(ctx context.Context, arg AdminReleasesParams) ([
 			&i.IsPublished,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Score,
+			&i.Source,
+			&i.SourceId,
+			&i.SourceUrl,
 		); err != nil {
 			return nil, err
 		}
@@ -63,7 +67,7 @@ func (q *Queries) AdminReleases(ctx context.Context, arg AdminReleasesParams) ([
 }
 
 const adminSchedule = `-- name: AdminSchedule :many
-SELECT s.id, s."releaseId", s."episodeNumber", s."airAt", s."createdAt", r.id, r.title, r."originalTitle", r.description, r.year, r.season, r.type, r."ageRating", r.status, r.poster, r.preview, r.franchise, r."isPublished", r."createdAt", r."updatedAt"
+SELECT s.id, s."releaseId", s."episodeNumber", s."airAt", s."createdAt", r.id, r.title, r."originalTitle", r.description, r.year, r.season, r.type, r."ageRating", r.status, r.poster, r.preview, r.franchise, r."isPublished", r."createdAt", r."updatedAt", r.score, r.source, r."sourceId", r."sourceUrl"
 FROM "AnimeScheduleEntry" s JOIN "AnimeRelease" r ON r.id = s."releaseId"
 ORDER BY s."airAt"
 LIMIT $1::int
@@ -104,6 +108,10 @@ func (q *Queries) AdminSchedule(ctx context.Context, take int) ([]AdminScheduleR
 			&i.AnimeRelease.IsPublished,
 			&i.AnimeRelease.CreatedAt,
 			&i.AnimeRelease.UpdatedAt,
+			&i.AnimeRelease.Score,
+			&i.AnimeRelease.Source,
+			&i.AnimeRelease.SourceId,
+			&i.AnimeRelease.SourceUrl,
 		); err != nil {
 			return nil, err
 		}
@@ -148,7 +156,7 @@ func (q *Queries) AllGenres(ctx context.Context) ([]AllGenresRow, error) {
 
 const catalog = `-- name: Catalog :many
 
-SELECT r.id, r.title, r."originalTitle", r.description, r.year, r.season, r.type, r."ageRating", r.status, r.poster, r.preview, r.franchise, r."isPublished", r."createdAt", r."updatedAt" FROM "AnimeRelease" r
+SELECT r.id, r.title, r."originalTitle", r.description, r.year, r.season, r.type, r."ageRating", r.status, r.poster, r.preview, r.franchise, r."isPublished", r."createdAt", r."updatedAt", r.score, r.source, r."sourceId", r."sourceUrl" FROM "AnimeRelease" r
 WHERE r."isPublished"
   AND ($1::text = '' OR r.franchise = $1::text)
   AND ($2::text = '' OR CASE WHEN $3::boolean THEN r.id = ANY($4::int[])
@@ -218,6 +226,10 @@ func (q *Queries) Catalog(ctx context.Context, arg CatalogParams) ([]AnimeReleas
 			&i.IsPublished,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Score,
+			&i.Source,
+			&i.SourceId,
+			&i.SourceUrl,
 		); err != nil {
 			return nil, err
 		}
@@ -304,7 +316,7 @@ func (q *Queries) ClearReleaseGenres(ctx context.Context, b int) error {
 
 const continueWatching = `-- name: ContinueWatching :many
 
-SELECT p.id, p."userId", p."releaseId", p."episodeId", p.position, p.duration, p.completed, p."createdAt", p."updatedAt", r.id, r.title, r."originalTitle", r.description, r.year, r.season, r.type, r."ageRating", r.status, r.poster, r.preview, r.franchise, r."isPublished", r."createdAt", r."updatedAt", e.id, e."releaseId", e.number, e.title, e.description, e.video, e.preview, e.duration, e."publishedAt", e."createdAt", e.transcode, e."videoAv1", e.hls, e."openingStart", e."openingEnd", e."endingStart", e."endingEnd"
+SELECT p.id, p."userId", p."releaseId", p."episodeId", p.position, p.duration, p.completed, p."createdAt", p."updatedAt", r.id, r.title, r."originalTitle", r.description, r.year, r.season, r.type, r."ageRating", r.status, r.poster, r.preview, r.franchise, r."isPublished", r."createdAt", r."updatedAt", r.score, r.source, r."sourceId", r."sourceUrl", e.id, e."releaseId", e.number, e.title, e.description, e.video, e.preview, e.duration, e."publishedAt", e."createdAt", e.transcode, e."videoAv1", e.hls, e."openingStart", e."openingEnd", e."endingStart", e."endingEnd"
 FROM "AnimeWatchProgress" p
 JOIN "AnimeRelease" r ON r.id = p."releaseId"
 JOIN "AnimeEpisode" e ON e.id = p."episodeId"
@@ -359,6 +371,10 @@ func (q *Queries) ContinueWatching(ctx context.Context, arg ContinueWatchingPara
 			&i.AnimeRelease.IsPublished,
 			&i.AnimeRelease.CreatedAt,
 			&i.AnimeRelease.UpdatedAt,
+			&i.AnimeRelease.Score,
+			&i.AnimeRelease.Source,
+			&i.AnimeRelease.SourceId,
+			&i.AnimeRelease.SourceUrl,
 			&i.AnimeEpisode.ID,
 			&i.AnimeEpisode.ReleaseId,
 			&i.AnimeEpisode.Number,
@@ -802,13 +818,91 @@ func (q *Queries) InsertGenre(ctx context.Context, name string) (int, error) {
 	return id, err
 }
 
+const insertImportedRelease = `-- name: InsertImportedRelease :one
+INSERT INTO "AnimeRelease" (title, "originalTitle", description, year, season, type, "ageRating", status,
+                            franchise, "isPublished", poster, preview, score, source, "sourceId", "sourceUrl",
+                            "updatedAt")
+VALUES ($1, $2, $3, $4, $5,
+        $6, $7, $8, $9, $10,
+        $11, $12, $13, $14, $15,
+        $16, $17)
+RETURNING id, title, "originalTitle", description, year, season, type, "ageRating", status, poster, preview, franchise, "isPublished", "createdAt", "updatedAt", score, source, "sourceId", "sourceUrl"
+`
+
+type InsertImportedReleaseParams struct {
+	Title         string
+	OriginalTitle string
+	Description   string
+	Year          int
+	Season        string
+	Type          string
+	AgeRating     string
+	Status        string
+	Franchise     string
+	IsPublished   bool
+	Poster        string
+	Preview       string
+	Score         float64
+	Source        string
+	SourceID      string
+	SourceUrl     string
+	UpdatedAt     time.Time
+}
+
+// Импорт из внешнего каталога: источник, ссылка и оценка пишутся только здесь,
+// чтобы правка релиза в админке их не затирала.
+func (q *Queries) InsertImportedRelease(ctx context.Context, arg InsertImportedReleaseParams) (AnimeRelease, error) {
+	row := q.db.QueryRow(ctx, insertImportedRelease,
+		arg.Title,
+		arg.OriginalTitle,
+		arg.Description,
+		arg.Year,
+		arg.Season,
+		arg.Type,
+		arg.AgeRating,
+		arg.Status,
+		arg.Franchise,
+		arg.IsPublished,
+		arg.Poster,
+		arg.Preview,
+		arg.Score,
+		arg.Source,
+		arg.SourceID,
+		arg.SourceUrl,
+		arg.UpdatedAt,
+	)
+	var i AnimeRelease
+	err := row.Scan(
+		&i.ID,
+		&i.Title,
+		&i.OriginalTitle,
+		&i.Description,
+		&i.Year,
+		&i.Season,
+		&i.Type,
+		&i.AgeRating,
+		&i.Status,
+		&i.Poster,
+		&i.Preview,
+		&i.Franchise,
+		&i.IsPublished,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Score,
+		&i.Source,
+		&i.SourceId,
+		&i.SourceUrl,
+	)
+	return i, err
+}
+
 const insertRelease = `-- name: InsertRelease :one
 INSERT INTO "AnimeRelease" (title, "originalTitle", description, year, season, type, "ageRating", status,
                             franchise, "isPublished", poster, preview, "updatedAt")
 VALUES ($1, $2, $3, $4, $5,
         $6, $7, $8, $9, $10,
         $11, $12, $13)
-RETURNING id, title, "originalTitle", description, year, season, type, "ageRating", status, poster, preview, franchise, "isPublished", "createdAt", "updatedAt"
+RETURNING id, title, "originalTitle", description, year, season, type, "ageRating", status, poster, preview, franchise, "isPublished", "createdAt", "updatedAt", score, source, "sourceId", "sourceUrl"
 `
 
 type InsertReleaseParams struct {
@@ -860,6 +954,10 @@ func (q *Queries) InsertRelease(ctx context.Context, arg InsertReleaseParams) (A
 		&i.IsPublished,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Score,
+		&i.Source,
+		&i.SourceId,
+		&i.SourceUrl,
 	)
 	return i, err
 }
@@ -888,7 +986,7 @@ func (q *Queries) InsertWatchLink(ctx context.Context, arg InsertWatchLinkParams
 
 const latestEpisodes = `-- name: LatestEpisodes :many
 
-SELECT e.id, e."releaseId", e.number, e.title, e.description, e.video, e.preview, e.duration, e."publishedAt", e."createdAt", e.transcode, e."videoAv1", e.hls, e."openingStart", e."openingEnd", e."endingStart", e."endingEnd", r.id, r.title, r."originalTitle", r.description, r.year, r.season, r.type, r."ageRating", r.status, r.poster, r.preview, r.franchise, r."isPublished", r."createdAt", r."updatedAt"
+SELECT e.id, e."releaseId", e.number, e.title, e.description, e.video, e.preview, e.duration, e."publishedAt", e."createdAt", e.transcode, e."videoAv1", e.hls, e."openingStart", e."openingEnd", e."endingStart", e."endingEnd", r.id, r.title, r."originalTitle", r.description, r.year, r.season, r.type, r."ageRating", r.status, r.poster, r.preview, r.franchise, r."isPublished", r."createdAt", r."updatedAt", r.score, r.source, r."sourceId", r."sourceUrl"
 FROM "AnimeEpisode" e JOIN "AnimeRelease" r ON r.id = e."releaseId"
 WHERE r."isPublished"
   AND (NOT $1::boolean OR (e.video <> '' AND e.preview <> ''))
@@ -949,6 +1047,10 @@ func (q *Queries) LatestEpisodes(ctx context.Context, arg LatestEpisodesParams) 
 			&i.AnimeRelease.IsPublished,
 			&i.AnimeRelease.CreatedAt,
 			&i.AnimeRelease.UpdatedAt,
+			&i.AnimeRelease.Score,
+			&i.AnimeRelease.Source,
+			&i.AnimeRelease.SourceId,
+			&i.AnimeRelease.SourceUrl,
 		); err != nil {
 			return nil, err
 		}
@@ -1116,7 +1218,7 @@ func (q *Queries) ReadyNeighbours(ctx context.Context, arg ReadyNeighboursParams
 
 const release = `-- name: Release :one
 
-SELECT id, title, "originalTitle", description, year, season, type, "ageRating", status, poster, preview, franchise, "isPublished", "createdAt", "updatedAt" FROM "AnimeRelease" WHERE id = $1
+SELECT id, title, "originalTitle", description, year, season, type, "ageRating", status, poster, preview, franchise, "isPublished", "createdAt", "updatedAt", score, source, "sourceId", "sourceUrl" FROM "AnimeRelease" WHERE id = $1
 `
 
 // ---------- Релиз ----------
@@ -1139,6 +1241,41 @@ func (q *Queries) Release(ctx context.Context, id int) (AnimeRelease, error) {
 		&i.IsPublished,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Score,
+		&i.Source,
+		&i.SourceId,
+		&i.SourceUrl,
+	)
+	return i, err
+}
+
+const releaseBySourceID = `-- name: ReleaseBySourceID :one
+SELECT id, title, "originalTitle", description, year, season, type, "ageRating", status, poster, preview, franchise, "isPublished", "createdAt", "updatedAt", score, source, "sourceId", "sourceUrl" FROM "AnimeRelease" WHERE "sourceId" = $1 LIMIT 1
+`
+
+func (q *Queries) ReleaseBySourceID(ctx context.Context, sourceid string) (AnimeRelease, error) {
+	row := q.db.QueryRow(ctx, releaseBySourceID, sourceid)
+	var i AnimeRelease
+	err := row.Scan(
+		&i.ID,
+		&i.Title,
+		&i.OriginalTitle,
+		&i.Description,
+		&i.Year,
+		&i.Season,
+		&i.Type,
+		&i.AgeRating,
+		&i.Status,
+		&i.Poster,
+		&i.Preview,
+		&i.Franchise,
+		&i.IsPublished,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Score,
+		&i.Source,
+		&i.SourceId,
+		&i.SourceUrl,
 	)
 	return i, err
 }
@@ -1454,7 +1591,7 @@ func (q *Queries) ReleaseWatchLinks(ctx context.Context, releaseid int) ([]Anime
 }
 
 const scheduleBetween = `-- name: ScheduleBetween :many
-SELECT s.id, s."releaseId", s."episodeNumber", s."airAt", s."createdAt", r.id, r.title, r."originalTitle", r.description, r.year, r.season, r.type, r."ageRating", r.status, r.poster, r.preview, r.franchise, r."isPublished", r."createdAt", r."updatedAt"
+SELECT s.id, s."releaseId", s."episodeNumber", s."airAt", s."createdAt", r.id, r.title, r."originalTitle", r.description, r.year, r.season, r.type, r."ageRating", r.status, r.poster, r.preview, r.franchise, r."isPublished", r."createdAt", r."updatedAt", r.score, r.source, r."sourceId", r."sourceUrl"
 FROM "AnimeScheduleEntry" s JOIN "AnimeRelease" r ON r.id = s."releaseId"
 WHERE r."isPublished" AND s."airAt" BETWEEN $1 AND $2
 ORDER BY s."airAt"
@@ -1500,6 +1637,10 @@ func (q *Queries) ScheduleBetween(ctx context.Context, arg ScheduleBetweenParams
 			&i.AnimeRelease.IsPublished,
 			&i.AnimeRelease.CreatedAt,
 			&i.AnimeRelease.UpdatedAt,
+			&i.AnimeRelease.Score,
+			&i.AnimeRelease.Source,
+			&i.AnimeRelease.SourceId,
+			&i.AnimeRelease.SourceUrl,
 		); err != nil {
 			return nil, err
 		}
@@ -1572,7 +1713,7 @@ func (q *Queries) SetEpisodeMarks(ctx context.Context, arg SetEpisodeMarksParams
 
 const similarReleases = `-- name: SimilarReleases :many
 
-SELECT r.id, r.title, r."originalTitle", r.description, r.year, r.season, r.type, r."ageRating", r.status, r.poster, r.preview, r.franchise, r."isPublished", r."createdAt", r."updatedAt"
+SELECT r.id, r.title, r."originalTitle", r.description, r.year, r.season, r.type, r."ageRating", r.status, r.poster, r.preview, r.franchise, r."isPublished", r."createdAt", r."updatedAt", r.score, r.source, r."sourceId", r."sourceUrl"
 FROM "AnimeRelease" r
 JOIN "_AnimeReleaseGenres" g ON g."B" = r.id
 WHERE r."isPublished" AND r.id <> $1
@@ -1615,6 +1756,10 @@ func (q *Queries) SimilarReleases(ctx context.Context, arg SimilarReleasesParams
 			&i.IsPublished,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Score,
+			&i.Source,
+			&i.SourceId,
+			&i.SourceUrl,
 		); err != nil {
 			return nil, err
 		}
@@ -1687,6 +1832,84 @@ func (q *Queries) UpdateEpisode(ctx context.Context, arg UpdateEpisodeParams) (A
 	return i, err
 }
 
+const updateImportedRelease = `-- name: UpdateImportedRelease :one
+UPDATE "AnimeRelease" SET
+  title = $1, "originalTitle" = $2, description = $3,
+  year = $4, season = $5, type = $6, "ageRating" = $7,
+  status = $8, franchise = $9, "isPublished" = $10,
+  poster = $11, preview = $12, score = $13, source = $14,
+  "sourceId" = $15, "sourceUrl" = $16, "updatedAt" = $17
+WHERE id = $18
+RETURNING id, title, "originalTitle", description, year, season, type, "ageRating", status, poster, preview, franchise, "isPublished", "createdAt", "updatedAt", score, source, "sourceId", "sourceUrl"
+`
+
+type UpdateImportedReleaseParams struct {
+	Title         string
+	OriginalTitle string
+	Description   string
+	Year          int
+	Season        string
+	Type          string
+	AgeRating     string
+	Status        string
+	Franchise     string
+	IsPublished   bool
+	Poster        string
+	Preview       string
+	Score         float64
+	Source        string
+	SourceID      string
+	SourceUrl     string
+	UpdatedAt     time.Time
+	ID            int
+}
+
+func (q *Queries) UpdateImportedRelease(ctx context.Context, arg UpdateImportedReleaseParams) (AnimeRelease, error) {
+	row := q.db.QueryRow(ctx, updateImportedRelease,
+		arg.Title,
+		arg.OriginalTitle,
+		arg.Description,
+		arg.Year,
+		arg.Season,
+		arg.Type,
+		arg.AgeRating,
+		arg.Status,
+		arg.Franchise,
+		arg.IsPublished,
+		arg.Poster,
+		arg.Preview,
+		arg.Score,
+		arg.Source,
+		arg.SourceID,
+		arg.SourceUrl,
+		arg.UpdatedAt,
+		arg.ID,
+	)
+	var i AnimeRelease
+	err := row.Scan(
+		&i.ID,
+		&i.Title,
+		&i.OriginalTitle,
+		&i.Description,
+		&i.Year,
+		&i.Season,
+		&i.Type,
+		&i.AgeRating,
+		&i.Status,
+		&i.Poster,
+		&i.Preview,
+		&i.Franchise,
+		&i.IsPublished,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Score,
+		&i.Source,
+		&i.SourceId,
+		&i.SourceUrl,
+	)
+	return i, err
+}
+
 const updateRelease = `-- name: UpdateRelease :one
 UPDATE "AnimeRelease" SET
   title = $1, "originalTitle" = $2, description = $3,
@@ -1695,7 +1918,7 @@ UPDATE "AnimeRelease" SET
   poster = COALESCE($11, poster), preview = COALESCE($12, preview),
   "updatedAt" = $13
 WHERE id = $14
-RETURNING id, title, "originalTitle", description, year, season, type, "ageRating", status, poster, preview, franchise, "isPublished", "createdAt", "updatedAt"
+RETURNING id, title, "originalTitle", description, year, season, type, "ageRating", status, poster, preview, franchise, "isPublished", "createdAt", "updatedAt", score, source, "sourceId", "sourceUrl"
 `
 
 type UpdateReleaseParams struct {
@@ -1750,6 +1973,10 @@ func (q *Queries) UpdateRelease(ctx context.Context, arg UpdateReleaseParams) (A
 		&i.IsPublished,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Score,
+		&i.Source,
+		&i.SourceId,
+		&i.SourceUrl,
 	)
 	return i, err
 }
@@ -1848,7 +2075,7 @@ func (q *Queries) UpsertWatchProgress(ctx context.Context, arg UpsertWatchProgre
 }
 
 const userList = `-- name: UserList :many
-SELECT l."userId", l."releaseId", l.status, l.score, l."createdAt", l."updatedAt", r.id, r.title, r."originalTitle", r.description, r.year, r.season, r.type, r."ageRating", r.status, r.poster, r.preview, r.franchise, r."isPublished", r."createdAt", r."updatedAt"
+SELECT l."userId", l."releaseId", l.status, l.score, l."createdAt", l."updatedAt", r.id, r.title, r."originalTitle", r.description, r.year, r.season, r.type, r."ageRating", r.status, r.poster, r.preview, r.franchise, r."isPublished", r."createdAt", r."updatedAt", r.score, r.source, r."sourceId", r."sourceUrl"
 FROM "AnimeListEntry" l JOIN "AnimeRelease" r ON r.id = l."releaseId"
 WHERE l."userId" = $1 AND r."isPublished"
   AND ($2::text = '' AND l.status <> '' OR l.status = $2::text)
@@ -1904,6 +2131,10 @@ func (q *Queries) UserList(ctx context.Context, arg UserListParams) ([]UserListR
 			&i.AnimeRelease.IsPublished,
 			&i.AnimeRelease.CreatedAt,
 			&i.AnimeRelease.UpdatedAt,
+			&i.AnimeRelease.Score,
+			&i.AnimeRelease.Source,
+			&i.AnimeRelease.SourceId,
+			&i.AnimeRelease.SourceUrl,
 		); err != nil {
 			return nil, err
 		}
@@ -1944,7 +2175,7 @@ func (q *Queries) UserListCounts(ctx context.Context, userid int) (UserListCount
 }
 
 const watchProgress = `-- name: WatchProgress :one
-SELECT p.id, p."userId", p."releaseId", p."episodeId", p.position, p.duration, p.completed, p."createdAt", p."updatedAt", r.id, r.title, r."originalTitle", r.description, r.year, r.season, r.type, r."ageRating", r.status, r.poster, r.preview, r.franchise, r."isPublished", r."createdAt", r."updatedAt", e.id, e."releaseId", e.number, e.title, e.description, e.video, e.preview, e.duration, e."publishedAt", e."createdAt", e.transcode, e."videoAv1", e.hls, e."openingStart", e."openingEnd", e."endingStart", e."endingEnd"
+SELECT p.id, p."userId", p."releaseId", p."episodeId", p.position, p.duration, p.completed, p."createdAt", p."updatedAt", r.id, r.title, r."originalTitle", r.description, r.year, r.season, r.type, r."ageRating", r.status, r.poster, r.preview, r.franchise, r."isPublished", r."createdAt", r."updatedAt", r.score, r.source, r."sourceId", r."sourceUrl", e.id, e."releaseId", e.number, e.title, e.description, e.video, e.preview, e.duration, e."publishedAt", e."createdAt", e.transcode, e."videoAv1", e.hls, e."openingStart", e."openingEnd", e."endingStart", e."endingEnd"
 FROM "AnimeWatchProgress" p
 JOIN "AnimeRelease" r ON r.id = p."releaseId"
 JOIN "AnimeEpisode" e ON e.id = p."episodeId"
@@ -1990,6 +2221,10 @@ func (q *Queries) WatchProgress(ctx context.Context, arg WatchProgressParams) (W
 		&i.AnimeRelease.IsPublished,
 		&i.AnimeRelease.CreatedAt,
 		&i.AnimeRelease.UpdatedAt,
+		&i.AnimeRelease.Score,
+		&i.AnimeRelease.Source,
+		&i.AnimeRelease.SourceId,
+		&i.AnimeRelease.SourceUrl,
 		&i.AnimeEpisode.ID,
 		&i.AnimeEpisode.ReleaseId,
 		&i.AnimeEpisode.Number,

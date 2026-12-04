@@ -150,8 +150,11 @@ type ComplexityRoot struct {
 		Poster        func(childComplexity int) int
 		Preview       func(childComplexity int) int
 		Rating        func(childComplexity int) int
+		Score         func(childComplexity int) int
 		Season        func(childComplexity int) int
 		Similar       func(childComplexity int, limit *int) int
+		Source        func(childComplexity int) int
+		SourceURL     func(childComplexity int) int
 		Status        func(childComplexity int) int
 		Title         func(childComplexity int) int
 		Type          func(childComplexity int) int
@@ -1484,6 +1487,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.AnimeRelease.Rating(childComplexity), true
+	case "AnimeRelease.score":
+		if e.ComplexityRoot.AnimeRelease.Score == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AnimeRelease.Score(childComplexity), true
 	case "AnimeRelease.season":
 		if e.ComplexityRoot.AnimeRelease.Season == nil {
 			break
@@ -1501,6 +1510,18 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.AnimeRelease.Similar(childComplexity, args["limit"].(*int)), true
+	case "AnimeRelease.source":
+		if e.ComplexityRoot.AnimeRelease.Source == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AnimeRelease.Source(childComplexity), true
+	case "AnimeRelease.sourceUrl":
+		if e.ComplexityRoot.AnimeRelease.SourceURL == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AnimeRelease.SourceURL(childComplexity), true
 	case "AnimeRelease.status":
 		if e.ComplexityRoot.AnimeRelease.Status == nil {
 			break
@@ -5650,12 +5671,18 @@ type AnimeRelease {
   ageRating: String!
   "ongoing, completed или announced"
   status: String!
-  "Путь постера в хранилище без расширения"
+  "Путь постера в хранилище без расширения или внешняя ссылка источника"
   poster: String!
-  "Путь кадра-превью в хранилище без расширения"
+  "Путь кадра-превью в хранилище без расширения или внешняя ссылка источника"
   preview: String!
   "Название франшизы; пустая строка — без франшизы"
   franchise: String!
+  "Оценка из источника по 10-балльной шкале; 0 — нет данных"
+  score: Float!
+  "Источник метаданных: Shikimori, AniList…; пустая строка — заполнено вручную"
+  source: String!
+  "Ссылка на страницу релиза в источнике; пустая строка — нет"
+  sourceUrl: String!
   isPublished: Boolean!
   createdAt: Date!
   updatedAt: Date!
@@ -7189,6 +7216,12 @@ func (ec *executionContext) childFields_AnimeRelease(ctx context.Context, field 
 		return ec.fieldContext_AnimeRelease_preview(ctx, field)
 	case "franchise":
 		return ec.fieldContext_AnimeRelease_franchise(ctx, field)
+	case "score":
+		return ec.fieldContext_AnimeRelease_score(ctx, field)
+	case "source":
+		return ec.fieldContext_AnimeRelease_source(ctx, field)
+	case "sourceUrl":
+		return ec.fieldContext_AnimeRelease_sourceUrl(ctx, field)
 	case "isPublished":
 		return ec.fieldContext_AnimeRelease_isPublished(ctx, field)
 	case "createdAt":
@@ -13535,6 +13568,75 @@ func (ec *executionContext) _AnimeRelease_franchise(ctx context.Context, field g
 	)
 }
 func (ec *executionContext) fieldContext_AnimeRelease_franchise(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AnimeRelease", field, false, false, "String")
+}
+
+func (ec *executionContext) _AnimeRelease_score(ctx context.Context, field graphql.CollectedField, obj *anime.Release) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AnimeRelease_score(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Score, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v float64) graphql.Marshaler {
+			return ec.marshalNFloat2float64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AnimeRelease_score(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AnimeRelease", field, false, false, "Float")
+}
+
+func (ec *executionContext) _AnimeRelease_source(ctx context.Context, field graphql.CollectedField, obj *anime.Release) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AnimeRelease_source(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Source, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AnimeRelease_source(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AnimeRelease", field, false, false, "String")
+}
+
+func (ec *executionContext) _AnimeRelease_sourceUrl(ctx context.Context, field graphql.CollectedField, obj *anime.Release) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AnimeRelease_sourceUrl(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.SourceURL, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AnimeRelease_sourceUrl(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("AnimeRelease", field, false, false, "String")
 }
 
@@ -32921,6 +33023,21 @@ func (ec *executionContext) _AnimeRelease(ctx context.Context, sel ast.Selection
 			}
 		case "franchise":
 			out.Values[i] = ec._AnimeRelease_franchise(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
+		case "score":
+			out.Values[i] = ec._AnimeRelease_score(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
+		case "source":
+			out.Values[i] = ec._AnimeRelease_source(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
+		case "sourceUrl":
+			out.Values[i] = ec._AnimeRelease_sourceUrl(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				atomic.AddUint32(&out.Invalids, 1)
 			}

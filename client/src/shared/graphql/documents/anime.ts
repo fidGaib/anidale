@@ -15,6 +15,9 @@ export const ANIME_RELEASE_CARD = graphql(`
     poster
     preview
     franchise
+    score
+    source
+    sourceUrl
     isPublished
     episodesCount
     genres {

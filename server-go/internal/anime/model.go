@@ -23,10 +23,17 @@ type Release struct {
 	Poster        string
 	Preview       string
 	Franchise     string
-	IsPublished   bool
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
-	Genres        []Genre
+	// Score — оценка из источника (0–10); 0 — нет данных.
+	Score float64
+	// Source, SourceID и SourceURL — откуда взяты метаданные. SourceID в GraphQL не отдаётся:
+	// он нужен импорту, чтобы находить уже заведённый релиз.
+	Source      string
+	SourceID    string
+	SourceURL   string
+	IsPublished bool
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	Genres      []Genre
 	// Episodes заполняется только на странице релиза, в карточках — пусто.
 	Episodes      []Episode
 	EpisodesCount int
@@ -122,7 +129,8 @@ func releaseFrom(r animedb.AnimeRelease) Release {
 	return Release{
 		ID: r.ID, Title: r.Title, OriginalTitle: r.OriginalTitle, Description: r.Description, Year: r.Year,
 		Season: r.Season, Type: r.Type, AgeRating: r.AgeRating, Status: r.Status, Poster: r.Poster,
-		Preview: r.Preview, Franchise: r.Franchise, IsPublished: r.IsPublished, CreatedAt: r.CreatedAt,
+		Preview: r.Preview, Franchise: r.Franchise, Score: r.Score, Source: r.Source, SourceID: r.SourceId,
+		SourceURL: r.SourceUrl, IsPublished: r.IsPublished, CreatedAt: r.CreatedAt,
 		UpdatedAt: r.UpdatedAt, Genres: []Genre{}, Episodes: []Episode{}, WatchLinks: []WatchLink{},
 	}
 }

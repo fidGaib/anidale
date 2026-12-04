@@ -1,7 +1,8 @@
 /**
- * Адреса картинок из хранилища.
+ * Адреса картинок из хранилища и внешних источников.
  *
- * Сервер хранит каждую картинку в нескольких вариантах (путь в базе — без расширения):
+ * Импортированные релизы хранят постер внешней ссылкой — такие адреса возвращаются как есть.
+ * Свои картинки сервер хранит в нескольких вариантах (путь в базе — без расширения):
  *   <путь>.avif / <путь>.webp           — полный размер, до 1920 px
  *   <путь>-960.avif / <путь>-960.webp   — планшеты и ноутбуки
  *   <путь>-480.avif / <путь>-480.webp   — телефоны, аватары и карточки
@@ -49,16 +50,28 @@ export const setAvifSupport = (value: boolean) => {
 
 const ext = () => (avif ? 'avif' : 'webp')
 
+/** Внешняя ссылка: импортированные постеры и аватары со сторонних сайтов. */
+const isExternal = (path: string) => /^(?:https?:)?\/\//i.test(path) || path.startsWith('data:') || path.startsWith('blob:')
+
 /**
  * Адрес картинки по пути без расширения. width — вариант поменьше (если картинка уже́ варианта,
- * сервер положил под этим именем её же). Пустой путь — пустая строка.
+ * сервер положил под этим именем её же). Внешняя ссылка возвращается как есть: у неё нет наших
+ * вариантов -480/-960. Пустой путь — пустая строка.
  */
-export const imageUrl = (path?: string | null, width?: ImageWidth) =>
-  path ? storageUrl(`${path}${width ? `-${width}` : ''}.${ext()}`) : ''
+export const imageUrl = (path?: string | null, width?: ImageWidth) => {
+  if (!path) return ''
+  if (isExternal(path)) return path
+  return storageUrl(`${path}${width ? `-${width}` : ''}.${ext()}`)
+}
 
-/** srcset для <img>: браузер сам выберет вариант по ширине места и плотности экрана. */
-export const imageSrcSet = (path?: string | null) =>
-  path ? `${imageUrl(path, 480)} 480w, ${imageUrl(path, 960)} 960w, ${imageUrl(path)} 1920w` : ''
+/**
+ * srcset для <img>: браузер сам выберет вариант по ширине места и плотности экрана.
+ * Для внешней ссылки вариантов нет — пустая строка, браузер возьмёт src.
+ */
+export const imageSrcSet = (path?: string | null) => {
+  if (!path || isExternal(path)) return ''
+  return `${imageUrl(path, 480)} 480w, ${imageUrl(path, 960)} 960w, ${imageUrl(path)} 1920w`
+}
 
 /** Превью для сетки: квадрат small, а если его нет — уменьшенный medium. */
 export const thumbUrl = (small?: string | null, medium?: string | null) =>

@@ -21,7 +21,7 @@ const STATUS_LABEL: Record<string, string> = {
   announced: 'Анонс',
 }
 
-/** Путь постера в хранилище: в базе он без расширения, на диске — webp. */
+/** Постер: путь в хранилище (без расширения) или внешняя ссылка источника. */
 
 const cardMeta = (release: AnimeReleaseCardFragment) => `${release.year} • ${release.type} • ${release.ageRating}`
 
@@ -128,6 +128,7 @@ export const Release = () => {
               <span>{release.season}</span>
               <span>{release.type}</span>
               <span className={cl.age}>{release.ageRating}</span>
+              {release.score > 0 && <span className={cl.score}>★ {release.score.toFixed(1)}</span>}
               {release.episodesCount > 0 && <span>{release.episodesCount} серий</span>}
             </div>
 
@@ -177,6 +178,19 @@ export const Release = () => {
             />
 
             {release.description && <p className={cl.description}>{release.description}</p>}
+
+            {release.source && (
+              <p className={cl.source}>
+                Данные:{' '}
+                {release.sourceUrl ? (
+                  <a href={release.sourceUrl} target='_blank' rel='noopener noreferrer'>
+                    {release.source}
+                  </a>
+                ) : (
+                  release.source
+                )}
+              </p>
+            )}
 
             {release.nextEpisode && (
               <div className={cl.next}>

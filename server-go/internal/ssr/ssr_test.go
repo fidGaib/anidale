@@ -64,6 +64,14 @@ func TestReleaseCard(t *testing.T) {
 	}
 }
 
+func TestImageURLExternal(t *testing.T) {
+	h := &Handler{}
+	external := "https://s4.anilist.co/file/anime/cover/1.png"
+	if got := h.imageURL(external, 480); got != external {
+		t.Errorf("внешняя ссылка = %q, want %q", got, external)
+	}
+}
+
 func TestCut(t *testing.T) {
 	if got := cut("коротко", 10); got != "коротко" {
 		t.Errorf("cut = %q", got)
