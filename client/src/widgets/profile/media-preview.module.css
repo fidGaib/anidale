@@ -191,7 +191,26 @@
   }
 }
 
-/* Ничего не загружено: от блока остаются только вкладки со счётчиками */
-.tabsOnly.tabsOnly {
-  margin-bottom: 0;
+/* Пустая вкладка */
+.empty {
+  margin: 0;
+  padding: 18px 0;
+  color: gray;
+  font-size: 13px;
+  text-align: center;
+}
+
+/* Аниме: постеры 2:3 в той же сетке, что и фото */
+.poster.poster {
+  display: block;
+  aspect-ratio: 2 / 3;
+}
+
+.noPoster {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: gray;
+  font-size: 24px;
+  font-weight: bold;
 }

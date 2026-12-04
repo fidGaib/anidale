@@ -221,11 +221,28 @@ export const ArtWork = () => {
         <div className={cl.cover}>
           <div className={cl.coverGradient} />
           {cover && <ImageLoading className={cl.coverImage} src={cover} />}
-          {isOwn && (
-            <Link to='/settings' className={cl.coverButton}>
-              Изменить обложку
-            </Link>
-          )}
+          <div className={cl.coverActions}>
+            {isOwn && (
+              <Link to='/settings' className={cl.iconButton} title='Редактировать профиль' aria-label='Редактировать профиль'>
+                <img src={assetUrl('icons/edit.svg')} alt='' />
+              </Link>
+            )}
+          <button
+            className={cl.iconButton}
+            title='Действия'
+            aria-haspopup='menu'
+            onClick={(e) => {
+              if (menu) {
+                setMenu(null)
+                return
+              }
+              const rect = e.currentTarget.getBoundingClientRect()
+              setMenu({ x: rect.left, y: rect.bottom + 4 })
+            }}
+          >
+            <img src={assetUrl('icons/menu_post.svg')} alt='' />
+          </button>
+          </div>
         </div>
 
         <div className={cl.head}>
@@ -263,11 +280,7 @@ export const ArtWork = () => {
           </div>
 
           <div className={cl.actions}>
-            {isOwn ? (
-              <Link to='/settings' className={cl.iconButton} title='Редактировать профиль' aria-label='Редактировать профиль'>
-                <img src={assetUrl('icons/edit.svg')} alt='' />
-              </Link>
-            ) : access.blockedByMe ? (
+            {isOwn ? null : access.blockedByMe ? (
               <ButtonUI onClick={() => void access.unblock()} disabled={access.loading}>
                 Разблокировать
               </ButtonUI>
@@ -285,21 +298,6 @@ export const ArtWork = () => {
                 )}
               </>
             )}
-            <button
-              className={cl.iconButton}
-              title='Действия'
-              aria-haspopup='menu'
-              onClick={(e) => {
-                if (menu) {
-                  setMenu(null)
-                  return
-                }
-                const rect = e.currentTarget.getBoundingClientRect()
-                setMenu({ x: rect.left, y: rect.bottom + 4 })
-              }}
-            >
-              <img src={assetUrl('icons/menu_post.svg')} alt='' />
-            </button>
             {(actionError || access.error) && (
               <p className={cl.actionError}>{(actionError || access.error)?.message}</p>
             )}

@@ -47,26 +47,28 @@
   object-fit: cover;
 }
 
-.coverButton {
+.coverActions {
   position: absolute;
   top: 16px;
   right: 16px;
   z-index: 3;
-  padding: 7px 14px;
-  border: 0;
-  border-radius: 8px;
+  display: flex;
+  gap: 8px;
+}
+
+/* На обложке кнопки — тёмное стекло с белой иконкой, чтобы читались на любой картинке */
+.coverActions .iconButton.iconButton {
   background: rgba(0, 0, 0, 0.45);
-  color: #fff;
-  font-family: var(--font-text-main);
-  display: inline-block;
-  font-size: 13px;
-  text-decoration: none;
-  cursor: pointer;
+  -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
 }
 
-.coverButton:hover {
-  background: rgba(0, 0, 0, 0.6);
+.coverActions .iconButton.iconButton:hover {
+  background: rgba(0, 0, 0, 0.65);
+}
+
+.coverActions .iconButton.iconButton img {
+  filter: brightness(0) invert(1);
 }
 
 /* ---------- Шапка: аватар, имя, кнопки ---------- */
@@ -277,11 +279,9 @@
     height: 130px;
   }
 
-  .coverButton {
+  .coverActions {
     top: 10px;
     right: 10px;
-    padding: 6px 10px;
-    font-size: 12px;
   }
 
   .head {
@@ -386,4 +386,9 @@
   .aside {
     order: -1;
   }
+}
+
+/* Свой профиль: кнопки на обложке, ряд действий под именем пустой */
+.actions:empty {
+  display: none;
 }

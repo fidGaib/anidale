@@ -1,8 +1,10 @@
 import { useQuery } from '@apollo/client'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import { toTrack, useMusicStore } from '@/features/music/module'
 import { storageUrl } from '@/shared/config'
+import { ANIME_LIST } from '@/shared/graphql/documents/anime'
 import { MUSIC_BY_USER } from '@/shared/graphql/documents/music'
 import { GET_PHOTOS } from '@/shared/graphql/documents/photos'
 import { GET_VIDEOS } from '@/shared/graphql/documents/videos'
@@ -13,15 +15,21 @@ import { pickVideoFile } from '@/shared/lib/video-source'
 import { Tabs } from '@/shared/ui/tabs'
 
 import cl from './media-preview.module.css'
-import { PreviewTab, pickPreviewTab } from './preview-tabs'
+import { pickPreviewTab } from './preview-tabs'
 
-const TITLES: Record<PreviewTab, string> = { music: 'Музыка', photos: 'Фото', videos: 'Видео' }
-/** Какой раздел профиля открывает вкладка (номер layout в ArtWork). */
+/** Какой раздел профиля открывает «Показать всё» (номер layout в ArtWork). */
 const LAYOUT = { music: 2, videos: 3, photos: 4, anime: 5 } as const
 type TabId = keyof typeof LAYOUT
 const MUSIC_SHOWN = 4
 const PHOTOS_SHOWN = 6
 const VIDEOS_SHOWN = 4
+const ANIME_SHOWN = 6
+const EMPTY: Record<TabId, string> = {
+  music: 'Пока нет музыки',
+  photos: 'Пока нет фото',
+  videos: 'Пока нет видео',
+  anime: 'Списки аниме пока пусты',
+}
 
 interface Props {
   /** Чей профиль открыт. */
@@ -34,10 +42,10 @@ interface Props {
 
 /**
  * Блок над стеной, как в ВК: вкладки «Музыка», «Фото N», «Видео N», «Аниме N».
- * В непустой вкладке — несколько последних элементов; пустая вкладка и «Аниме» сразу открывают полный раздел.
+ * В каждой вкладке — несколько последних элементов (или «пока нет») и кнопка «Показать всё».
  */
 export const MediaPreview = ({ id, counts, onShowAll }: Props) => {
-  const [chosen, setChosen] = useState<PreviewTab | null>(null)
+  const [chosen, setChosen] = useState<TabId | null>(null)
   const currentId = useMusicStore((s) => s.currentId)
   const isPlaying = useMusicStore((s) => s.isPlaying)
   const playOne = useMusicStore((s) => s.playOne)
@@ -45,21 +53,26 @@ export const MediaPreview = ({ id, counts, onShowAll }: Props) => {
   const music = useQuery(MUSIC_BY_USER, { variables: { id, limit: MUSIC_SHOWN, page: 0 }, skip: !id })
   const photos = useQuery(GET_PHOTOS, { variables: { id, limit: PHOTOS_SHOWN, offset: 0 }, skip: !id })
   const videos = useQuery(GET_VIDEOS, { variables: { id, limit: VIDEOS_SHOWN, offset: 0 }, skip: !id })
+  const anime = useQuery(ANIME_LIST, { variables: { userId: id, limit: ANIME_SHOWN }, skip: !id })
 
   const tracks = (music.data?.getMusic ?? []).map(toTrack)
   const photoList = photos.data?.getPhotos ?? []
   const videoList = videos.data?.getVideos ?? []
+  const animeList = anime.data?.animeList ?? []
 
-  const tab = pickPreviewTab({ music: tracks.length, photos: photoList.length, videos: videoList.length }, chosen)
-  const previewed = (t: TabId) =>
-    t === 'music' ? tracks.length > 0 : t === 'photos' ? photoList.length > 0 : t === 'videos' ? videoList.length > 0 : false
+  // Открыта выбранная вкладка; по умолчанию — первая, где что-то есть
+  const tab: TabId =
+    (chosen === 'music' && !tracks.length ? null : chosen) ??
+    pickPreviewTab({ music: tracks.length, photos: photoList.length, videos: videoList.length }, null) ??
+    (animeList.length ? 'anime' : 'photos')
   const items: { id: TabId; title: string; count?: number; show?: boolean }[] = [
-    { id: 'music', title: TITLES.music, show: tracks.length > 0 },
-    { id: 'photos', title: TITLES.photos, count: counts.photos },
-    { id: 'videos', title: TITLES.videos, count: counts.videos },
+    { id: 'music', title: 'Музыка', show: tracks.length > 0 },
+    { id: 'photos', title: 'Фото', count: counts.photos },
+    { id: 'videos', title: 'Видео', count: counts.videos },
     { id: 'anime', title: 'Аниме', count: counts.anime },
   ]
-  const pick = (t: TabId) => (t !== 'anime' && previewed(t) ? setChosen(t) : onShowAll(LAYOUT[t]))
+  const empty =
+    tab === 'music' ? !tracks.length : tab === 'photos' ? !photoList.length : tab === 'videos' ? !videoList.length : !animeList.length
 
   const openPhoto = (index: number) =>
     openPhotos(
@@ -70,10 +83,10 @@ export const MediaPreview = ({ id, counts, onShowAll }: Props) => {
   return (
     <section className={`playground ${cl.card}`}>
       <Tabs
-        className={`${cl.tabs} ${tab ? '' : cl.tabsOnly}`}
+        className={cl.tabs}
         items={items}
-        value={(tab ?? '') as TabId}
-        onChange={pick}
+        value={tab}
+        onChange={setChosen}
       />
 
       {tab === 'music' && (
@@ -121,11 +134,30 @@ export const MediaPreview = ({ id, counts, onShowAll }: Props) => {
         </div>
       )}
 
-      {tab && (
-        <button type='button' className={cl.showAll} onClick={() => onShowAll(LAYOUT[tab])}>
-          Показать всё
-        </button>
+      {empty && <p className={cl.empty}>{EMPTY[tab]}</p>}
+
+      {tab === 'anime' && !empty && (
+        <div className={cl.photos}>
+          {animeList.map((entry) => (
+            <Link
+              key={entry.release.id}
+              to={`/anime/${entry.release.id}`}
+              className={`${cl.photo} ${cl.poster}`}
+              title={entry.release.title}
+            >
+              {entry.release.poster ? (
+                <img src={imageUrl(entry.release.poster, 480)} alt='' loading='lazy' />
+              ) : (
+                <span className={cl.noPoster}>{entry.release.title.slice(0, 1)}</span>
+              )}
+            </Link>
+          ))}
+        </div>
       )}
+
+      <button type='button' className={cl.showAll} onClick={() => onShowAll(LAYOUT[tab])}>
+        Показать всё
+      </button>
     </section>
   )
 }
