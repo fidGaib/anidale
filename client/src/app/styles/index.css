@@ -103,3 +103,27 @@ button:active > img[src*='icons/'],
     transition: none;
   }
 }
+
+/*
+ * Пока открыто окно, лента под ним не прокручивается: жест прокрутки достаётся окну.
+ * data-scroll-lock — модальные окна (Dialog, редактор статьи, лист «Создать»);
+ * data-scroll-lock-mobile — то, что на телефоне становится шторкой (меню поста, эмодзи, уведомления).
+ */
+html:has([data-scroll-lock]),
+html:has([data-scroll-lock]) body {
+  overflow: hidden;
+}
+
+@media (max-width: 600px) {
+  html:has([data-scroll-lock-mobile]),
+  html:has([data-scroll-lock-mobile]) body {
+    overflow: hidden;
+  }
+}
+
+/* Прокрутка внутри окна не перескакивает на страницу, когда доходит до края */
+[data-scroll-lock] *,
+[data-scroll-lock-mobile],
+[data-scroll-lock-mobile] * {
+  overscroll-behavior: contain;
+}

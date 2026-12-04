@@ -55,7 +55,7 @@ export const CreateSheet = () => {
   return (
     <>
       <AddStory openRef={openStory} />
-      {open && <div className={cl.backdrop} onClick={hide} aria-hidden='true' />}
+      {open && <div className={cl.backdrop} data-scroll-lock onClick={hide} aria-hidden='true' />}
       <div className={`playground ${cl.sheet}`} data-open={open || undefined} role='dialog' aria-label='Создать' aria-hidden={!open}>
         <span className={cl.handle} aria-hidden='true' />
         <h2 className={cl.title}>Создать</h2>

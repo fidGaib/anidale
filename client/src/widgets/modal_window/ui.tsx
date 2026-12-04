@@ -5,7 +5,7 @@ import cl from './ui.module.css'
 
 export const ModalWindow = ({ avatar }: { avatar: string }) => {
   return (
-    <div className={cl.modal_window}>
+    <div className={cl.modal_window} data-scroll-lock>
       <div className={cl.modal_body}>
         <div className={cl.content}>
           <ImageLoading className={cl.bg} src={avatar} />

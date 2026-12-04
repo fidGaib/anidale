@@ -63,6 +63,7 @@ const DropdownBody: React.FC<HTMLAttributes<HTMLElement>> = ({ className, childr
     <ul
       className={`${cl.dropdownBody} ${className ?? ''}`}
       data-open={open || undefined}
+      data-scroll-lock-mobile={open || undefined}
       role='menu'
       onClick={(e) => {
         onClick?.(e)

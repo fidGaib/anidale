@@ -78,7 +78,7 @@ export const EmojiPanel = ({ onPick, onClose }: Props) => {
   }, [onClose])
 
   return (
-    <div ref={ref} className={`playground ${cl.emojiPanel}`}>
+    <div ref={ref} className={`playground ${cl.emojiPanel}`} data-scroll-lock-mobile>
       <div className={cl.emojiTabs}>
         {CATEGORIES.map((c, index) => (
           <button

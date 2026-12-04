@@ -120,22 +120,6 @@
   overflow-wrap: anywhere;
 }
 
-.nameEdit {
-  display: inline-flex;
-  opacity: 0.55;
-  text-decoration: none;
-  transition: opacity 0.2s;
-}
-
-.nameEdit:hover {
-  opacity: 1;
-}
-
-.editIcon {
-  width: 16px;
-  height: 16px;
-}
-
 .status,
 .statusMuted {
   display: inline-block;
@@ -176,21 +160,30 @@
   background: rgba(165, 42, 42, 0.2);
 }
 
-.moreButton {
-  width: 34px;
-  height: 34px;
+/* Круглые кнопки-иконки: карандаш (редактировать) и ⋯. Двойной класс — сильнее `.actions button` */
+.iconButton.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: rgba(128, 128, 128, 0.16);
-  color: inherit;
-  font-size: 18px;
-  line-height: 1;
+  background: rgba(165, 42, 42, 0.12);
   cursor: pointer;
+  transition: background 0.2s;
 }
 
-.moreButton:hover {
-  background: rgba(128, 128, 128, 0.26);
+.iconButton.iconButton:hover {
+  background: rgba(165, 42, 42, 0.22);
+}
+
+.iconButton img {
+  display: block;
+  width: 22px;
+  height: 22px;
 }
 
 .actionError {
@@ -203,42 +196,6 @@
 }
 
 /* ---------- Счётчики ---------- */
-
-.counters {
-  display: flex;
-  gap: 28px;
-  padding: 14px var(--head-pad) 16px calc(var(--head-pad) + var(--avatar-size) + var(--head-gap));
-}
-
-.counter {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font-family: inherit;
-  text-align: left;
-  cursor: default;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.counter b {
-  font-size: 15px;
-}
-
-.counter span {
-  font-size: 12px;
-  opacity: 0.55;
-}
-
-.counterLink:not(:disabled) {
-  cursor: pointer;
-}
-
-.counterLink:not(:disabled):hover b {
-  color: var(--accent);
-}
 
 .backToWall {
   display: block;
@@ -307,9 +264,6 @@
     font-size: 22px;
   }
 
-  .counters {
-    gap: 20px;
-  }
 }
 
 @media (max-width: 760px) {
@@ -356,11 +310,6 @@
 
   .actions button {
     padding: 5px 12px;
-  }
-
-  .counters {
-    gap: 18px;
-    padding-left: var(--head-pad);
   }
 }
 
@@ -430,4 +379,11 @@
 
 .restricted span {
   opacity: 0.6;
+}
+
+/* На узком экране правая колонка (моменты, друзья, подписчики) идёт над стеной, а не после бесконечной ленты */
+@media (max-width: 1100px) {
+  .aside {
+    order: -1;
+  }
 }

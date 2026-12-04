@@ -5,6 +5,8 @@ export interface TabItem<T extends string> {
   title: string
   /** Число-значок (например, заявок). Ноль не показывается. */
   badge?: number
+  /** Серое число после названия (сколько всего элементов), показывается и ноль. */
+  count?: number
   /** false — вкладка скрыта. */
   show?: boolean
 }
@@ -32,6 +34,7 @@ export const Tabs = <T extends string>({ items, value, onChange, card = false, c
           onClick={() => onChange(item.id)}
         >
           {item.title}
+          {item.count !== undefined && <span className={cl.count}>{item.count}</span>}
           {!!item.badge && <span className={cl.badge}>{item.badge}</span>}
         </button>
       ))}

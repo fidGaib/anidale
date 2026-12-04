@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { CommunityAvatar } from '@/entities/community'
 import { AddStory, useStoriesStore } from '@/features/stories'
 import { USER_COMMUNITIES } from '@/shared/graphql/documents/communities'
-import { GET_FRIENDS, GET_FRIENDS_ONLINE, GET_SUBSCRIPTIONS } from '@/shared/graphql/documents/users'
+import { GET_FRIENDS, GET_FRIENDS_ONLINE, GET_SUBSCRIBERS, GET_SUBSCRIPTIONS } from '@/shared/graphql/documents/users'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
 import { imageUrl } from '@/shared/lib/image-source'
@@ -17,6 +17,7 @@ import cl from './side.module.css'
 const FRIENDS_SHOWN = 4
 const ONLINE_SHOWN = 4
 const SUBSCRIPTIONS_SHOWN = 3
+const SUBSCRIBERS_SHOWN = 4
 const COMMUNITIES_SHOWN = 3
 /** Как часто обновлять «Друзья онлайн». */
 const ONLINE_REFRESH_MS = 60_000
@@ -60,12 +61,14 @@ interface Props {
   isOwn: boolean
   /** Сколько всего друзей (из счётчиков профиля). */
   friendsCount: number
+  /** Сколько у него подписчиков (не друзей). */
+  subscribersCount: number
   /** На сколько человек он подписан, не считая друзей. */
   subscriptionsCount: number
 }
 
 /** Правая колонка профиля: моменты (истории), друзья онлайн и друзья. */
-export const ProfileSide = ({ id, isOwn, friendsCount, subscriptionsCount }: Props) => {
+export const ProfileSide = ({ id, isOwn, friendsCount, subscribersCount, subscriptionsCount }: Props) => {
   const group = useStoriesStore((state) => state.groups.find((g) => g.user.id === id))
   const openStory = useStoriesStore((state) => state.open)
 
@@ -84,6 +87,12 @@ export const ProfileSide = ({ id, isOwn, friendsCount, subscriptionsCount }: Pro
   const subscriptions = useQuery(GET_SUBSCRIPTIONS, {
     variables: { id, limit: SUBSCRIPTIONS_SHOWN },
     skip: !id || subscriptionsCount === 0,
+    fetchPolicy: 'network-only',
+  })
+
+  const subscribers = useQuery(GET_SUBSCRIBERS, {
+    variables: { id, limit: SUBSCRIBERS_SHOWN },
+    skip: !id || subscribersCount === 0,
     fetchPolicy: 'network-only',
   })
 
@@ -106,6 +115,11 @@ export const ProfileSide = ({ id, isOwn, friendsCount, subscriptionsCount }: Pro
     avatar: u.avatar,
   }))
   const subscriptionList: Person[] = (subscriptions.data?.getSubscriptions ?? []).map((u) => ({
+    id: u.id,
+    login: u.login,
+    avatar: u.avatar,
+  }))
+  const subscriberList: Person[] = (subscribers.data?.getSubscribers ?? []).map((u) => ({
     id: u.id,
     login: u.login,
     avatar: u.avatar,
@@ -146,20 +160,43 @@ export const ProfileSide = ({ id, isOwn, friendsCount, subscriptionsCount }: Pro
         </Card>
       )}
 
-      {onlineList.length > 0 && (
-        <Card title='Друзья онлайн' count={onlineList.length}>
-          <div className={cl.people}>
-            {onlineList.map((person) => (
-              <PersonItem key={person.id} person={person} online />
-            ))}
-          </div>
-        </Card>
-      )}
-
       {friendsCount > 0 && (
-        <Card title='Друзья' count={friendsCount}>
+        <section className={`playground ${cl.card}`}>
+          {onlineList.length > 0 && (
+            <>
+              <h3 className={cl.title}>
+                Друзья онлайн<span className={cl.count}>{onlineList.length}</span>
+              </h3>
+              <div className={cl.people}>
+                {onlineList.map((person) => (
+                  <PersonItem key={person.id} person={person} online />
+                ))}
+              </div>
+              <hr className={cl.divider} />
+            </>
+          )}
+          <h3 className={cl.title}>
+            {isOwn ? (
+              <Link to='/friends' className={cl.titleLink}>
+                Друзья
+              </Link>
+            ) : (
+              'Друзья'
+            )}
+            <span className={cl.count}>{friendsCount}</span>
+          </h3>
           <div className={cl.people}>
             {friendList.map((person) => (
+              <PersonItem key={person.id} person={person} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {subscribersCount > 0 && (
+        <Card title='Подписчики' count={subscribersCount}>
+          <div className={cl.people}>
+            {subscriberList.map((person) => (
               <PersonItem key={person.id} person={person} />
             ))}
           </div>

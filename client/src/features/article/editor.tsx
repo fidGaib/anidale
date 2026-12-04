@@ -223,7 +223,7 @@ export const ArticleEditor = () => {
   )
 
   return (
-    <div className={`playground ${cl.page}`}>
+    <div className={`playground ${cl.page}`} data-scroll-lock>
       <header className={cl.bar}>
         <div className={cl.who}>
           <img className={cl.avatar} src={avatar} alt='' />

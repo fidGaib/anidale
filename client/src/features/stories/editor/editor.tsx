@@ -30,12 +30,27 @@ interface Props {
   publishing: boolean
 }
 
+/** Телефонная раскладка (как в ВК): фото во весь экран, инструменты столбиком справа, «Опубликовать» внизу. */
+const PHONE = '(max-width: 700px)'
+const usePhone = () => {
+  const [phone, setPhone] = useState(() => window.matchMedia?.(PHONE).matches ?? false)
+  useEffect(() => {
+    const query = window.matchMedia?.(PHONE)
+    if (!query) return
+    const update = () => setPhone(query.matches)
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
+  return phone
+}
+
 type Gesture = { kind: 'drag'; id: number; dx: number; dy: number } | { kind: 'draw' } | null
 
 /** Редактор истории: фото или цветной фон, надписи, стикеры, рисунок, фильтры и цветокоррекция. */
 export const StoryEditor = ({ onClose, onPublish, publishing }: Props) => {
   const me = useRefreshStore((s) => s.refreshData)
   const avatar = useSrcAvatar(me.avatar || '')
+  const phone = usePhone()
   const canvas = useRef<HTMLCanvasElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
 
@@ -153,6 +168,145 @@ export const StoryEditor = ({ onClose, onPublish, publishing }: Props) => {
 
   const chooseTool = (next: Tool) => setTool((current) => (current === next ? null : next))
 
+  const stage = (
+    <>
+    {hasBase ? (
+      <canvas
+        ref={canvas}
+        width={540}
+        height={960}
+        className={`${cl.canvas} ${tool === 'brush' ? cl.canvasBrush : ''}`}
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={() => (gesture.current = null)}
+        onPointerCancel={() => (gesture.current = null)}
+      />
+    ) : (
+      <div
+        className={`${cl.drop} ${dragOver ? cl.dropActive : ''}`}
+        onDragOver={(e) => {
+          e.preventDefault()
+          setDragOver(true)
+        }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={onDrop}
+      >
+        <span className={cl.dropIcon}>⭡</span>
+        <span>Перетащите сюда фото</span>
+        <button type='button' className={cl.primary} onClick={() => fileInput.current?.click()}>
+          Выбрать файл
+        </button>
+        <button
+          type='button'
+          className={cl.link}
+          onClick={() => {
+            setBg(0)
+            setTool('bg')
+          }}
+        >
+          Выбрать фон
+        </button>
+      </div>
+    )}
+    </>
+  )
+
+  const panel = tool && (
+    <ToolPanel
+      tool={tool}
+      hasPhoto={photo !== null}
+      selected={selected}
+      onAddText={addText}
+      onPatchSelected={patchSelected}
+      onRemoveSelected={removeSelected}
+      onAddSticker={addSticker}
+      brush={brush}
+      onBrush={setBrush}
+      onUndoStroke={() => setStrokes((all) => all.slice(0, -1))}
+      onClearStrokes={() => setStrokes([])}
+      strokeCount={strokes.length}
+      bg={bg}
+      onBg={(index) => {
+        setBg(index)
+        setPhoto(null)
+      }}
+      onPickPhoto={() => fileInput.current?.click()}
+      preset={preset}
+      onPreset={setPreset}
+      adjust={adjust}
+      onAdjust={setAdjust}
+    />
+  )
+
+  if (phone)
+    return (
+      <Dialog bare title='Новая история' onClose={onClose} busy={publishing}>
+        <input
+          ref={fileInput}
+          type='file'
+          accept='image/*'
+          hidden
+          onChange={(e) => {
+            void loadPhoto(e.target.files?.[0])
+            e.target.value = ''
+          }}
+        />
+        <div className={cl.phone}>
+          <div className={cl.phoneStage}>{stage}</div>
+          <button type='button' className={cl.phoneClose} aria-label='Закрыть' disabled={publishing} onClick={onClose}>
+            ×
+          </button>
+          {hasBase && (
+            <div className={cl.phoneTools}>
+              {TOOLS.map((t) => (
+                <button
+                  key={t.id}
+                  type='button'
+                  title={t.name}
+                  aria-label={t.name}
+                  className={`${cl.phoneTool} ${tool === t.id ? cl.phoneToolActive : ''}`}
+                  onClick={() => chooseTool(t.id)}
+                >
+                  {t.icon}
+                </button>
+              ))}
+            </div>
+          )}
+          {hasBase && panel && (
+            <div className={cl.phoneSheet}>
+              <div className={cl.phoneSheetHead}>
+                <b>{TOOLS.find((t) => t.id === tool)?.name}</b>
+                <button type='button' className={cl.phoneDone} onClick={() => setTool(null)}>
+                  Готово
+                </button>
+              </div>
+              {panel}
+            </div>
+          )}
+          {!(hasBase && panel) && (
+            <div className={cl.phoneBar}>
+              <span className={cl.phoneAuthor}>
+                <img className={cl.authorAvatar} src={avatar} alt='' />
+                <span>
+                  Для всех
+                  <small>исчезнет через 24 ч</small>
+                </span>
+              </span>
+              {error && <p className={cl.phoneError}>{error}</p>}
+              <button
+                type='button'
+                className={cl.phonePublish}
+                disabled={publishing || !ready}
+                onClick={() => void publish()}
+              >
+                {publishing ? 'Загрузка…' : 'Опубликовать'}
+              </button>
+            </div>
+          )}
+        </div>
+      </Dialog>
+    )
+
   return (
     <Dialog bare title='Новая история' width={900} onClose={onClose} busy={publishing}>
       <input
@@ -167,44 +321,7 @@ export const StoryEditor = ({ onClose, onPublish, publishing }: Props) => {
       />
       <div className={cl.editor}>
         <div className={cl.stage}>
-          {hasBase ? (
-            <canvas
-              ref={canvas}
-              width={540}
-              height={960}
-              className={`${cl.canvas} ${tool === 'brush' ? cl.canvasBrush : ''}`}
-              onPointerDown={onDown}
-              onPointerMove={onMove}
-              onPointerUp={() => (gesture.current = null)}
-              onPointerCancel={() => (gesture.current = null)}
-            />
-          ) : (
-            <div
-              className={`${cl.drop} ${dragOver ? cl.dropActive : ''}`}
-              onDragOver={(e) => {
-                e.preventDefault()
-                setDragOver(true)
-              }}
-              onDragLeave={() => setDragOver(false)}
-              onDrop={onDrop}
-            >
-              <span className={cl.dropIcon}>⭡</span>
-              <span>Перетащите сюда фото</span>
-              <button type='button' className={cl.primary} onClick={() => fileInput.current?.click()}>
-                Выбрать файл
-              </button>
-              <button
-                type='button'
-                className={cl.link}
-                onClick={() => {
-                  setBg(0)
-                  setTool('bg')
-                }}
-              >
-                Выбрать фон
-              </button>
-            </div>
-          )}
+          {stage}
         </div>
 
         <div className={cl.side}>
@@ -223,32 +340,7 @@ export const StoryEditor = ({ onClose, onPublish, publishing }: Props) => {
                   <span className={cl.toolIcon}>{t.icon}</span>
                   {t.name}
                 </button>
-                {tool === t.id && (
-                  <ToolPanel
-                    tool={t.id}
-                    hasPhoto={photo !== null}
-                    selected={selected}
-                    onAddText={addText}
-                    onPatchSelected={patchSelected}
-                    onRemoveSelected={removeSelected}
-                    onAddSticker={addSticker}
-                    brush={brush}
-                    onBrush={setBrush}
-                    onUndoStroke={() => setStrokes((all) => all.slice(0, -1))}
-                    onClearStrokes={() => setStrokes([])}
-                    strokeCount={strokes.length}
-                    bg={bg}
-                    onBg={(index) => {
-                      setBg(index)
-                      setPhoto(null)
-                    }}
-                    onPickPhoto={() => fileInput.current?.click()}
-                    preset={preset}
-                    onPreset={setPreset}
-                    adjust={adjust}
-                    onAdjust={setAdjust}
-                  />
-                )}
+                {tool === t.id && panel}
               </div>
             ))}
           </div>

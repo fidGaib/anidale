@@ -33,7 +33,7 @@ export const Dialog = ({ title, onClose, busy = false, width = 480, headerExtra,
   }, [onClose, busy])
 
   return (
-    <div className={cl.overlay} onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
+    <div className={cl.overlay} data-scroll-lock onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
       <div
         className={`playground ${cl.dialog}`}
         style={{ width: `min(${width}px, 96vw)` }}

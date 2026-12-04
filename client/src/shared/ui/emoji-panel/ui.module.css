@@ -36,6 +36,7 @@
   max-height: 200px;
   margin-top: 4px;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .emojiItem {
@@ -49,13 +50,6 @@
 
 .emojiItem:hover {
   background: rgba(128, 128, 128, 0.25);
-}
-
-@media (max-width: 600px) {
-  /* Двойной класс — сильнее правил вида .emojiWrap > div в окнах, где панель встроена */
-  .emojiPanel.emojiPanel {
-    width: min(300px, 85vw);
-  }
 }
 
 /* Телефон: панель во всю ширину внизу экрана, поверх окон — не уезжает за край */

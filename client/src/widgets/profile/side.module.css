@@ -195,3 +195,20 @@
   font-family: var(--font-text-main);
   font-size: 14px;
 }
+
+/* Друзья онлайн и все друзья в одной карточке, через черту */
+.divider {
+  width: 100%;
+  margin: 2px 0;
+  border: 0;
+  border-top: 1px solid rgba(128, 128, 128, 0.22);
+}
+
+.titleLink {
+  color: inherit;
+  text-decoration: none;
+}
+
+.titleLink:hover {
+  color: var(--accent);
+}

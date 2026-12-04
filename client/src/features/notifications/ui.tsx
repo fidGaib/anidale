@@ -99,7 +99,7 @@ export const NotificationBell = () => {
         {unread > 0 && <span className={cl.badge}>{unread > 99 ? '99+' : unread}</span>}
       </button>
       {open && (
-        <div className={`playground ${cl.dropdown}`}>
+        <div className={`playground ${cl.dropdown}`} data-scroll-lock-mobile>
           <div className={cl.head}>Уведомления</div>
           {error && <p className={cl.hint}>{error}</p>}
           {!loaded && loading && <p className={cl.hint}>Загрузка…</p>}

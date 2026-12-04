@@ -100,13 +100,12 @@ export const ArtWork = () => {
   const animeTotal = animeCounts
     ? animeCounts.watching + animeCounts.planned + animeCounts.completed + animeCounts.dropped
     : 0
-  const counters = [
-    { label: 'друзья', value: friendState?.friendsCount ?? 0 },
-    { label: 'подписчики', value: friendState?.subscribersCount ?? 0 },
-    { label: 'фото', layout: 4, value: Math.max(0, (data?.photosCount ?? 0) + photosDelta) },
-    { label: 'видео', layout: 3, value: Math.max(0, (data?.videosCount ?? 0) + videosDelta) },
-    { label: 'аниме', layout: 5, value: animeTotal },
-  ]
+  // Счётчики фото, видео и аниме показываются во вкладках блока над стеной
+  const mediaCounts = {
+    photos: Math.max(0, (data?.photosCount ?? 0) + photosDelta),
+    videos: Math.max(0, (data?.videosCount ?? 0) + videosDelta),
+    anime: animeTotal,
+  }
 
   const toggleSubscription = async () => {
     try {
@@ -246,11 +245,6 @@ export const ArtWork = () => {
           <div className={cl.identity}>
             <h1 className={cl.name}>
               {user.login || 'not found :('}
-              {isOwn && (
-                <Link to='/settings' className={cl.nameEdit} title='Редактировать профиль'>
-                  <ImageLoading src={assetUrl('icons/edit.svg')} className={cl.editIcon} />
-                </Link>
-              )}
             </h1>
             {!access.blocked && (
               <span className={`${cl.presence} ${presence.online ? cl.presenceOnline : ''}`}>
@@ -270,8 +264,8 @@ export const ArtWork = () => {
 
           <div className={cl.actions}>
             {isOwn ? (
-              <Link to='/settings'>
-                <ButtonUI>Редактировать профиль</ButtonUI>
+              <Link to='/settings' className={cl.iconButton} title='Редактировать профиль' aria-label='Редактировать профиль'>
+                <img src={assetUrl('icons/edit.svg')} alt='' />
               </Link>
             ) : access.blockedByMe ? (
               <ButtonUI onClick={() => void access.unblock()} disabled={access.loading}>
@@ -292,7 +286,7 @@ export const ArtWork = () => {
               </>
             )}
             <button
-              className={cl.moreButton}
+              className={cl.iconButton}
               title='Действия'
               aria-haspopup='menu'
               onClick={(e) => {
@@ -304,7 +298,7 @@ export const ArtWork = () => {
                 setMenu({ x: rect.left, y: rect.bottom + 4 })
               }}
             >
-              ⋯
+              <img src={assetUrl('icons/menu_post.svg')} alt='' />
             </button>
             {(actionError || access.error) && (
               <p className={cl.actionError}>{(actionError || access.error)?.message}</p>
@@ -323,20 +317,6 @@ export const ArtWork = () => {
           </div>
         ) : (
           <>
-            <div className={cl.counters}>
-              {counters.map((counter) => (
-                <button
-                  key={counter.label}
-                  type='button'
-                  className={`${cl.counter} ${counter.layout ? cl.counterLink : ''}`}
-                  disabled={!counter.layout}
-                  onClick={() => counter.layout && isLayout(counter.layout)}
-                >
-                  <b>{counter.value}</b>
-                  <span>{counter.label}</span>
-                </button>
-              ))}
-            </div>
             <ProfileDetails rows={buildDetails({ ...user, birth: birthLabel })} isOwn={isOwn} />
           </>
         )}
@@ -352,7 +332,7 @@ export const ArtWork = () => {
             )}
             {layout === 1 && (
               <>
-                <MediaPreview id={id} onShowAll={isLayout} />
+                <MediaPreview id={id} counts={mediaCounts} onShowAll={isLayout} />
                 <WallTabs
                   isOwn={isOwn}
                   kind={wallKind}
@@ -387,6 +367,7 @@ export const ArtWork = () => {
               id={id}
               isOwn={isOwn}
               friendsCount={friendState?.friendsCount ?? 0}
+              subscribersCount={friendState?.subscribersCount ?? 0}
               subscriptionsCount={friendState?.subscriptionsCount ?? 0}
             />
           </aside>
