@@ -51,8 +51,12 @@ val AnimeListStatuses = listOf(
 val AnimeStatusLabel = mapOf("ongoing" to "Онгоинг", "completed" to "Завершён", "announced" to "Анонс")
 
 /** Постер, кадр, жанр: в хранилище варианты -480 и -960 в webp, путь без расширения. */
-fun animeImage(path: String?, width: Int = 480): String? =
-    if (path.isNullOrBlank()) null else storageUrl("$path-$width.webp")
+fun animeImage(path: String?, width: Int = 480): String? = when {
+    path.isNullOrBlank() -> null
+    // Импорт из Shikimori/AniList: постер — внешняя ссылка источника, отдаём как есть
+    path.startsWith("http://") || path.startsWith("https://") -> path
+    else -> storageUrl("$path-$width.webp")
+}
 
 /** Можно ли смотреть серии в приложении — решает сервер, как и на сайте. Ответ запоминаем. */
 object AnimePlayback {

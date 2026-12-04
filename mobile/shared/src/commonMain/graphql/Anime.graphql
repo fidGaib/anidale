@@ -10,6 +10,7 @@ fragment AnimeCard on AnimeRelease {
   poster
   preview
   episodesCount
+  score
   genres { id name }
   latestEpisode { id number }
   nextEpisode { id episodeNumber airAt }
@@ -90,6 +91,8 @@ query AnimeRelease($id: Int!) {
     ...AnimeCard
     description
     franchise
+    source
+    sourceUrl
     episodes { ...AnimeEpisodeFields }
     watchLinks { title url }
     rating { average votes watching planned completed dropped }

@@ -101,6 +101,24 @@ private fun cardMeta(c: AnimeCard) = listOf(c.year.toString(), c.type, c.ageRati
 
 // ---------- Общие куски ----------
 
+/** Оценка из источника одним знаком после запятой: 8.1. */
+private fun scoreText(score: Double): String {
+    val t = kotlin.math.round(score * 10).toInt()
+    return "${t / 10}.${t % 10}"
+}
+
+/** Оценка на постере, как на сайте: звезда и число на тёмной подложке. */
+@Composable
+private fun ScoreBadge(score: Double, modifier: Modifier = Modifier) {
+    Text(
+        "★ ${scoreText(score)}",
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Bold,
+        color = Color.White,
+        modifier = modifier.padding(6.dp).clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.65f)).padding(horizontal = 6.dp, vertical = 2.dp),
+    )
+}
+
 /** Картинка с заглушкой-буквой, пока постера нет. */
 @Composable
 private fun Poster(path: String?, title: String, modifier: Modifier, width: Int = 480) {
@@ -117,6 +135,7 @@ fun ReleaseCard(c: AnimeCard, modifier: Modifier = Modifier, onClick: () -> Unit
     Column(modifier.clickable(onClick = onClick)) {
         Box {
             Poster(c.poster, c.title, Modifier.fillMaxWidth().aspectRatio(2f / 3f))
+            if (c.score > 0) ScoreBadge(c.score, Modifier.align(Alignment.BottomStart))
             AnimeStatusLabel[c.status]?.let {
                 Text(
                     it,
@@ -445,6 +464,14 @@ fun ReleaseScreen(id: Int, onBack: () -> Unit, onWatch: (releaseId: Int, episode
                                 if (c.episodesCount > 0) " • ${c.episodesCount} ${episodesWord(c.episodesCount)}" else "",
                             fontSize = 13.sp,
                         )
+                        if (c.score > 0) {
+                            Text(
+                                "★ ${scoreText(c.score)}" + if (rel.source.isNotBlank()) " на ${rel.source}" else "",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
                         if (rel.rating.votes > 0) {
                             Text("★ ${rel.rating.average} · ${rel.rating.votes} ${scoresWord(rel.rating.votes)}", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
                         }
@@ -505,6 +532,18 @@ fun ReleaseScreen(id: Int, onBack: () -> Unit, onWatch: (releaseId: Int, episode
             item { ListControls(s.listStatus, s.score, rel.rating) { st, sc -> vm.setList(st, sc) } }
             if (rel.description.isNotBlank()) {
                 item { Text(rel.description, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), lineHeight = 21.sp) }
+            }
+            // Откуда описание и постер — как «Данные: Shikimori» на сайте, со ссылкой на источник
+            if (rel.source.isNotBlank()) {
+                item {
+                    Text(
+                        "Данные: ${rel.source}" + if (rel.sourceUrl.isNotBlank()) " ↗" else "",
+                        fontSize = 13.sp,
+                        color = if (rel.sourceUrl.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                            .then(if (rel.sourceUrl.isNotBlank()) Modifier.clickable { uri.openUri(rel.sourceUrl) } else Modifier),
+                    )
+                }
             }
             c.nextEpisode?.let { n ->
                 item {
