@@ -121,8 +121,11 @@
   margin-left: auto;
 }
 .wrapBody {
+  right: 0;
   background: var(--surface);
-  width: 200px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.18);
 }
 .wrapBody li {
   display: flex;

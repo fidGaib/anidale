@@ -76,3 +76,35 @@
   padding: 12px 16px;
   border-top: 1px solid rgba(128, 128, 128, 0.2);
 }
+
+/*
+ * Телефон: окно — нижняя шторка во всю ширину, не выше экрана (dvh учитывает панель адреса браузера);
+ * содержимое прокручивается, шапка и кнопки внизу остаются на месте. Окно без рамки (редактор истории) —
+ * на весь экран.
+ */
+@media (max-width: 600px) {
+  .overlay {
+    align-items: flex-end;
+  }
+
+  .dialog {
+    width: 100vw !important;
+    max-height: calc(100dvh - 12px);
+    border-radius: 16px 16px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .dialog:has(> .bare) {
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+
+  .bare {
+    flex: 1;
+  }
+
+  .footer {
+    flex-wrap: wrap;
+  }
+}

@@ -52,7 +52,22 @@
 }
 
 @media (max-width: 600px) {
-  .emojiPanel {
+  /* Двойной класс — сильнее правил вида .emojiWrap > div в окнах, где панель встроена */
+  .emojiPanel.emojiPanel {
     width: min(300px, 85vw);
+  }
+}
+
+/* Телефон: панель во всю ширину внизу экрана, поверх окон — не уезжает за край */
+@media (max-width: 600px) {
+  /* Двойной класс — сильнее правил вида .emojiWrap > div в окнах, где панель встроена */
+  .emojiPanel.emojiPanel {
+    position: fixed;
+    top: auto;
+    left: 8px;
+    right: 8px;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    z-index: 3700;
+    width: auto;
   }
 }
