@@ -54,13 +54,34 @@
     padding: 6px;
     border: 0;
     border-radius: 16px;
-    box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.35), 0 8px 28px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.3);
     animation: sheetUp 0.2s ease;
   }
 
   .dropdownBody[data-open] li {
     padding: 14px 12px;
     font-size: 16px;
+  }
+}
+
+.backdrop {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: block;
+    background: rgba(0, 0, 0, 0.35);
+    animation: fadeIn 0.2s ease;
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
   }
 }
 
