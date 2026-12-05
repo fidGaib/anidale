@@ -165,6 +165,11 @@ services() {
   systemctl daemon-reload
   systemctl enable anidale-media anidale-search anidale-render anidale
   systemctl restart anidale-media anidale-search anidale-render anidale
+  # Ежедневная копия базы и файлов (03:17), хранится 14 дней
+  install -d -o anidale -g anidale -m 700 /var/backups/anidale
+  cp "$APP/deploy/anidale-backup.service" "$APP/deploy/anidale-backup.timer" /etc/systemd/system/
+  systemctl daemon-reload
+  systemctl enable --now anidale-backup.timer
 }
 
 web() {
