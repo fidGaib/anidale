@@ -333,6 +333,11 @@ export const PostImages = ({ images, postId, ownerId, className = '', layout = '
     ]
   })
 
+  // Ширина ячейки сетки для srcset: доля ряда от ширины поста (до 680px на компьютере, вся ширина экрана на телефоне).
+  // С точной шириной браузер не возьмёт вариант 480px для ячейки шире 480 — иначе картинка растягивается и мылится.
+  const cellSizes = (share: number) =>
+    `(max-width: 700px) ${Math.ceil(share * 100)}vw, ${Math.ceil(share * 680)}px`
+
   if (layout === 'grid' && count > 1) {
     const rows = gridRows(images.map((image) => gridRatio(image?.width, image?.height)))
     const hidden = count - GRID_MAX
@@ -355,7 +360,7 @@ export const PostImages = ({ images, postId, ownerId, className = '', layout = '
                   <img
                     src={imageUrl(image?.medium || image?.small)}
                     srcSet={imageSrcSet(image?.medium)}
-                    sizes='(max-width: 700px) 60vw, 400px'
+                    sizes={cellSizes(ratio / row.aspect)}
                     alt=''
                     loading='lazy'
                     draggable={false}
@@ -405,7 +410,7 @@ export const PostImages = ({ images, postId, ownerId, className = '', layout = '
               className={cl.medium}
               src={imageUrl(image?.medium)}
               srcSet={imageSrcSet(image?.medium)}
-              sizes='(max-width: 700px) 100vw, 640px'
+              sizes='(max-width: 700px) 100vw, 680px'
             />
           </div>
         ))}

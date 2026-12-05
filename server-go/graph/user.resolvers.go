@@ -52,6 +52,11 @@ func (r *mutationResolver) UpdateUser(ctx context.Context, user *model.UpdateUse
 	}, nil
 }
 
+// RemoveAvatar is the resolver for the removeAvatar field.
+func (r *mutationResolver) RemoveAvatar(ctx context.Context) (string, error) {
+	return r.Users.RemoveAvatar(ctx)
+}
+
 // VerifyEmail is the resolver for the verifyEmail field.
 func (r *mutationResolver) VerifyEmail(ctx context.Context, token string) (bool, error) {
 	return r.Users.VerifyEmail(ctx, token)

@@ -429,6 +429,7 @@ type ComplexityRoot struct {
 		ReactMessage              func(childComplexity int, id int, emoji *string) int
 		RegisterPushToken         func(childComplexity int, token string, platform string) int
 		Registration              func(childComplexity int, user model.Registration) int
+		RemoveAvatar              func(childComplexity int) int
 		RemoveComment             func(childComplexity int, id int) int
 		RemoveCommunity           func(childComplexity int, id int) int
 		RemoveDiscussionMessage   func(childComplexity int, messageID int) int
@@ -946,6 +947,7 @@ type MutationResolver interface {
 	Registration(ctx context.Context, user model.Registration) (*model.User, error)
 	Login(ctx context.Context, user model.Login) (*model.User, error)
 	UpdateUser(ctx context.Context, user *model.UpdateUser) (*model.TypeUpdateUser, error)
+	RemoveAvatar(ctx context.Context) (string, error)
 	VerifyEmail(ctx context.Context, token string) (bool, error)
 	ResendVerificationEmail(ctx context.Context) (bool, error)
 	RequestPasswordReset(ctx context.Context, email string) (bool, error)
@@ -2982,6 +2984,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.Registration(childComplexity, args["user"].(model.Registration)), true
+	case "Mutation.removeAvatar":
+		if e.ComplexityRoot.Mutation.RemoveAvatar == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Mutation.RemoveAvatar(childComplexity), true
 	case "Mutation.removeComment":
 		if e.ComplexityRoot.Mutation.RemoveComment == nil {
 			break
@@ -6878,6 +6886,8 @@ extend type Mutation {
   registration(user: Registration!): User
   login(user: Login!): User
   updateUser(user: UpdateUser): typeUpdateUser
+  "Убрать свою фотографию: ставится аватар по умолчанию. Возвращает путь нового аватара"
+  removeAvatar: String!
   "Переход по одноразовой ссылке из письма (24 часа)"
   verifyEmail(token: String!): Boolean!
   "Отправить письмо с подтверждением ещё раз (с лимитом)"
@@ -21325,6 +21335,29 @@ func (ec *executionContext) fieldContext_Mutation_updateUser(ctx context.Context
 	return fc, nil
 }
 
+func (ec *executionContext) _Mutation_removeAvatar(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_removeAvatar(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Mutation().RemoveAvatar(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_removeAvatar(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Mutation", field, true, true, "String")
+}
+
 func (ec *executionContext) _Mutation_verifyEmail(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -35177,6 +35210,13 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 				return ec._Mutation_updateUser(ctx, field)
 			})
 			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "removeAvatar":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_removeAvatar(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
 		case "verifyEmail":

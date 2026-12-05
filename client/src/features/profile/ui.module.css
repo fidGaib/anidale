@@ -1,28 +1,9 @@
-.drop {
+/* Окно нового поста: текст сверху, вложения под ним, снизу панель круглых кнопок */
+.composer {
+  position: relative;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-height: 220px;
-  border: 1px dashed rgba(128, 128, 128, 0.5);
-  border-radius: 10px;
-  transition: background 0.2s, border-color 0.2s;
-}
-
-.dropActive {
-  border-color: var(--accent);
-  background: rgba(128, 128, 128, 0.12);
-}
-
-.dropIcon {
-  display: grid;
-  place-items: center;
-  width: 54px;
-  height: 54px;
-  border: 2px dashed currentColor;
-  border-radius: 12px;
-  font-size: 26px;
+  gap: 12px;
 }
 
 .hint {
@@ -30,17 +11,35 @@
   opacity: 0.55;
 }
 
+.textarea {
+  width: 100%;
+  min-height: 110px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-text-main);
+  font-size: 16px;
+  line-height: 1.45;
+  outline: none;
+  resize: none;
+}
+
+.textarea::placeholder {
+  color: #8a8a8a;
+}
+
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 6px;
 }
 
 .tile {
   position: relative;
   aspect-ratio: 1;
   overflow: hidden;
-  border-radius: 10px;
+  border-radius: 12px;
   background: rgba(128, 128, 128, 0.15);
 }
 
@@ -52,12 +51,15 @@
 
 .tileBadge {
   position: absolute;
-  right: 4px;
-  bottom: 4px;
-  left: 4px;
+  right: 6px;
+  bottom: 6px;
+  left: 6px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
   overflow: hidden;
-  padding: 2px 6px;
-  border-radius: 6px;
+  padding: 3px 6px;
+  border-radius: 8px;
   background: rgba(0, 0, 0, 0.6);
   color: #fff;
   font-size: 11px;
@@ -65,81 +67,130 @@
   white-space: nowrap;
 }
 
-.tileRemove {
+.tileBadge img {
+  width: 12px;
+  height: 12px;
+  filter: brightness(0) invert(1);
+}
+
+.tileRemove.tileRemove {
   position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 22px;
-  height: 22px;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
   border: 0;
   border-radius: 50%;
   background: rgba(0, 0, 0, 0.6);
   color: #fff;
-  font-size: 16px;
-  line-height: 1;
   cursor: pointer;
+  transition: background 0.15s ease;
 }
 
-.tileAdd {
-  border: 1px dashed rgba(128, 128, 128, 0.5);
-  color: inherit;
-  font-size: 28px;
-  cursor: pointer;
+.tileRemove.tileRemove:hover {
+  background: rgba(0, 0, 0, 0.85);
 }
 
-.textWrap {
-  position: relative;
+.tileAdd.tileAdd {
   display: flex;
-  gap: 8px;
-  align-items: flex-start;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px dashed rgba(128, 128, 128, 0.45);
+  background: none;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
 }
 
-.textarea {
-  flex: 1;
-  min-height: 90px;
-  padding: 8px 0;
+.tileAdd.tileAdd:hover {
+  border-color: var(--accent);
+  background: rgba(128, 128, 128, 0.08);
+}
+
+.tileAdd img {
+  width: 28px;
+  height: 28px;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(128, 128, 128, 0.18);
+}
+
+.tool.tool {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
   border: 0;
-  background: transparent;
-  color: inherit;
-  font-family: var(--font-text-main);
-  font-size: 15px;
-  outline: none;
-  resize: none;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.tool.tool:hover,
+.tool.toolActive {
+  background: rgba(128, 128, 128, 0.16);
+}
+
+.tool img {
+  width: 24px;
+  height: 24px;
 }
 
 .emojiWrap {
   position: relative;
+  margin-left: auto;
 }
 
-.emojiButton {
-  border: 0;
-  background: transparent;
-  font-size: 20px;
-  cursor: pointer;
-  opacity: 0.7;
+/* Панель смайликов открывается над панелью кнопок, прижата к правому краю */
+.emojiWrap > div {
+  top: auto;
+  right: 0;
+  bottom: 48px;
+  left: auto;
 }
 
-.emojiButton:hover {
-  opacity: 1;
+/* Перетаскивают файлы: всё окно — зона сброса */
+.composerDrag {
+  min-height: 220px;
+}
+
+.dropOverlay {
+  position: absolute;
+  inset: -6px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 2px dashed var(--accent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.dropOverlay img {
+  width: 40px;
+  height: 40px;
 }
 
 .counter {
   font-size: 12px;
   opacity: 0.55;
-}
-
-/* Панель смайликов открывается вниз и прижата к правому краю окна */
-.emojiWrap > div {
-  top: 32px;
-  right: 0;
-  bottom: auto;
-  left: auto;
-}
-
-.attach {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
 }
 
 .tracks {
@@ -152,10 +203,16 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
-  border-radius: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
   background: rgba(128, 128, 128, 0.15);
   font-size: 13px;
+}
+
+.trackIcon {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
 }
 
 .trackName {

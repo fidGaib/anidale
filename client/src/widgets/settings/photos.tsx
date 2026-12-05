@@ -1,13 +1,14 @@
 import { useMutation } from '@apollo/client'
-import { type CSSProperties, useEffect, useRef, useState } from 'react'
-import AvatarEditor from 'react-avatar-editor'
+import { useEffect, useState } from 'react'
 import Dropzone from 'react-dropzone'
 
 import { useRefreshStore } from '@/entities/session'
+import { AvatarEditor } from '@/features/avatar-editor'
 import { useSettingsStore } from '@/features/settings/module'
 import { updateUserQuery } from '@/shared/graphql/documents/auth'
 import { UPDATE_COVER } from '@/shared/graphql/documents/users'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
+import { Btn } from '@/shared/ui/btn'
 import { FormError } from '@/shared/ui/notice'
 
 import { EditorActions, SectionCard, SettingRow } from './row'
@@ -84,82 +85,31 @@ export const PhotosSection = ({ user }: { user?: ProfileData }) => {
 
 const AvatarForm = ({ onDone }: { onDone: () => void }) => {
   const [image, setImage] = useState<File | null>(null)
-  const [scale, setScale] = useState(1)
-  const [rotate, setRotate] = useState(0)
-  const editorRef = useRef<AvatarEditor>(null)
   const errorInStore = useSettingsStore((state) => state.errorAvatar)
   const setRefreshData = useRefreshStore((state) => state.setRefreshData)
-  const [updateUser, { data, error, loading }] = useMutation(updateUserQuery)
-  // Редактор на узком экране меньше, чтобы не вылезал за карточку
-  const narrow = typeof window !== 'undefined' && window.innerWidth < 480
-  const size = narrow ? 200 : 250
-  const border = narrow ? 25 : 40
+  const [updateUser, { error, loading }] = useMutation(updateUserQuery)
 
-  useEffect(() => {
-    if (data?.updateUser && data.updateUser.avatar !== null) {
-      setRefreshData({ avatar: data.updateUser.avatar })
+  // Миниатюру готовит полноэкранный редактор (как в профиле): сдвиг, масштаб и поворот пальцами или мышью
+  const upload = async (file: File) => {
+    try {
+      const res = await updateUser({ variables: { avatar: file }, fetchPolicy: 'network-only' })
+      const path = res.data?.updateUser?.avatar
+      if (path) setRefreshData({ avatar: path })
+      setImage(null)
       onDone()
+    } catch (e) {
+      return e instanceof Error ? e.message : 'Не удалось сохранить фото'
     }
-  }, [data])
-
-  const save = () => {
-    if (!editorRef.current) return
-    const canvas = editorRef.current.getImageScaledToCanvas()
-    canvas.toBlob((blob) => {
-      if (!blob) return
-      const file = new File([blob], 'avatar', { type: blob.type, lastModified: Date.now() })
-      updateUser({ variables: { avatar: file }, fetchPolicy: 'network-only' }).catch(() => {
-        // Текст ошибки берём из состояния мутации
-      })
-    })
   }
 
   return (
     <>
-      {!image ? (
-        <Drop onFile={setImage} text='Выберите фотографию или перетащите её сюда' />
-      ) : (
-        <div className={cl.avatarEditor}>
-          <AvatarEditor
-            ref={editorRef}
-            image={image}
-            width={size}
-            height={size}
-            border={border}
-            borderRadius={size / 2}
-            color={[0, 0, 0, 0.6]}
-            scale={scale}
-            rotate={rotate}
-          />
-          <div className={cl.sliders}>
-            <label>
-              Масштаб
-              <input
-                type='range'
-                value={scale}
-                min={1}
-                max={5}
-                step={0.1}
-                style={{ '--range-pct': `${((scale - 1) / 4) * 100}%` } as CSSProperties}
-                onChange={(e) => setScale(parseFloat(e.target.value))}
-              />
-            </label>
-            <label>
-              Поворот
-              <input
-                type='range'
-                value={rotate}
-                min={0}
-                max={360}
-                style={{ '--range-pct': `${(rotate / 360) * 100}%` } as CSSProperties}
-                onChange={(e) => setRotate(parseInt(e.target.value, 10))}
-              />
-            </label>
-          </div>
-        </div>
-      )}
+      <Drop onFile={setImage} text='Выберите фотографию или перетащите её сюда' />
+      {image && <AvatarEditor file={image} busy={loading} onDone={upload} onCancel={() => setImage(null)} />}
       <FormError>{error?.message || errorInStore}</FormError>
-      <EditorActions onSave={save} onCancel={onDone} disabled={!image} loading={loading} />
+      <div className={cl.editorActions}>
+        <Btn onClick={onDone}>Отмена</Btn>
+      </div>
     </>
   )
 }

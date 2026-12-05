@@ -4,8 +4,9 @@ import { DragEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { useRefreshStore } from '@/entities/session'
 import { MentionTextarea } from '@/features/mentions'
 import { MusicPicker } from '@/features/music'
-import { PollEditor, PollToggle, draftProblem, usePollDraft } from '@/features/poll'
+import { PollEditor, draftProblem, usePollDraft } from '@/features/poll'
 import { VideoPicker } from '@/features/video-upload'
+import { assetUrl } from '@/shared/config'
 import { CREATE_POST } from '@/shared/graphql/documents/posts'
 import { useVideoUpload } from '@/shared/lib/video-upload'
 import { Btn } from '@/shared/ui/btn'
@@ -149,116 +150,29 @@ export const PostDialog = ({
         </>
       }
     >
-      <input
-        ref={input}
-        type='file'
-        multiple
-        hidden
-        accept={videoUpload ? 'image/*,video/*' : 'image/*'}
-        onChange={(e) => {
-          if (e.target.files) addFiles(e.target.files)
-          e.target.value = ''
+      <div
+        className={`${cl.composer} ${dragging ? cl.composerDrag : ''}`}
+        onDragOver={(e) => {
+          e.preventDefault()
+          setDragging(true)
         }}
-      />
-
-      {hasMedia ? (
-        <div className={cl.grid} onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
-          {images.map((image, index) => (
-            <div key={`${image.name}-${index}`} className={cl.tile}>
-              <img src={imageUrls[index]} alt='' className={cl.tileMedia} />
-              <button type='button' className={cl.tileRemove} title='Убрать' onClick={() => removeImage(image)}>
-                <DeleteIcon />
-              </button>
-            </div>
-          ))}
-          {videos.map((video, index) => (
-            <div key={`${video.name}-${index}`} className={cl.tile}>
-              <video src={videoUrls[index]} className={cl.tileMedia} muted preload='metadata' />
-              <span className={cl.tileBadge}>▶ {video.name}</span>
-              <button type='button' className={cl.tileRemove} title='Убрать' onClick={() => removeVideo(video)}>
-                <DeleteIcon />
-              </button>
-            </div>
-          ))}
-          <button type='button' className={`${cl.tile} ${cl.tileAdd}`} onClick={() => input.current?.click()}>
-            ＋
-          </button>
-        </div>
-      ) : (
-        <div
-          className={`${cl.drop} ${dragging ? cl.dropActive : ''}`}
-          onDragOver={(e) => {
-            e.preventDefault()
-            setDragging(true)
+        onDragLeave={(e) => {
+          // Уход на дочерний элемент — не уход из окна
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false)
+        }}
+        onDrop={onDrop}
+      >
+        <input
+          ref={input}
+          type='file'
+          multiple
+          hidden
+          accept={videoUpload ? 'image/*,video/*' : 'image/*'}
+          onChange={(e) => {
+            if (e.target.files) addFiles(e.target.files)
+            e.target.value = ''
           }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={onDrop}
-        >
-          <span className={cl.dropIcon}>⭡</span>
-          <b>{videoUpload ? 'Добавьте фото или видео' : 'Добавьте фото'}</b>
-          <Btn variant='primary' onClick={() => input.current?.click()}>
-            Загрузить с устройства
-          </Btn>
-          <span className={cl.hint}>или перетащите файлы сюда</span>
-        </div>
-      )}
-
-      {images.length > 1 && (
-        <div className={cl.layout} role='radiogroup' aria-label='Вид картинок'>
-          <span className={cl.layoutLabel}>Вид картинок</span>
-          {(
-            [
-              ['grid', 'Сетка'],
-              ['slider', 'Слайдер'],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type='button'
-              role='radio'
-              aria-checked={imageLayout === value}
-              className={`${cl.layoutOption} ${imageLayout === value ? cl.layoutActive : ''}`}
-              onClick={() => setImageLayout(value)}
-            >
-              {value === 'grid' ? <GridIcon /> : <SliderIcon />}
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
-      {images.length > 0 && <CompressToggle checked={uncompressed} onChange={setUncompressed} files={images} />}
-
-      {(hasMusic || hasPicked) && (
-        <div className={cl.tracks}>
-          {pickedVideos.map((video) => (
-            <div key={`video-${video.id}`} className={cl.track}>
-              <span className={cl.trackName}>🎬 {video.title}</span>
-              <button type='button' className={cl.trackRemove} title='Убрать' onClick={() => unpickVideo(video.id)}>
-                <DeleteIcon />
-              </button>
-            </div>
-          ))}
-          {pickedMusic.map((track) => (
-            <div key={`picked-${track.id}`} className={cl.track}>
-              <span className={cl.trackName}>
-                🎵 {track.title} <small>{track.artist}</small>
-              </span>
-              <button type='button' className={cl.trackRemove} title='Убрать' onClick={() => unpickMusic(track.id)}>
-                <DeleteIcon />
-              </button>
-            </div>
-          ))}
-          {music.map((file, index) => (
-            <div key={`${file.name}-${index}`} className={cl.track}>
-              <span className={cl.trackName}>🎵 {file.name}</span>
-              <button type='button' className={cl.trackRemove} title='Убрать' onClick={() => removeMusic(file)}>
-                <DeleteIcon />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-      <div className={cl.attach}>
+        />
         <input
           ref={audioInput}
           type='file'
@@ -270,39 +184,132 @@ export const PostDialog = ({
             e.target.value = ''
           }}
         />
-        <Btn variant='ghost' onClick={() => audioInput.current?.click()}>
-          🎵 Загрузить музыку
-        </Btn>
-        <Btn variant='ghost' onClick={() => setPicking(true)}>
-          🎧 Из моей музыки
-        </Btn>
-        <Btn variant='ghost' onClick={() => setPickingVideo(true)}>
-          🎬 Из моих видео
-        </Btn>
-        <PollToggle />
-      </div>
 
-      <div className={cl.textWrap}>
         <MentionTextarea
           ref={textarea}
           className={cl.textarea}
-          placeholder='Напишите что-нибудь…'
+          placeholder='Что у вас нового?'
           value={description}
           maxLength={MAX_LENGTH}
           autoFocus
           onChange={(e) => changeText(e.target.value)}
           onValueChange={changeText}
         />
-        <span className={cl.emojiWrap}>
-          <button type='button' className={cl.emojiButton} title='Смайлики' onClick={() => setEmojiOpen((v) => !v)}>
-            🙂
-          </button>
-          {emojiOpen && <EmojiPanel onPick={insertEmoji} onClose={() => setEmojiOpen(false)} />}
-        </span>
-      </div>
 
-      <PollEditor />
-      {pollDraft.open && pollProblem && <p className={cl.hint}>{pollProblem}</p>}
+        {hasMedia && (
+          <div className={cl.grid}>
+            {images.map((image, index) => (
+              <div key={`${image.name}-${index}`} className={cl.tile}>
+                <img src={imageUrls[index]} alt='' className={cl.tileMedia} />
+                <button type='button' className={cl.tileRemove} title='Убрать' aria-label='Убрать' onClick={() => removeImage(image)}>
+                  <CloseIcon />
+                </button>
+              </div>
+            ))}
+            {videos.map((video, index) => (
+              <div key={`${video.name}-${index}`} className={cl.tile}>
+                <video src={videoUrls[index]} className={cl.tileMedia} muted preload='metadata' />
+                <span className={cl.tileBadge}>
+                  <img src={assetUrl('icons/play.svg')} alt='' /> {video.name}
+                </span>
+                <button type='button' className={cl.tileRemove} title='Убрать' aria-label='Убрать' onClick={() => removeVideo(video)}>
+                  <CloseIcon />
+                </button>
+              </div>
+            ))}
+            <button type='button' className={`${cl.tile} ${cl.tileAdd}`} onClick={() => input.current?.click()} aria-label='Добавить ещё'>
+              <img src={assetUrl('icons/plus.svg')} alt='' />
+            </button>
+          </div>
+        )}
+
+        {images.length > 1 && (
+          <div className={cl.layout} role='radiogroup' aria-label='Вид картинок'>
+            <span className={cl.layoutLabel}>Вид картинок</span>
+            {(
+              [
+                ['grid', 'Сетка'],
+                ['slider', 'Слайдер'],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type='button'
+                role='radio'
+                aria-checked={imageLayout === value}
+                className={`${cl.layoutOption} ${imageLayout === value ? cl.layoutActive : ''}`}
+                onClick={() => setImageLayout(value)}
+              >
+                {value === 'grid' ? <GridIcon /> : <SliderIcon />}
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        {images.length > 0 && <CompressToggle checked={uncompressed} onChange={setUncompressed} files={images} />}
+
+        {(hasMusic || hasPicked) && (
+          <div className={cl.tracks}>
+            {pickedVideos.map((video) => (
+              <div key={`video-${video.id}`} className={cl.track}>
+                <img className={cl.trackIcon} src={assetUrl('icons/video.svg')} alt='' />
+                <span className={cl.trackName}>{video.title}</span>
+                <button type='button' className={cl.trackRemove} title='Убрать' onClick={() => unpickVideo(video.id)}>
+                  <DeleteIcon />
+                </button>
+              </div>
+            ))}
+            {pickedMusic.map((track) => (
+              <div key={`picked-${track.id}`} className={cl.track}>
+                <img className={cl.trackIcon} src={assetUrl('icons/note.svg')} alt='' />
+                <span className={cl.trackName}>
+                  {track.title} <small>{track.artist}</small>
+                </span>
+                <button type='button' className={cl.trackRemove} title='Убрать' onClick={() => unpickMusic(track.id)}>
+                  <DeleteIcon />
+                </button>
+              </div>
+            ))}
+            {music.map((file, index) => (
+              <div key={`${file.name}-${index}`} className={cl.track}>
+                <img className={cl.trackIcon} src={assetUrl('icons/music.svg')} alt='' />
+                <span className={cl.trackName}>{file.name}</span>
+                <button type='button' className={cl.trackRemove} title='Убрать' onClick={() => removeMusic(file)}>
+                  <DeleteIcon />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <PollEditor />
+        {pollDraft.open && pollProblem && <p className={cl.hint}>{pollProblem}</p>}
+
+        {/* Вложения — круглые кнопки с иконками сайта, подписи во всплывающих подсказках */}
+        <div className={cl.toolbar} role='toolbar' aria-label='Вложения'>
+          <ToolButton icon='photo' label={videoUpload ? 'Фото или видео' : 'Фото'} onClick={() => input.current?.click()} />
+          <ToolButton icon='music' label='Загрузить музыку' onClick={() => audioInput.current?.click()} />
+          <ToolButton icon='note' label='Из моей музыки' onClick={() => setPicking(true)} />
+          <ToolButton icon='video' label='Из моих видео' onClick={() => setPickingVideo(true)} />
+          <ToolButton
+            icon='poll'
+            label={pollDraft.open ? 'Убрать опрос' : 'Опрос'}
+            active={pollDraft.open}
+            onClick={() => pollDraft.toggle(!pollDraft.open)}
+          />
+          <span className={cl.emojiWrap}>
+            <ToolButton icon='emoji' label='Смайлики' active={emojiOpen} onClick={() => setEmojiOpen((v) => !v)} />
+            {emojiOpen && <EmojiPanel onPick={insertEmoji} onClose={() => setEmojiOpen(false)} />}
+          </span>
+        </div>
+
+        {dragging && (
+          <div className={cl.dropOverlay}>
+            <img src={assetUrl('icons/add_photo.svg')} alt='' />
+            Отпустите, чтобы прикрепить
+          </div>
+        )}
+      </div>
 
       {message && <FormError>{message}</FormError>}
       {uploadProgress !== null && <UploadProgress percent={uploadProgress} label='Публикация поста' />}
@@ -345,5 +352,35 @@ const SliderIcon = () => (
     <circle cx='9' cy='21' r='0.6' fill='currentColor' />
     <circle cx='12' cy='21' r='0.6' fill='currentColor' />
     <circle cx='15' cy='21' r='0.6' fill='currentColor' />
+  </svg>
+)
+
+/** Круглая кнопка панели вложений: иконка сайта из public/icons. */
+const ToolButton = ({
+  icon,
+  label,
+  onClick,
+  active = false,
+}: {
+  icon: string
+  label: string
+  onClick: () => void
+  active?: boolean
+}) => (
+  <button
+    type='button'
+    className={`${cl.tool} ${active ? cl.toolActive : ''}`}
+    title={label}
+    aria-label={label}
+    aria-pressed={active}
+    onClick={onClick}
+  >
+    <img src={assetUrl(`icons/${icon}.svg`)} alt='' />
+  </button>
+)
+
+const CloseIcon = () => (
+  <svg width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2.4' strokeLinecap='round' aria-hidden>
+    <path d='M6 6l12 12M18 6 6 18' />
   </svg>
 )

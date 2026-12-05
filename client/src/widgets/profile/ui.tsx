@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@apollo/client'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import { useRefreshStore } from '@/entities/session'
@@ -9,6 +9,7 @@ import type { WallKind } from '@/features/profile'
 import { CreateButton } from '@/features/header'
 import { usePollDraft } from '@/features/poll'
 import { useStoriesStore } from '@/features/stories'
+import { AddStory } from '@/features/stories/add-story'
 import { VideoUploadDialog } from '@/features/video-upload'
 import { assetUrl } from '@/shared/config'
 import { ANIME_LIST } from '@/shared/graphql/documents/anime'
@@ -25,6 +26,7 @@ import Posts from '../post'
 import { ProfileAnime } from './anime'
 import { ProfileDetails } from './details'
 import { buildDetails } from './details-model'
+import { AvatarMenu } from './avatar-menu'
 import { MediaPreview } from './media-preview'
 import { ProfilePhotos } from './photos'
 import { ProfileSide } from './side'
@@ -166,7 +168,12 @@ export const ArtWork = () => {
         ]),
   ]
 
-  const avatar = useSrcAvatar(user.avatar || '')
+  // Свой аватар берём из сессии: после смены или удаления он обновляется сразу, без перезагрузки профиля
+  const avatarPath = (isOwn ? refreshData.avatar : '') || user.avatar || ''
+  const avatar = useSrcAvatar(avatarPath)
+  const [avatarMenu, setAvatarMenu] = useState(false)
+  const newStoryRef = useRef<(() => void) | null>(null)
+  const avatarRef = useRef<HTMLDivElement>(null)
   const cover = useSrcAvatar(user.backgroundImage || '', null)
   const birthTimestamp = toTimestamp(user.birthDate)
   const birthLabel = birthTimestamp
@@ -246,17 +253,30 @@ export const ArtWork = () => {
         </div>
 
         <div className={cl.head}>
-          <div className={cl.avatarWrap}>
+          <div className={cl.avatarWrap} ref={avatarRef}>
             <ImageLoading
               onClick={() => {
-                if (storyGroup) openStory(id)
+                if (isOwn) setAvatarMenu((open) => !open)
+                else if (storyGroup) openStory(id)
                 else if (avatar) openPhotos([{ src: avatar, name: user.login || 'avatar' }])
               }}
-              title={storyGroup ? 'Смотреть историю' : undefined}
+              title={isOwn ? 'Фотография профиля' : storyGroup ? 'Смотреть историю' : undefined}
               className={`${cl.avatar} ${storyGroup ? (storyGroup.allSeen ? cl.storySeen : cl.storyNew) : ''}`}
               src={avatar}
             />
             {presence.online && !restricted && <span className={cl.onlineDot} title='В сети' />}
+            {isOwn && avatarMenu && (
+              <AvatarMenu
+                avatarSrc={avatar}
+                avatarPath={avatarPath}
+                hasStory={!!storyGroup}
+                onOpenStory={() => openStory(id)}
+                onNewStory={() => newStoryRef.current?.()}
+                onOpenPhoto={() => openPhotos([{ src: avatar, name: user.login || 'avatar' }])}
+                onClose={() => setAvatarMenu(false)}
+                anchor={avatarRef.current}
+              />
+            )}
           </div>
 
           <div className={cl.identity}>
@@ -383,6 +403,7 @@ export const ArtWork = () => {
       )}
       {isOwn && !restricted && <CreateButton />}
       {isOwn && composerOpen && <PostDialog onClose={() => setComposerOpen(false)} />}
+      {isOwn && <AddStory openRef={newStoryRef} />}
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menuItems} onClose={() => setMenu(null)} />}
     </>
   )

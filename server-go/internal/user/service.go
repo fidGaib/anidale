@@ -502,6 +502,33 @@ func (s *Service) Update(ctx context.Context, u Update) (Profile, error) {
 	return p, nil
 }
 
+// RemoveAvatar ставит вместо своей фотографии аватар по умолчанию (по номеру человека, как миграция 00021)
+// и удаляет старый файл, если он больше никому не нужен. Возвращает путь нового аватара.
+func (s *Service) RemoveAvatar(ctx context.Context) (string, error) {
+	sess, err := s.Current(ctx)
+	if err != nil {
+		return "", err
+	}
+	old, err := s.q.ProfileImages(ctx, sess.ID)
+	if err != nil {
+		return "", err
+	}
+	avatar := defaultAvatars[sess.ID%len(defaultAvatars)]
+	if old.Avatar == avatar {
+		return avatar, nil
+	}
+	if _, err := s.q.UpdateProfile(ctx, userdb.UpdateProfileParams{ID: sess.ID, Avatar: &avatar}); err != nil {
+		return "", err
+	}
+	if old.Avatar != "" && !strings.HasPrefix(old.Avatar, "/avatars/") {
+		if used, err := s.q.AvatarUsedByOthers(ctx, userdb.AvatarUsedByOthersParams{Avatar: old.Avatar, ID: sess.ID}); err == nil && !used {
+			s.files.Remove(old.Avatar, ".webp")
+		}
+	}
+	httpx.FromContext(ctx).Forget(memoSession)
+	return avatar, nil
+}
+
 // ---------- Почта и пароли ----------
 
 var tokenTTL = map[string]time.Duration{"verify": 24 * time.Hour, "reset": time.Hour}

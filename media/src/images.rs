@@ -26,10 +26,10 @@ const SMALL_SIDE: u32 = 320;
 /// Ширины вариантов меньше medium: телефон и планшет. Суффикс имени — ширина.
 pub const VARIANT_WIDTHS: [u32; 2] = [480, 960];
 
-const WEBP_QUALITY: f32 = 80.0;
+const WEBP_QUALITY: f32 = 85.0;
 const SMALL_WEBP_QUALITY: f32 = 60.0;
-/// Качество AVIF (1–100): 60 визуально близко к webp 80 при файле заметно меньше.
-const AVIF_QUALITY: u8 = 60;
+/// Качество AVIF (1–100): 70 — без заметной «мыльности» на артах, файл всё ещё меньше webp 85.
+const AVIF_QUALITY: u8 = 70;
 const SMALL_AVIF_QUALITY: u8 = 50;
 /// Скорость кодера AVIF (1 — медленно и лучше, 10 — быстро). 7 — разумная цена за загрузку.
 const AVIF_SPEED: u8 = 7;

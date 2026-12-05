@@ -81,3 +81,9 @@ export const updateUserQuery = graphql(`
     }
   }
 `)
+
+export const REMOVE_AVATAR = graphql(`
+  mutation REMOVE_AVATAR {
+    removeAvatar
+  }
+`)
