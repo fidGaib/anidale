@@ -17,6 +17,18 @@
   position: relative;
 }
 
+/* Посты подряд лежат на одной подложке: без зазора, скругления только снаружи */
+.wrapper.wrapper + .wrapper.wrapper {
+  margin-top: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.wrapper.wrapper:has(+ .wrapper) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
 /* Раскрытые комментарии не должны обрезаться ограничением высоты */
 .wrapperOpen {
   max-height: none;
