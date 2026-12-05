@@ -8,6 +8,8 @@ package main
 //	anidale anime import --source anilist          без Shikimori (английские названия)
 //	anidale anime import --draft                   импортировать черновиками
 //	anidale anime import --no-schedule             не трогать расписание
+//	anidale anime import --all                     весь каталог Shikimori (без клипов, промо и 18+)
+//	anidale anime import --all --from-page 120     продолжить с 120-й страницы
 //
 // Повторный запуск обновляет релизы по sourceId (mal:<id> / anilist:<id>), дублей не появляется.
 // Постеры сохраняются внешними ссылками; серии не создаются.
@@ -38,11 +40,19 @@ func animeImport(ctx context.Context, pool *pgxpool.Pool, args []string) error {
 	dryRun := fs.Bool("dry-run", false, "ничего не записывать, только показать")
 	draft := fs.Bool("draft", false, "импортировать как черновики")
 	noSchedule := fs.Bool("no-schedule", false, "не добавлять ближайшие серии в расписание")
+	all := fs.Bool("all", false, "весь каталог Shikimori страницами по 50")
+	fromPage := fs.Int("from-page", 1, "с --all: с какой страницы начать")
+	pages := fs.Int("pages", 0, "с --all: сколько страниц взять (0 — все)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if fs.NArg() > 0 {
 		return fmt.Errorf("лишние аргументы: %s", strings.Join(fs.Args(), " "))
+	}
+	if *all {
+		return animeImportAll(ctx, pool, anime.AllOptions{
+			FromPage: *fromPage, MaxPages: *pages, DryRun: *dryRun, Draft: *draft, WithSchedule: !*noSchedule,
+		})
 	}
 	if *source != "shikimori" && *source != "anilist" {
 		return errors.New("--source: допустимо shikimori или anilist")
@@ -106,6 +116,33 @@ func animeImport(ctx context.Context, pool *pgxpool.Pool, args []string) error {
 		if created+updated > 0 {
 			fmt.Println("На сайте изменения появятся в течение 30 секунд: каталог кэшируется.")
 		}
+	}
+	return nil
+}
+
+// animeImportAll — весь каталог Shikimori. Печатает ход по страницам; при сбое говорит, с какой продолжить.
+func animeImportAll(ctx context.Context, pool *pgxpool.Pool, opts anime.AllOptions) error {
+	if err := platformdb.Migrate(ctx, pool, slog.Default()); err != nil {
+		return err
+	}
+	started := time.Now()
+	opts.Progress = func(page, created, updated, skipped int) {
+		fmt.Printf("страница %d · создано %d, обновлено %d, пропущено %d · %s\n",
+			page, created, updated, skipped, time.Since(started).Round(time.Second))
+	}
+	res, err := anime.NewImporter(pool, slog.Default()).ImportAll(ctx, opts)
+	mode := ""
+	if opts.DryRun {
+		mode = " (dry-run, контент не менялся)"
+	}
+	fmt.Printf("\nИтого%s: страниц %d, создано %d, обновлено %d, пропущено %d.\n",
+		mode, res.Pages, res.Created, res.Updated, res.Skipped)
+	if err != nil {
+		next := res.LastPage + 1
+		if res.LastPage == 0 {
+			next = opts.FromPage
+		}
+		return fmt.Errorf("%w\nПродолжить: anidale anime import --all --from-page %d", err, next)
 	}
 	return nil
 }

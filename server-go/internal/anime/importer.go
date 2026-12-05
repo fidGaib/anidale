@@ -31,9 +31,10 @@ import (
 )
 
 const (
-	anilistEndpoint  = "https://graphql.anilist.co"
-	shikimoriAPI     = "https://shikimori.one/api/animes"
-	shikimoriSite    = "https://shikimori.one"
+	anilistEndpoint = "https://graphql.anilist.co"
+	// Shikimori переехал с shikimori.one на shikimori.io (старый домен отвечает редиректом).
+	shikimoriAPI     = "https://shikimori.io/api/animes"
+	shikimoriSite    = "https://shikimori.io"
 	anilistSite      = "https://anilist.co"
 	importUserAgent  = "anidale-metadata-import/1.0"
 	shikimoriTimeout = 30 * time.Second
