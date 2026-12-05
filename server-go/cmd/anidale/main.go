@@ -21,6 +21,7 @@ import (
 	"anidale/graph"
 	"anidale/internal/anime"
 	"anidale/internal/article"
+	"anidale/internal/clientlog"
 	"anidale/internal/community"
 	"anidale/internal/config"
 	"anidale/internal/fileaccess"
@@ -28,7 +29,6 @@ import (
 	"anidale/internal/message"
 	"anidale/internal/music"
 	"anidale/internal/notify"
-	"anidale/internal/push"
 	"anidale/internal/photo"
 	"anidale/internal/platform/db"
 	"anidale/internal/platform/filehash"
@@ -42,6 +42,7 @@ import (
 	"anidale/internal/poll"
 	"anidale/internal/post"
 	"anidale/internal/privacy"
+	"anidale/internal/push"
 	"anidale/internal/realtime"
 	"anidale/internal/search"
 	"anidale/internal/server"
@@ -251,6 +252,7 @@ func run() error {
 		Stories:       story.NewService(pool, users, communities, hub, files, images, limiter, log),
 		Privacy:       privacyService,
 		Push:          pusher,
+		ClientLog:     clientlog.New(limiter, log),
 	}
 
 	// Пост, релиз, серия и статья по ссылке: содержимое отрисовывает сервис render (Rust, Dioxus), сервер

@@ -1,0 +1,4 @@
+extend type Mutation {
+  "Ошибка JavaScript в браузере: сервер пишет её в журнал. Не больше 20 за 10 минут с одного адреса."
+  reportClientError(message: String!, stack: String, url: String): Boolean!
+}

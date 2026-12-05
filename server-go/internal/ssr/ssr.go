@@ -10,6 +10,7 @@ package ssr
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"html"
 	"log/slog"
@@ -243,6 +244,8 @@ type og struct {
 	Published   time.Time
 	// NoIndex — страницу не показывать в поиске (закрытый профиль или сообщество)
 	NoIndex bool
+	// LD — разметка schema.org (JSON-LD): поисковики показывают по ней постер, год, автора
+	LD map[string]any
 }
 
 // meta — мета-теги Open Graph и заголовок страницы (уже экранированный).
@@ -275,6 +278,13 @@ func (h *Handler) meta(o og) (head, title string) {
 	fmt.Fprintf(&b, `<meta name="twitter:card" content="%s" />`, card)
 	if o.NoIndex {
 		fmt.Fprint(&b, `<meta name="robots" content="noindex" />`)
+	}
+	if o.LD != nil {
+		o.LD["@context"] = "https://schema.org"
+		// json.Marshal экранирует <, > и & — текст пользователя не закроет </script>
+		if data, err := json.Marshal(o.LD); err == nil {
+			fmt.Fprintf(&b, `<script type="application/ld+json">%s</script>`, data)
+		}
 	}
 	if !o.Published.IsZero() {
 		tag("article:published_time", o.Published.UTC().Format(time.RFC3339))

@@ -119,3 +119,15 @@ func TestAvatarURLSiteFile(t *testing.T) {
 		t.Fatalf("аватар по умолчанию — файл сайта, а не хранилища: %s", got)
 	}
 }
+
+func TestJSONLDEscaped(t *testing.T) {
+	h := &Handler{site: "https://anidale.test"}
+	head, _ := h.meta(og{Type: "article", Title: "x", URL: "/article/1",
+		LD: map[string]any{"@type": "Article", "headline": `</script><script>alert(1)</script>`}})
+	if strings.Contains(head, "<script>alert") || !strings.Contains(head, `"@context":"https://schema.org"`) {
+		t.Fatalf("JSON-LD должен быть экранирован и с @context: %s", head)
+	}
+	if strings.Count(head, "</script>") != 1 {
+		t.Fatalf("текст не должен закрывать тег: %s", head)
+	}
+}

@@ -1,0 +1,6 @@
+[Unit]
+Description=AniDale health check (site, disk, certificate, backup)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/anidale-health.sh

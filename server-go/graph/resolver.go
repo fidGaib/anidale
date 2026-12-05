@@ -5,6 +5,7 @@ package graph
 import (
 	"anidale/internal/anime"
 	"anidale/internal/article"
+	"anidale/internal/clientlog"
 	"anidale/internal/community"
 	"anidale/internal/friend"
 	"anidale/internal/message"
@@ -38,4 +39,5 @@ type Resolver struct {
 	Privacy       *privacy.Service
 	Polls         *poll.Service
 	Push          *push.Service
+	ClientLog     *clientlog.Service
 }

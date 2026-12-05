@@ -5,6 +5,8 @@
 Description=AniDale render
 After=network-online.target
 
+# Сбой — уведомление в Telegram (deploy/anidale-alert.sh)
+OnFailure=anidale-alert@%n.service
 [Service]
 Type=simple
 User=anidale

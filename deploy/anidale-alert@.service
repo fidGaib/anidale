@@ -1,0 +1,7 @@
+[Unit]
+# Вызывается при сбое службы (OnFailure=anidale-alert@%n.service): шлёт уведомление с концом её журнала.
+Description=AniDale alert for %i
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/anidale-alert.sh --unit %i

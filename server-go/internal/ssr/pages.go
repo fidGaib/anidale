@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"anidale/internal/anime"
@@ -161,7 +162,7 @@ func (h *Handler) releaseOrEpisode(r *http.Request, ctx context.Context, watch b
 	// Без просмотра на сайте /watch/<id> — та же страница релиза (клиент туда и перенаправит)
 	watch = watch && h.anime.Playback()
 	o := og{Type: "video.tv_show", Title: rel.Title, Description: rel.Description, URL: card.ReleaseUrl,
-		Image: card.PosterUrl}
+		Image: card.PosterUrl, LD: h.releaseLD(rel, card)}
 	if watch {
 		// Без ?episode= клиент открывает первую серию (или с места остановки) — для бота это первая
 		number := positive(r.URL.Query().Get("episode"))
@@ -251,6 +252,39 @@ func (h *Handler) articlePage(r *http.Request, ctx context.Context) (*rendered, 
 	rctx, cancel := renderCtx(ctx)
 	defer cancel()
 	frag, err := h.api.Article(rctx, card)
+	ld := map[string]any{"@type": "Article", "headline": cut(a.Title, 110), "datePublished": a.Date.UTC().Format(time.RFC3339),
+		"author":           map[string]any{"@type": "Person", "name": a.User.Login, "url": h.absolute(card.AuthorUrl)},
+		"mainEntityOfPage": h.absolute(fmt.Sprintf("/article/%d", a.ID))}
+	if card.CoverUrl != "" {
+		ld["image"] = h.absolute(card.CoverUrl)
+	}
 	return h.withMeta(og{Type: "article", Title: a.Title, Description: excerpt(card),
-		URL: fmt.Sprintf("/article/%d", a.ID), Image: card.CoverUrl, BigImage: card.CoverUrl != "", Published: a.Date}, frag, err)
+		URL: fmt.Sprintf("/article/%d", a.ID), Image: card.CoverUrl, BigImage: card.CoverUrl != "", Published: a.Date, LD: ld}, frag, err)
+}
+
+// releaseLD — релиз как сериал или фильм schema.org.
+func (h *Handler) releaseLD(rel *anime.Release, card *renderpb.ReleaseCard) map[string]any {
+	ld := map[string]any{"@type": "TVSeries", "name": rel.Title, "url": h.absolute(card.ReleaseUrl), "inLanguage": "ja"}
+	if rel.Type == "Фильм" {
+		ld["@type"] = "Movie"
+	}
+	if rel.OriginalTitle != "" && rel.OriginalTitle != rel.Title {
+		ld["alternateName"] = rel.OriginalTitle
+	}
+	if d := cut(strings.Join(strings.Fields(rel.Description), " "), 300); d != "" {
+		ld["description"] = d
+	}
+	if card.PosterUrl != "" {
+		ld["image"] = h.absolute(card.PosterUrl)
+	}
+	if rel.Year > 0 {
+		ld["datePublished"] = strconv.Itoa(rel.Year)
+	}
+	if len(card.Genres) > 0 {
+		ld["genre"] = card.Genres
+	}
+	if rel.EpisodesCount > 0 && ld["@type"] == "TVSeries" {
+		ld["numberOfEpisodes"] = rel.EpisodesCount
+	}
+	return ld
 }

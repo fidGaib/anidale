@@ -439,6 +439,7 @@ type ComplexityRoot struct {
 		RemovePhoto               func(childComplexity int, id int) int
 		RemovePost                func(childComplexity int, id int) int
 		RemoveVideo               func(childComplexity int, id int) int
+		ReportClientError         func(childComplexity int, message string, stack *string, url *string) int
 		ReportPost                func(childComplexity int, id int, reason string) int
 		RepostPost                func(childComplexity int, id int, comment *string) int
 		RequestPasswordReset      func(childComplexity int, email string) int
@@ -880,6 +881,7 @@ type MutationResolver interface {
 	LeaveWatchParty(ctx context.Context, code string) (bool, error)
 	SyncWatchParty(ctx context.Context, code string, episodeID int, position float64, paused bool) (*anime.Party, error)
 	SaveAnimeWatchLinks(ctx context.Context, releaseID int, links []model.AnimeWatchLinkInput) ([]anime.WatchLink, error)
+	ReportClientError(ctx context.Context, message string, stack *string, url *string) (bool, error)
 	CreateCommunity(ctx context.Context, name string, description *string, avatar *graphql.Upload, isClosed *bool) (*community.Community, error)
 	UpdateCommunity(ctx context.Context, id int, name *string, description *string, status *string, website *string, isClosed *bool, avatar *graphql.Upload, cover *graphql.Upload, removeCover *bool) (*community.Community, error)
 	JoinCommunity(ctx context.Context, id int) (*community.Community, error)
@@ -3089,6 +3091,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.RemoveVideo(childComplexity, args["id"].(int)), true
+	case "Mutation.reportClientError":
+		if e.ComplexityRoot.Mutation.ReportClientError == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_reportClientError_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.ReportClientError(childComplexity, args["message"].(string), args["stack"].(*string), args["url"].(*string)), true
 	case "Mutation.reportPost":
 		if e.ComplexityRoot.Mutation.ReportPost == nil {
 			break
@@ -6087,6 +6100,11 @@ type ArticleCard {
   title: String!
   cover: String!
   excerpt: String!
+}
+`, BuiltIn: false},
+	{Name: "../schema/clientlog.graphqls", Input: `extend type Mutation {
+  "Ошибка JavaScript в браузере: сервер пишет её в журнал. Не больше 20 за 10 минут с одного адреса."
+  reportClientError(message: String!, stack: String, url: String): Boolean!
 }
 `, BuiltIn: false},
 	{Name: "../schema/community.graphqls", Input: `extend type Query {
@@ -9464,6 +9482,36 @@ func (ec *executionContext) field_Mutation_removeVideo_args(ctx context.Context,
 		return nil, err
 	}
 	args["id"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_reportClientError_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "message",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["message"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "stack",
+		func(ctx context.Context, v any) (*string, error) {
+			return ec.unmarshalOString2ᚖstring(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["stack"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "url",
+		func(ctx context.Context, v any) (*string, error) {
+			return ec.unmarshalOString2ᚖstring(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["url"] = arg2
 	return args, nil
 }
 
@@ -18402,6 +18450,50 @@ func (ec *executionContext) fieldContext_Mutation_saveAnimeWatchLinks(ctx contex
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Mutation_saveAnimeWatchLinks_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_reportClientError(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_reportClientError(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().ReportClientError(ctx, fc.Args["message"].(string), fc.Args["stack"].(*string), fc.Args["url"].(*string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_reportClientError(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_reportClientError_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -34739,6 +34831,13 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 		case "saveAnimeWatchLinks":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_saveAnimeWatchLinks(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "reportClientError":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_reportClientError(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++

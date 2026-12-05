@@ -7,6 +7,8 @@
 #   sudo systemctl enable --now anidale-backup.timer
 Description=AniDale backup (database and storage)
 
+# Сбой — уведомление в Telegram (deploy/anidale-alert.sh)
+OnFailure=anidale-alert@%n.service
 [Service]
 Type=oneshot
 User=anidale

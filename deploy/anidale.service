@@ -9,6 +9,8 @@ Description=AniDale server
 After=network-online.target postgresql.service redis-server.service anidale-media.service anidale-search.service
 Wants=network-online.target
 
+# Сбой — уведомление в Telegram (deploy/anidale-alert.sh)
+OnFailure=anidale-alert@%n.service
 [Service]
 Type=simple
 User=anidale
