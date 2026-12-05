@@ -105,7 +105,11 @@
 /* просмотр */
 .overlay {
   position: fixed;
-  inset: 0;
+  /* Видимая часть экрана: с открытой клавиатурой окно над ней (переменные — shared/lib/keyboard-scroll) */
+  top: var(--vv-top, 0px);
+  right: 0;
+  left: 0;
+  height: var(--vv-height, 100%);
   z-index: 3500;
   display: flex;
   align-items: center;
@@ -116,7 +120,7 @@
 /* Сцена в пропорциях истории 9:16: полоски, шапка и низ лежат на самой картинке, а не вокруг неё */
 .stage {
   position: relative;
-  width: min(420px, 100vw, calc((100dvh - 24px) * 9 / 16));
+  width: min(420px, 100vw, calc((var(--vv-height, 100dvh) - 24px) * 9 / 16));
   aspect-ratio: 9 / 16;
   overflow: hidden;
   border-radius: 14px;

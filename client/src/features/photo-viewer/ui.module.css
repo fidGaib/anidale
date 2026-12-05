@@ -1,6 +1,10 @@
 .overlay {
   position: fixed;
-  inset: 0;
+  /* Видимая часть экрана: с открытой клавиатурой окно над ней (переменные — shared/lib/keyboard-scroll) */
+  top: var(--vv-top, 0px);
+  right: 0;
+  left: 0;
+  height: var(--vv-height, 100%);
   z-index: 3000;
   display: flex;
   background: rgba(0, 0, 0, 0.94);

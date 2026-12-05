@@ -35,10 +35,15 @@ const GAP = 4
 const placeList = (field: HTMLTextAreaElement): CSSProperties => {
   const r = field.getBoundingClientRect()
   const width = Math.min(280, r.width)
-  const below = window.innerHeight - r.bottom
+  // Видимая часть экрана: на телефоне снизу её закрывает клавиатура, и список под полем оказался бы за ней
+  const vv = window.visualViewport
+  const visibleTop = vv?.offsetTop ?? 0
+  const visibleBottom = vv ? vv.offsetTop + vv.height : window.innerHeight
+  const below = visibleBottom - r.bottom
+  const above = r.top - visibleTop
   const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8))
-  if (below < LIST_HEIGHT + GAP && r.top > below) {
-    return { left, width, bottom: window.innerHeight - r.top + GAP, maxHeight: Math.min(LIST_HEIGHT, r.top - 8 - GAP) }
+  if (below < LIST_HEIGHT + GAP && above > below) {
+    return { left, width, bottom: window.innerHeight - r.top + GAP, maxHeight: Math.min(LIST_HEIGHT, above - 8 - GAP) }
   }
   return { left, width, top: r.bottom + GAP, maxHeight: Math.min(LIST_HEIGHT, below - 8 - GAP) }
 }

@@ -1,9 +1,9 @@
 .modal_window {
   position: fixed;
   width: 100vw;
-  height: 100vh;
+  height: var(--vv-height, 100vh);
   left: 0;
-  top: 0;
+  top: var(--vv-top, 0px);
   background: rgba(0, 0, 0, 0.5);
   z-index: 999;
   display: flex;
