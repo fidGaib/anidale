@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 450" width="300" height="450">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2a1a1a"/>
+      <stop offset="1" stop-color="#141414"/>
+    </linearGradient>
+  </defs>
+  <rect width="300" height="450" fill="url(#g)"/>
+  <g transform="translate(150 200)" fill="none" stroke="#a52a2a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity="0.85">
+    <rect x="-48" y="-30" width="96" height="66" rx="10"/>
+    <path d="M-16 -46 0 -30 16 -46"/>
+    <path d="M-8 -10 14 3 -8 16z" fill="#a52a2a" stroke="none"/>
+  </g>
+  <text x="150" y="280" fill="#8a8a8a" font-family="system-ui, sans-serif" font-size="20" text-anchor="middle">Нет постера</text>
+</svg>
