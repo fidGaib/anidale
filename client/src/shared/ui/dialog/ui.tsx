@@ -1,4 +1,6 @@
-import { ReactNode, useEffect } from 'react'
+import { ReactNode, useEffect, useRef } from 'react'
+
+import { useKeyboardViewport } from '@/shared/hooks/useKeyboardViewport'
 
 import cl from './ui.module.css'
 
@@ -21,6 +23,9 @@ interface Props {
 
 /** Модальное окно по центру экрана с затемнением. */
 export const Dialog = ({ title, onClose, busy = false, width = 480, headerExtra, children, footer, bare }: Props) => {
+  const overlayRef = useRef<HTMLDivElement>(null)
+  // На телефоне окно стоит над клавиатурой и возвращается на место, когда она скрывается
+  useKeyboardViewport(overlayRef)
   useEffect(() => {
     // Перехватываем Escape раньше остальных: закрыться должно только верхнее окно
     const onKey = (e: KeyboardEvent) => {
@@ -33,7 +38,7 @@ export const Dialog = ({ title, onClose, busy = false, width = 480, headerExtra,
   }, [onClose, busy])
 
   return (
-    <div className={cl.overlay} data-scroll-lock onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
+    <div ref={overlayRef} className={cl.overlay} data-scroll-lock onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
       <div
         className={`playground ${cl.dialog}`}
         style={{ width: `min(${width}px, 96vw)` }}

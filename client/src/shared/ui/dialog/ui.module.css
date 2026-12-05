@@ -83,20 +83,24 @@
  * на весь экран.
  */
 @media (max-width: 600px) {
+  /* Затемнение — ровно видимая часть экрана: с открытой клавиатурой шторка стоит прямо над ней */
   .overlay {
+    top: var(--vv-top, 0px);
+    bottom: auto;
+    height: var(--vv-height, 100dvh);
     align-items: flex-end;
   }
 
   .dialog {
     width: 100vw !important;
-    max-height: calc(100dvh - 12px);
+    max-height: calc(var(--vv-height, 100dvh) - 12px);
     border-radius: 16px 16px 0 0;
     padding-bottom: env(safe-area-inset-bottom);
   }
 
   .dialog:has(> .bare) {
-    height: 100dvh;
-    max-height: 100dvh;
+    height: var(--vv-height, 100dvh);
+    max-height: var(--vv-height, 100dvh);
     border-radius: 0;
   }
 
