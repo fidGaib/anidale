@@ -3,9 +3,12 @@ import ReactDOM from 'react-dom/client'
 import App from './app'
 import { detectAvif } from './shared/lib/image-source'
 import { installPosterFallback } from './shared/lib/poster-fallback'
+import { installKeyboardScrollFix } from './shared/lib/keyboard-scroll'
 
 // Внешний постер не загрузился — показываем заглушку
 installPosterFallback()
+// Клавиатура телефона сдвигает страницу и не возвращает её — возвращаем сами
+installKeyboardScrollFix()
 
 // Формат картинок выбирается до первого рендера, чтобы не грузить одну картинку дважды
 void detectAvif().finally(() => {
