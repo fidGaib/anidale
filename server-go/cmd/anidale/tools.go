@@ -4,7 +4,8 @@ package main
 //
 //	anidale admin <почта или логин>   выдать роль администратора
 //	anidale anime import [флаги]       заполнить каталог метаданными Shikimori/AniList (см. anime_import.go)
-//	anidale backup                     pg_dump базы и архив хранилища (BACKUP_DIR, BACKUP_KEEP_DAYS, BACKUP_DB_ONLY, PG_DUMP)
+//	anidale backup                     pg_dump базы и архив хранилища (BACKUP_DIR, BACKUP_KEEP_DAYS, BACKUP_DB_ONLY, PG_DUMP);
+//	                                   при S3_PRIVATE_BUCKET копия уходит и в закрытый бакет (BACKUP_REMOTE_KEEP_DAYS, 30)
 //	anidale storage report             место по папкам хранилища; код 1, если больше STORAGE_WARN_GB (20)
 //	anidale storage prune [--apply]    видео и каталоги HLS, на которые не ссылается база (старше PRUNE_HOURS, 24 ч)
 //	anidale storage dedupe [--apply]   одинаковые треки, загруженные несколько раз, свести к одному файлу
@@ -110,7 +111,7 @@ func pgEnv(link string) []string {
 		"PGPASSWORD="+pass, "PGDATABASE="+strings.TrimPrefix(u.Path, "/"))
 }
 
-func backup(cfg *config.Config) error {
+func backup(ctx context.Context, cfg *config.Config) error {
 	backupDir := os.Getenv("BACKUP_DIR")
 	if backupDir == "" {
 		backupDir = "backups"
@@ -136,6 +137,7 @@ func backup(cfg *config.Config) error {
 		return mb(st.Size())
 	}
 
+	var made []string
 	dumpFile := filepath.Join(backupDir, name+".dump")
 	fmt.Println("Дамп базы →", dumpFile)
 	dump := exec.Command(pgDump, "--format=custom", "--no-owner", "--no-privileges", "--file", dumpFile)
@@ -145,6 +147,7 @@ func backup(cfg *config.Config) error {
 		return fmt.Errorf("pg_dump завершился с ошибкой: %w", err)
 	}
 	fmt.Println("Готово:", size(dumpFile))
+	made = append(made, dumpFile)
 
 	if !dbOnly {
 		if _, err := os.Stat(cfg.StorageDir); err != nil {
@@ -158,6 +161,7 @@ func backup(cfg *config.Config) error {
 				return fmt.Errorf("tar завершился с ошибкой: %w", err)
 			}
 			fmt.Println("Готово:", size(archive))
+			made = append(made, archive)
 		}
 	}
 
@@ -173,6 +177,37 @@ func backup(cfg *config.Config) error {
 		}
 	}
 	fmt.Printf("Резервная копия завершена. Храним %d дн. в %s\n", keepDays, backupDir)
+	return backupRemote(ctx, cfg, made)
+}
+
+// backupRemote отправляет копию в закрытый бакет: копия на том же диске, что и база, пропадёт вместе
+// с сервером. Без S3_PRIVATE_BUCKET шаг пропускается; ошибка выгрузки — ошибка всей команды,
+// чтобы systemd пометил запуск как неудачный.
+func backupRemote(ctx context.Context, cfg *config.Config, made []string) error {
+	if !cfg.S3.Enabled() || cfg.S3.PrivateBucket == "" {
+		fmt.Println("S3_PRIVATE_BUCKET не задан: копия только на диске")
+		return nil
+	}
+	files, err := openFiles(cfg, slog.Default())
+	if err != nil {
+		return err
+	}
+	for _, f := range made {
+		key, err := files.UploadBackup(ctx, f)
+		if err != nil {
+			return fmt.Errorf("выгрузка %s в бакет: %w", filepath.Base(f), err)
+		}
+		fmt.Printf("В бакет %s → %s\n", cfg.S3.PrivateBucket, key)
+	}
+	keep := envInt("BACKUP_REMOTE_KEEP_DAYS", 30)
+	removed, err := files.PruneBackups(ctx, time.Now().Add(-time.Duration(keep)*24*time.Hour))
+	for _, key := range removed {
+		fmt.Println("Удалена старая копия в бакете:", key)
+	}
+	if err != nil {
+		return fmt.Errorf("очистка старых копий в бакете: %w", err)
+	}
+	fmt.Printf("В бакете храним %d дн.\n", keep)
 	return nil
 }
 
@@ -354,7 +389,7 @@ func runTool(ctx context.Context, pool *pgxpool.Pool, cfg *config.Config, args [
 		}
 		return true, errors.New("использование: anidale anime import [--source shikimori|anilist] [--season 2026-fall] [--limit 20] [--dry-run] [--draft] [--no-schedule]")
 	case "backup":
-		return true, backup(cfg)
+		return true, backup(ctx, cfg)
 	case "storage":
 		switch {
 		case len(args) > 1 && args[1] == "report":

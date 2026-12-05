@@ -176,6 +176,12 @@ web() {
   step "nginx"
   install -d /var/www/certbot
   local conf=/etc/nginx/nginx.conf
+  # На сервере перед nginx стоит xray (VPN): nginx там слушает 127.0.0.1:8443 с PROXY protocol, а шаблон
+  # рассчитан на 443. Перезапись сломала бы и сайт, и VPN — такой конфиг правится только вручную.
+  if [ -f /usr/local/etc/xray/config.json ] && grep -q proxy_protocol "$conf" 2>/dev/null; then
+    echo "!!! nginx: стоит xray, $conf не перезаписываю (шаблон — nginx/anidale.prod.conf)"
+    return 0
+  fi
   cp "$APP/nginx/anidale.prod.conf" "$conf"
   if [ ! -f "/etc/letsencrypt/live/$DOMAIN/fullchain.pem" ]; then
     # Сертификата ещё нет: временный самоподписанный, чтобы nginx поднялся; настоящий — шаг cert
