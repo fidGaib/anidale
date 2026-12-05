@@ -1771,6 +1771,36 @@ func (q *Queries) SimilarReleases(ctx context.Context, arg SimilarReleasesParams
 	return items, nil
 }
 
+const sitemapReleases = `-- name: SitemapReleases :many
+SELECT "id", "updatedAt" FROM "AnimeRelease" WHERE "isPublished" ORDER BY "id" LIMIT 49000
+`
+
+type SitemapReleasesRow struct {
+	ID        int
+	UpdatedAt time.Time
+}
+
+// Опубликованные релизы для sitemap.xml (у файла предел — 50 000 адресов).
+func (q *Queries) SitemapReleases(ctx context.Context) ([]SitemapReleasesRow, error) {
+	rows, err := q.db.Query(ctx, sitemapReleases)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SitemapReleasesRow{}
+	for rows.Next() {
+		var i SitemapReleasesRow
+		if err := rows.Scan(&i.ID, &i.UpdatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateEpisode = `-- name: UpdateEpisode :one
 UPDATE "AnimeEpisode" SET
   "releaseId" = $1, number = $2, title = $3,

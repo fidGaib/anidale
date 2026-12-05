@@ -27,19 +27,13 @@ func positive(s string) int {
 func (h *Handler) feedPage(r *http.Request, ctx context.Context) (*rendered, error) {
 	id := positive(r.URL.Query().Get("post"))
 	if id == 0 {
-		return nil, nil
+		return h.sectionPage("/feed")(r, ctx)
 	}
 	p, err := h.posts.One(ctx, id)
 	if err != nil || p == nil {
 		return nil, err
 	}
 	card := h.postCard(p)
-	rctx, cancel := renderCtx(ctx)
-	defer cancel()
-	frag, err := h.api.Post(rctx, card)
-	if err != nil {
-		return nil, err
-	}
 	o := og{Type: "article", Title: card.Author, Description: card.Text, URL: card.Url, Published: p.Date}
 	if o.Title == "" {
 		o.Title = "Запись"
@@ -49,8 +43,21 @@ func (h *Handler) feedPage(r *http.Request, ctx context.Context) (*rendered, err
 	} else {
 		o.Image = card.AvatarUrl
 	}
+	rctx, cancel := renderCtx(ctx)
+	defer cancel()
+	frag, err := h.api.Post(rctx, card)
+	return h.withMeta(o, frag, err)
+}
+
+// withMeta — мета-теги есть всегда; без ответа render (упал, не успел) страница уходит без карточки,
+// но с превью для мессенджеров.
+func (h *Handler) withMeta(o og, frag *renderpb.Fragment, err error) (*rendered, error) {
 	head, title := h.meta(o)
-	return &rendered{head: head, title: title, html: frag.Html}, nil
+	out := &rendered{head: head, title: title}
+	if err == nil && frag != nil {
+		out.html = frag.Html
+	}
+	return out, err
 }
 
 func (h *Handler) postCard(p *post.Post) *renderpb.PostCard {
@@ -182,11 +189,7 @@ func (h *Handler) releaseOrEpisode(r *http.Request, ctx context.Context, watch b
 	rctx, cancel := renderCtx(ctx)
 	defer cancel()
 	frag, err := h.api.Release(rctx, card)
-	if err != nil {
-		return nil, err
-	}
-	head, title := h.meta(o)
-	return &rendered{head: head, title: title, html: frag.Html}, nil
+	return h.withMeta(o, frag, err)
 }
 
 // ---------- Статья: /article/<id> ----------
@@ -248,10 +251,6 @@ func (h *Handler) articlePage(r *http.Request, ctx context.Context) (*rendered, 
 	rctx, cancel := renderCtx(ctx)
 	defer cancel()
 	frag, err := h.api.Article(rctx, card)
-	if err != nil {
-		return nil, err
-	}
-	head, title := h.meta(og{Type: "article", Title: a.Title, Description: excerpt(card),
-		URL: fmt.Sprintf("/article/%d", a.ID), Image: card.CoverUrl, BigImage: card.CoverUrl != "", Published: a.Date})
-	return &rendered{head: head, title: title, html: frag.Html}, nil
+	return h.withMeta(og{Type: "article", Title: a.Title, Description: excerpt(card),
+		URL: fmt.Sprintf("/article/%d", a.ID), Image: card.CoverUrl, BigImage: card.CoverUrl != "", Published: a.Date}, frag, err)
 }

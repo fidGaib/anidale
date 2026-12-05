@@ -256,7 +256,7 @@ func run() error {
 	// Пост, релиз, серия и статья по ссылке: содержимое отрисовывает сервис render (Rust, Dioxus), сервер
 	// вставляет его в index.html клиента. Без render или сборки клиента отдаётся обычная страница
 	pages, err := ssr.New(cfg.RenderAddr, ssr.Sources{Posts: posts, Anime: animeService, Articles: resolver.Articles,
-		Files: files}, cfg.ClientDist, cfg.ClientURL, log)
+		Files: files, Users: users, Privacy: privacyService, Communities: communityService}, cfg.ClientDist, cfg.ClientURL, log)
 	if err != nil {
 		return err
 	}

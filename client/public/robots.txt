@@ -1,0 +1,18 @@
+# Личные и служебные страницы поисковикам не нужны: без входа там пусто или форма
+User-agent: *
+Disallow: /messages
+Disallow: /settings
+Disallow: /friends
+Disallow: /bookmarks
+Disallow: /music
+Disallow: /admin/
+Disallow: /signout
+Disallow: /article/new
+Disallow: /*/edit
+Disallow: /verify-email
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /graphql
+Disallow: /storage/messages/
+
+Sitemap: https://anidale.ru/sitemap.xml

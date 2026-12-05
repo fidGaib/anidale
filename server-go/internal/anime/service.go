@@ -1084,3 +1084,22 @@ func derefStr(v *string) string {
 
 // SetSearch подключает полнотекстовый поиск.
 func (s *Service) SetSearch(finder *searchindex.Service) { s.finder = finder }
+
+// SitemapEntry — релиз в sitemap.xml.
+type SitemapEntry struct {
+	ID        int
+	UpdatedAt time.Time
+}
+
+// Sitemap — опубликованные релизы для sitemap.xml.
+func (s *Service) Sitemap(ctx context.Context) ([]SitemapEntry, error) {
+	rows, err := s.q.SitemapReleases(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]SitemapEntry, len(rows))
+	for i, r := range rows {
+		out[i] = SitemapEntry{ID: r.ID, UpdatedAt: r.UpdatedAt}
+	}
+	return out, nil
+}

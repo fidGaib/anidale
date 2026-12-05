@@ -80,3 +80,42 @@ func TestCut(t *testing.T) {
 		t.Errorf("cut = %q", got)
 	}
 }
+
+func TestInjectReplacesDefaultMeta(t *testing.T) {
+	h := &Handler{site: "https://anidale.test"}
+	withDefaults := strings.Replace(page, "</head>",
+		`<!-- meta --><meta property="og:title" content="AniDale — общий" /><!-- /meta --></head>`, 1)
+	head, title := h.meta(og{Type: "profile", Title: "kirito", URL: "/profile/7", NoIndex: true})
+	out := string(inject([]byte(withDefaults), head, title, ""))
+
+	if strings.Contains(out, "общий") || strings.Count(out, `property="og:title"`) != 1 {
+		t.Fatalf("общие мета-теги должны замениться тегами страницы: %s", out)
+	}
+	for _, want := range []string{
+		`<meta property="og:title" content="kirito — AniDale" />`,
+		// своей картинки нет — общая картинка сайта, крупно
+		`<meta property="og:image" content="https://anidale.test/og-image.png" />`,
+		`<meta name="twitter:card" content="summary_large_image" />`,
+		`<meta name="robots" content="noindex" />`,
+		`<meta property="og:locale" content="ru_RU" />`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("нет %q в %s", want, out)
+		}
+	}
+}
+
+func TestSmallImageCard(t *testing.T) {
+	h := &Handler{site: "https://anidale.test"}
+	head, _ := h.meta(og{Type: "profile", Title: "kirito", URL: "/profile/7", Image: "/storage/avatars/a-480.webp"})
+	if !strings.Contains(head, `content="summary"`) || strings.Contains(head, "noindex") {
+		t.Fatalf("аватар — маленькая карточка, страница индексируется: %s", head)
+	}
+}
+
+func TestAvatarURLSiteFile(t *testing.T) {
+	h := &Handler{site: "https://anidale.test"}
+	if got := h.avatarURL("/avatars/default-2.svg"); got != "/avatars/default-2.svg" {
+		t.Fatalf("аватар по умолчанию — файл сайта, а не хранилища: %s", got)
+	}
+}

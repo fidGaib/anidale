@@ -1,0 +1,14 @@
+{
+  "name": "AniDale",
+  "short_name": "AniDale",
+  "description": "Субд об аниме: каталог и расписание серий, видео, арты, AMV, статьи и сообщество фанатов.",
+  "lang": "ru",
+  "start_url": "/feed",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#141414",
+  "theme_color": "#a52a2a",
+  "icons": [
+    { "src": "/favicon-light.png", "sizes": "192x192", "type": "image/png", "purpose": "any" }
+  ]
+}

@@ -28,10 +28,13 @@ import (
 
 	"anidale/internal/anime"
 	"anidale/internal/article"
+	"anidale/internal/community"
 	"anidale/internal/fileaccess"
 	"anidale/internal/platform/renderpb"
 	"anidale/internal/platform/storage"
 	"anidale/internal/post"
+	"anidale/internal/privacy"
+	"anidale/internal/user"
 )
 
 // renderTimeout — сколько ждать render: страница не должна тормозить из-за необязательного блока.
@@ -42,10 +45,14 @@ type Handler struct {
 	posts    *post.Service
 	anime    *anime.Service
 	articles *article.Service
-	files    *storage.Root
-	dist     string // каталог сборки клиента (index.html)
-	site     string // адрес сайта для og:url и og:image
-	log      *slog.Logger
+	// users, privacy, communities — для мета-тегов профиля и сообщества (nil — страницы без них)
+	users       *user.Service
+	privacy     *privacy.Service
+	communities *community.Service
+	files       *storage.Root
+	dist        string // каталог сборки клиента (index.html)
+	site        string // адрес сайта для og:url и og:image
+	log         *slog.Logger
 
 	mu      sync.Mutex
 	page    []byte
@@ -54,10 +61,13 @@ type Handler struct {
 
 // Sources — откуда брать данные страниц.
 type Sources struct {
-	Posts    *post.Service
-	Anime    *anime.Service
-	Articles *article.Service
-	Files    *storage.Root
+	Posts       *post.Service
+	Anime       *anime.Service
+	Articles    *article.Service
+	Files       *storage.Root
+	Users       *user.Service
+	Privacy     *privacy.Service
+	Communities *community.Service
 }
 
 // New — соединение с render ленивое: сервис может стартовать позже или не работать вовсе.
@@ -67,6 +77,7 @@ func New(addr string, src Sources, dist, site string, log *slog.Logger) (*Handle
 		return nil, err
 	}
 	return &Handler{api: renderpb.NewRenderClient(conn), posts: src.Posts, anime: src.Anime, articles: src.Articles,
+		users: src.Users, privacy: src.Privacy, communities: src.Communities,
 		files: src.Files, dist: dist, site: strings.TrimRight(site, "/"), log: log}, nil
 }
 
@@ -77,6 +88,14 @@ func (h *Handler) Routes() map[string]http.Handler {
 		"GET /anime/{id}":   h.serve("релиз", h.releasePage),
 		"GET /watch/{id}":   h.serve("серия", h.watchPage),
 		"GET /article/{id}": h.serve("статья", h.articlePage),
+		// Только мета-теги: превью ссылок и поисковики
+		"GET /profile/{id}":   h.serve("профиль", h.profilePage),
+		"GET /community/{id}": h.serve("сообщество", h.communityPage),
+		"GET /tag/{tag}":      h.serve("тег", h.tagPage),
+		"GET /anime":          h.serve("раздел", h.sectionPage("/anime")),
+		"GET /anime/catalog":  h.serve("раздел", h.sectionPage("/anime/catalog")),
+		"GET /communities":    h.serve("раздел", h.sectionPage("/communities")),
+		"GET /sitemap.xml":    h.Sitemap(),
 	}
 }
 
@@ -136,14 +155,27 @@ func renderCtx(ctx context.Context) (context.Context, context.CancelFunc) {
 }
 
 // inject вставляет в index.html мета-теги, заголовок и отрисованный фрагмент (в пустой #root).
+// Общие мета-теги сайта (блок между <!-- meta --> и <!-- /meta -->) заменяются тегами страницы:
+// боты берут первый og:title, и общий заголовок перебил бы свой.
 func inject(page []byte, head, title, fragment string) []byte {
 	out := titleTag.ReplaceAllLiteral(page, []byte("<title>"+title+"</title>"))
-	out = bytes.Replace(out, []byte("</head>"), []byte(head+"</head>"), 1)
+	if defaultMeta.Match(out) {
+		out = defaultMeta.ReplaceAllLiteral(out, []byte(head))
+	} else {
+		out = bytes.Replace(out, []byte("</head>"), []byte(head+"</head>"), 1)
+	}
 	return bytes.Replace(out, []byte(`<div id="root"></div>`), []byte(`<div id="root">`+fragment+`</div>`), 1)
 }
 
-// titleTag — заголовок страницы в index.html: его заменяет свой (браузеры берут первый <title>).
-var titleTag = regexp.MustCompile(`(?s)<title>.*?</title>`)
+var (
+	// titleTag — заголовок страницы в index.html: его заменяет свой (браузеры берут первый <title>).
+	titleTag = regexp.MustCompile(`(?s)<title>.*?</title>`)
+	// defaultMeta — общие мета-теги сайта в index.html.
+	defaultMeta = regexp.MustCompile(`(?s)<!-- meta -->.*?<!-- /meta -->`)
+)
+
+// defaultImage — картинка превью, когда у страницы нет своей (client/public/og-image.png, 1200×630).
+const defaultImage = "/og-image.png"
 
 // fileURL — адрес файла хранилища: открытые папки — прямо из бакета, остальное — через /storage
 // (там nginx проверяет права, как для всех файлов).
@@ -168,9 +200,10 @@ func (h *Handler) imageURL(stem string, width int) string {
 	return h.fileURL(fmt.Sprintf("%s-%d.webp", stem, width))
 }
 
-// avatarURL — аватар: путь хранилища (avatars/ab/abcd) или внешняя ссылка (аватары по умолчанию).
+// avatarURL — аватар: путь хранилища (avatars/ab/abcd), внешняя ссылка или файл сайта
+// (аватары по умолчанию, /avatars/default-2.svg — client/public).
 func (h *Handler) avatarURL(avatar string) string {
-	if avatar == "" || strings.Contains(avatar, "://") {
+	if avatar == "" || strings.Contains(avatar, "://") || strings.HasPrefix(avatar, "/") {
 		return avatar
 	}
 	return h.imageURL(avatar, 480)
@@ -208,6 +241,8 @@ type og struct {
 	Image       string
 	BigImage    bool // крупная картинка в превью (фото поста, обложка)
 	Published   time.Time
+	// NoIndex — страницу не показывать в поиске (закрытый профиль или сообщество)
+	NoIndex bool
 }
 
 // meta — мета-теги Open Graph и заголовок страницы (уже экранированный).
@@ -227,11 +262,19 @@ func (h *Handler) meta(o og) (head, title string) {
 	tag("og:title", o.Title+" — AniDale")
 	tag("og:description", desc)
 	tag("og:url", h.absolute(o.URL))
-	if o.Image != "" {
-		tag("og:image", h.absolute(o.Image))
-		if o.BigImage {
-			fmt.Fprint(&b, `<meta name="twitter:card" content="summary_large_image" />`)
-		}
+	tag("og:locale", "ru_RU")
+	image, card := o.Image, "summary"
+	// SVG (аватары по умолчанию) Telegram и VK в превью не показывают — тогда общая картинка сайта
+	if image == "" || strings.HasSuffix(strings.ToLower(image), ".svg") {
+		image, o.BigImage = defaultImage, true
+	}
+	tag("og:image", h.absolute(image))
+	if o.BigImage {
+		card = "summary_large_image"
+	}
+	fmt.Fprintf(&b, `<meta name="twitter:card" content="%s" />`, card)
+	if o.NoIndex {
+		fmt.Fprint(&b, `<meta name="robots" content="noindex" />`)
 	}
 	if !o.Published.IsZero() {
 		tag("article:published_time", o.Published.UTC().Format(time.RFC3339))

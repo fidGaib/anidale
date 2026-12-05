@@ -392,3 +392,7 @@ DELETE FROM "AnimeWatchLink" WHERE "releaseId" = $1;
 -- name: InsertWatchLink :exec
 INSERT INTO "AnimeWatchLink" ("releaseId", title, url, position)
 VALUES (sqlc.arg(release_id), sqlc.arg(title), sqlc.arg(url), sqlc.arg(position));
+
+-- name: SitemapReleases :many
+-- Опубликованные релизы для sitemap.xml (у файла предел — 50 000 адресов).
+SELECT "id", "updatedAt" FROM "AnimeRelease" WHERE "isPublished" ORDER BY "id" LIMIT 49000;
