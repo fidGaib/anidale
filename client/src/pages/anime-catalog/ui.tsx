@@ -1,5 +1,6 @@
 import { useQuery } from '@apollo/client'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useInView } from 'react-intersection-observer'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import { useDarkModeStore } from '@/shared/lib/theme'
@@ -35,18 +36,12 @@ export const AnimeCatalog = () => {
   const [year, setYear] = useState('')
   const [type, setType] = useState('')
   const [sort, setSort] = useState('new')
-  const [limit, setLimit] = useState(PAGE_SIZE)
 
   // Поиск с паузой: запрос уходит, когда пользователь перестал печатать
   useEffect(() => {
     const timer = setTimeout(() => setQuery(search.trim()), 350)
     return () => clearTimeout(timer)
   }, [search])
-
-  // Смена фильтра начинает список заново
-  useEffect(() => {
-    setLimit(PAGE_SIZE)
-  }, [query, genreId, year, type, sort])
 
   const filter = useMemo(
     () => ({
@@ -58,8 +53,10 @@ export const AnimeCatalog = () => {
     [query, genreId, year, type],
   )
 
-  const { data, loading, error } = useQuery(ANIME_CATALOG, {
-    variables: { filter, sort, limit, offset: 0 },
+  // Первая страница — запросом, следующие догружаются fetchMore и дописываются в конец.
+  // Смена фильтра меняет переменные запроса, и список начинается заново.
+  const { data, loading, error, fetchMore } = useQuery(ANIME_CATALOG, {
+    variables: { filter, sort, limit: PAGE_SIZE, offset: 0 },
     fetchPolicy: 'cache-and-network',
   })
   const { data: filtersData } = useQuery(ANIME_FILTERS)
@@ -67,6 +64,38 @@ export const AnimeCatalog = () => {
   const page = data?.animeCatalog
   const items = page?.items ?? []
   const hasMore = !!page && items.length < page.total
+
+  // Ленивая загрузка: когда низ списка подходит к экрану, догружаем следующую страницу
+  const [moreLoading, setMoreLoading] = useState(false)
+  const busy = useRef(false)
+  const { ref: sentinel, inView } = useInView({ rootMargin: '800px 0px' })
+  useEffect(() => {
+    if (!inView || !hasMore || loading || busy.current) return
+    busy.current = true
+    setMoreLoading(true)
+    void fetchMore({
+      variables: { offset: items.length },
+      updateQuery: (prev, { fetchMoreResult }) => {
+        if (!fetchMoreResult) return prev
+        const seen = new Set(prev.animeCatalog.items.map((item) => item.id))
+        return {
+          ...prev,
+          animeCatalog: {
+            ...fetchMoreResult.animeCatalog,
+            items: [
+              ...prev.animeCatalog.items,
+              ...fetchMoreResult.animeCatalog.items.filter((item) => !seen.has(item.id)),
+            ],
+          },
+        }
+      },
+    })
+      .catch(() => undefined)
+      .finally(() => {
+        busy.current = false
+        setMoreLoading(false)
+      })
+  }, [inView, hasMore, loading, fetchMore, items.length])
 
   return (
     <Content wide>
@@ -170,14 +199,9 @@ export const AnimeCatalog = () => {
         </div>
 
         {hasMore && (
-          <button
-            type='button'
-            className={cl.more}
-            disabled={loading}
-            onClick={() => setLimit((value) => value + PAGE_SIZE)}
-          >
-            {loading ? 'Загружаем…' : 'Показать ещё'}
-          </button>
+          <div ref={sentinel} className={cl.more} aria-live='polite'>
+            {moreLoading ? 'Загружаем…' : ''}
+          </div>
         )}
       </div>
     </Content>
