@@ -10,7 +10,6 @@
 
 .wrapper {
   width: 100%;
-  max-height: 600px;
   margin: 0 auto;
   border-radius: var(--playground-border);
   margin-top: 10px;
@@ -44,6 +43,11 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+}
+
+/* Автор слева, отметки и ⋯ прижаты вправо */
+.owner > a:first-child {
+  margin-right: auto;
 }
 
 #delShow {
@@ -139,11 +143,23 @@
 }
 
 .dateLink {
-  margin-left: auto;
-  padding: 0 10px;
+  color: gray;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+/* Закреплено / в архиве — рядом с автором */
+.marks {
+  padding: 0 8px;
   color: gray;
   font-size: 12px;
-  cursor: pointer;
+}
+
+/* Фото в ленте — от края до края карточки, без скруглений */
+.bleed.bleed {
+  width: calc(100% + 20px);
+  margin: 8px -10px 0;
+  border-radius: 0;
 }
 
 .dateLink:hover {

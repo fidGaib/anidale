@@ -90,3 +90,18 @@ export const formatLastSeen = (online: boolean, lastSeenAt: number, hidden = fal
   if (day === 'Вчера') return `был(а) вчера в ${time}`
   return `был(а) ${day}`
 }
+
+/** Время записи как во ВКонтакте: «только что», «5 мин назад», «6 ч назад», «вчера в 14:07», «12 мая в 14:07». */
+export const formatAgo = (timestamp: number, now = Date.now()) => {
+  if (!timestamp) return ''
+  const minutes = Math.floor((now - timestamp) / 60_000)
+  if (minutes < 1) return 'только что'
+  if (minutes < 60) return `${minutes} мин назад`
+  if (minutes < 12 * 60) return `${Math.floor(minutes / 60)} ч назад`
+  const date = new Date(timestamp)
+  const time = date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+  const day = formatDay(timestamp)
+  if (day === 'Сегодня') return `сегодня в ${time}`
+  if (day === 'Вчера') return `вчера в ${time}`
+  return `${day} в ${time}`
+}

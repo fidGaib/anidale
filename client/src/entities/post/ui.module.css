@@ -92,10 +92,56 @@
 .wrappImages {
   position: relative;
   width: 100%;
-  height: 300px;
+  /* Высота — из aspect-ratio по пропорциям первого фото; без него — прежние 300px */
+  min-height: 0;
+  max-height: 640px;
   border-radius: 10px;
   margin-top: 5px;
   overflow: hidden;
+  user-select: none;
+}
+
+/* Тянем мышью: без доводки и плавности, иначе фото «плывёт» за курсором с задержкой */
+.scroller[data-dragging] {
+  scroll-snap-type: none;
+  scroll-behavior: auto;
+  cursor: grabbing;
+}
+
+.scroller[data-dragging] .imageSlide {
+  cursor: grabbing;
+}
+
+/* Точки: сколько фото и какое сейчас */
+.dots {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  z-index: 2;
+  display: flex;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.3);
+  transform: translateX(-50%);
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.5);
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    transform 0.15s ease;
+}
+
+.dot.dotActive {
+  background: #fff;
+  transform: scale(1.2);
 }
 
 .wrappVideos {
@@ -176,6 +222,25 @@
   background: rgba(0, 0, 0, 0.65);
 }
 
+/* Стрелки — только при наведении мышью; на телефоне листают пальцем */
+@media (hover: hover) {
+  .navButton {
+    opacity: 0;
+    transition: opacity 0.15s ease;
+  }
+
+  .wrappImages:hover .navButton,
+  .navButton:focus-visible {
+    opacity: 1;
+  }
+}
+
+@media (hover: none) {
+  .navButton {
+    display: none;
+  }
+}
+
 .navPrev {
   left: 8px;
 }
@@ -224,6 +289,15 @@
 
 .artInModal img {
   width: 100%;
+}
+
+/* Справа в строке действий: время записи в ленте */
+.wrappActions .trailing {
+  margin-left: auto;
+  padding: 0 6px;
+  color: #8a8a8a;
+  font-size: 13px;
+  white-space: nowrap;
 }
 
 /* Просмотры — справа и не кликаются */

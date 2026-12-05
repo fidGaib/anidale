@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { dayKey, formatDay, formatFileSize, formatLastSeen, toTimestamp } from './time'
+import { dayKey, formatAgo, formatDay, formatFileSize, formatLastSeen, toTimestamp } from './time'
 
 describe('toTimestamp: дата с сервера в миллисекунды', () => {
   it('число (GraphQL) возвращает как есть', () => {
@@ -70,5 +70,19 @@ describe('formatFileSize', () => {
     expect(formatFileSize(512)).toBe('512 Б')
     expect(formatFileSize(2048)).toBe('2 КБ')
     expect(formatFileSize(5 * 1024 * 1024)).toBe('5.0 МБ')
+  })
+})
+
+describe('formatAgo: время записи в ленте', () => {
+  const now = Date.parse('2026-12-05T18:00:00')
+  it('меньше минуты — «только что»', () => {
+    expect(formatAgo(now - 20_000, now)).toBe('только что')
+  })
+  it('минуты и часы — «N мин назад», «N ч назад»', () => {
+    expect(formatAgo(now - 5 * 60_000, now)).toBe('5 мин назад')
+    expect(formatAgo(now - 6 * 3_600_000, now)).toBe('6 ч назад')
+  })
+  it('нет даты — пустая строка', () => {
+    expect(formatAgo(0, now)).toBe('')
   })
 })

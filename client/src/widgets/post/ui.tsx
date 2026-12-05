@@ -17,7 +17,7 @@ import { usePostSync } from '@/features/post-viewer/sync'
 import { Post, WallKind } from '@/features/profile'
 import { SET_LIKE } from '@/shared/graphql/documents/posts'
 import { useSocket } from '@/shared/hooks/useSocket'
-import { formatDateTime, toTimestamp } from '@/shared/lib/time'
+import { formatAgo, formatDateTime, toTimestamp } from '@/shared/lib/time'
 import { usePostStore } from '@/features/profile'
 import ButtonUI from '@/shared/ui/button'
 import { Plug } from '@/shared/ui/plug'
@@ -337,12 +337,13 @@ export const Posts = ({
           <div key={post.id} className={`playground ${cl.wrapper} ${fill ? cl.fill : ''}`}>
             <div className={cl.owner}>
               <PostOwner post={post} />
-              <span className={cl.dateLink} onClick={() => openPost(post.id)} title='Открыть пост'>
-                {post.pinned ? '📌 ' : ''}
-                {post.archived ? '🗄 В архиве · ' : ''}
-                {formatDateTime(toTimestamp(post.date))}
-                {post.editedAt ? ' · изменено' : ''}
-              </span>
+              {(post.pinned || post.archived) && (
+                <span className={cl.marks}>
+                  {post.pinned ? '📌 Закреплено' : ''}
+                  {post.pinned && post.archived ? ' · ' : ''}
+                  {post.archived ? '🗄 В архиве' : ''}
+                </span>
+              )}
               <PostMenu
                 post={{
                   id: post.id,
@@ -360,10 +361,11 @@ export const Posts = ({
               <ArticleCard article={post.article} />
             ) : (
               <>
-                <PostImages images={post.images} postId={post.id} ownerId={post.user.id} />
+                <PostImages images={post.images} postId={post.id} ownerId={post.user.id} className={cl.bleed} />
                 <PostVideos videos={post.videos} ownerId={post.user.id} postId={post.id} />
               </>
             )}
+            {/* Как во ВКонтакте: подпись под фото */}
             {post.description && !post.article ? (
               <div
                 className={`${cl.text} ${cl.clickable}`}
@@ -389,6 +391,15 @@ export const Posts = ({
               canLike={!!refreshData.id}
               onLike={() => void toggleLike(post)}
               onToggleComments={() => openPost(post.id)}
+              trailing={
+                <span
+                  className={cl.dateLink}
+                  onClick={() => openPost(post.id)}
+                  title={`${formatDateTime(toTimestamp(post.date))}${post.editedAt ? ' · изменено' : ''}`}
+                >
+                  {formatAgo(toTimestamp(post.date))}
+                </span>
+              }
             />
           </div>
         )

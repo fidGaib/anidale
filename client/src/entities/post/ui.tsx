@@ -1,5 +1,5 @@
 import { useMutation } from '@apollo/client'
-import { useEffect, useRef, useState } from 'react'
+import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { useDarkModeStore } from '@/shared/lib/theme'
@@ -64,6 +64,8 @@ interface ActionProps {
   views?: number
   /** Нажали «Поделиться»; без обработчика кнопки нет. */
   onShare?: () => void
+  /** Что показать справа вместо просмотров (в ленте — время записи). */
+  trailing?: ReactNode
 }
 export const PostActionWrapp = ({
   liked,
@@ -76,6 +78,7 @@ export const PostActionWrapp = ({
   repostsCount = 0,
   views = 0,
   onShare,
+  trailing,
 }: ActionProps) => {
   return (
     <div className={cl.wrappActions}>
@@ -106,10 +109,14 @@ export const PostActionWrapp = ({
           {repostsCount > 0 && <span className={cl.count}>{repostsCount}</span>}
         </button>
       )}
-      <div className={`${cl.icon} ${cl.views}`} title='Просмотры'>
-        <ViewsIcon />
-        <span className={cl.count}>{views}</span>
-      </div>
+      {trailing !== undefined ? (
+        <div className={cl.trailing}>{trailing}</div>
+      ) : (
+        <div className={`${cl.icon} ${cl.views}`} title='Просмотры'>
+          <ViewsIcon />
+          <span className={cl.count}>{views}</span>
+        </div>
+      )}
     </div>
   )
 }
@@ -131,6 +138,8 @@ interface PostImagesProps {
   ownerId?: number
   /** Пост, которому принадлежат картинки: в просмотре рядом покажутся описание, лайки и комментарии. */
   postId?: number | null
+  /** Дополнительный класс обёртки: в ленте фото растягиваются до краёв карточки. */
+  className?: string
 }
 
 interface PostVideosProps {
@@ -219,9 +228,13 @@ export const PostVideos = ({ videos, ownerId, postId = null }: PostVideosProps) 
   )
 }
 
-export const PostImages = ({ images, postId, ownerId }: PostImagesProps) => {
+export const PostImages = ({ images, postId, ownerId, className = '' }: PostImagesProps) => {
   const scrollerRef = useRef<HTMLDivElement>(null)
   const myId = useRefreshStore((state) => state.refreshData.id) ?? 0
+  const [index, setIndex] = useState(0)
+  // Перетаскивание мышью: откуда начали и было ли движение (тогда клик не открывает просмотр)
+  const drag = useRef<{ x: number; left: number; moved: boolean } | null>(null)
+  const dragged = useRef(false)
   // Сохранение в просмотре меняет отметку и здесь: иначе при повторном открытии кнопка покажет старое состояние
   const [savedOverride, setSavedOverride] = useState<Record<number, boolean>>({})
   useEffect(() => {
@@ -236,11 +249,61 @@ export const PostImages = ({ images, postId, ownerId }: PostImagesProps) => {
   }, [])
 
   if (!images?.length) return <></>
+  const count = images.length
 
-  const scrollByPage = (direction: 1 | -1) => {
+  const goTo = (next: number) => {
     const scroller = scrollerRef.current
     if (!scroller) return
-    scroller.scrollBy({ left: direction * scroller.clientWidth, behavior: 'smooth' })
+    const target = Math.max(0, Math.min(count - 1, next))
+    scroller.scrollTo({ left: target * scroller.clientWidth, behavior: 'smooth' })
+  }
+
+  const onScroll = () => {
+    const scroller = scrollerRef.current
+    if (!scroller || !scroller.clientWidth) return
+    setIndex(Math.round(scroller.scrollLeft / scroller.clientWidth))
+  }
+
+  // Пальцем листает сам браузер (scroll-snap); мышью — тянем вручную и докручиваем до ближайшего фото
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    // Клик после перетаскивания может не дойти до фото (захват указателя), поэтому метку снимаем здесь
+    dragged.current = false
+    const scroller = scrollerRef.current
+    if (e.pointerType !== 'mouse' || e.button !== 0 || count < 2 || !scroller) return
+    drag.current = { x: e.clientX, left: scroller.scrollLeft, moved: false }
+  }
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    const scroller = scrollerRef.current
+    const state = drag.current
+    if (!state || !scroller) return
+    const dx = e.clientX - state.x
+    if (!state.moved && Math.abs(dx) < 5) return
+    if (!state.moved) {
+      state.moved = true
+      scroller.setPointerCapture(e.pointerId)
+      scroller.dataset.dragging = '1'
+    }
+    scroller.scrollLeft = state.left - dx
+  }
+  const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
+    const scroller = scrollerRef.current
+    const state = drag.current
+    drag.current = null
+    if (!state?.moved || !scroller) return
+    dragged.current = true
+    const dx = e.clientX - state.x
+    const from = Math.round(state.left / scroller.clientWidth)
+    // Хватает короткого рывка: дальше чем на 15% ширины — следующее фото
+    const shift = Math.abs(dx) > scroller.clientWidth * 0.15 ? (dx < 0 ? 1 : -1) : 0
+    goTo(from + shift)
+    // Доводку (scroll-snap) возвращаем, когда докрутка закончится: включённая посреди анимации, она её обрывает
+    const release = () => {
+      clearTimeout(timer)
+      scroller.removeEventListener('scrollend', release)
+      delete scroller.dataset.dragging
+    }
+    const timer = setTimeout(release, 600)
+    scroller.addEventListener('scrollend', release)
   }
 
   // В просмотр уходит лучшее качество, какое есть
@@ -267,14 +330,34 @@ export const PostImages = ({ images, postId, ownerId }: PostImagesProps) => {
     ]
   })
 
+  // Высота по пропорциям первого фото, как во ВКонтакте: от 4:5 (портрет) до 16:9
+  const first = images[0]
+  const ratio = first?.width && first?.height ? first.width / first.height : 4 / 3
+  const aspect = Math.min(16 / 9, Math.max(4 / 5, ratio))
+
   return (
-    <div className={cl.wrappImages}>
-      <div className={cl.scroller} ref={scrollerRef}>
-        {images.map((image, index) => (
+    <div className={`${cl.wrappImages} ${className}`} style={{ aspectRatio: String(aspect) }}>
+      <div
+        className={cl.scroller}
+        ref={scrollerRef}
+        onScroll={onScroll}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        onDragStart={(e) => e.preventDefault()}
+      >
+        {images.map((image, i) => (
           <div
-            key={`${image?.id ?? index}-${image?.medium ?? ''}`}
+            key={`${image?.id ?? i}-${image?.medium ?? ''}`}
             className={cl.imageSlide}
-            onClick={() => openPhotos(photos, index, postId ?? null)}
+            onClick={() => {
+              if (dragged.current) {
+                dragged.current = false
+                return
+              }
+              openPhotos(photos, i, postId ?? null)
+            }}
           >
             <OriginalBadge original={toOriginal(image)} />
             <ImageLoading className={cl.small} src={imageUrl(image?.small)} />
@@ -287,24 +370,41 @@ export const PostImages = ({ images, postId, ownerId }: PostImagesProps) => {
           </div>
         ))}
       </div>
-      {images.length > 1 && (
+      {count > 1 && (
         <>
-          <button
-            type='button'
-            aria-label='Предыдущее изображение'
-            className={`${cl.navButton} ${cl.navPrev}`}
-            onClick={() => scrollByPage(-1)}
-          >
-            ‹
-          </button>
-          <button
-            type='button'
-            aria-label='Следующее изображение'
-            className={`${cl.navButton} ${cl.navNext}`}
-            onClick={() => scrollByPage(1)}
-          >
-            ›
-          </button>
+          {index > 0 && (
+            <button
+              type='button'
+              aria-label='Предыдущее изображение'
+              className={`${cl.navButton} ${cl.navPrev}`}
+              onClick={() => goTo(index - 1)}
+            >
+              ‹
+            </button>
+          )}
+          {index < count - 1 && (
+            <button
+              type='button'
+              aria-label='Следующее изображение'
+              className={`${cl.navButton} ${cl.navNext}`}
+              onClick={() => goTo(index + 1)}
+            >
+              ›
+            </button>
+          )}
+          <div className={cl.dots} role='tablist' aria-label={`Фото ${index + 1} из ${count}`}>
+            {images.map((image, i) => (
+              <button
+                key={`${image?.id ?? i}-dot`}
+                type='button'
+                role='tab'
+                aria-selected={i === index}
+                aria-label={`Фото ${i + 1}`}
+                className={`${cl.dot} ${i === index ? cl.dotActive : ''}`}
+                onClick={() => goTo(i)}
+              />
+            ))}
+          </div>
         </>
       )}
     </div>
