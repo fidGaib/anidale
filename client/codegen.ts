@@ -14,6 +14,10 @@ const config: CodegenConfig = {
       presetConfig: {
         fragmentMasking: false,
       },
+      config: {
+        // Date сервер отдаёт числом миллисекунд (graph/scalar/date.go); File — загружаемый файл
+        scalars: { Date: 'number', File: 'File' },
+      },
     },
   },
   hooks: {
