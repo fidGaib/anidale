@@ -547,6 +547,7 @@ type ComplexityRoot struct {
 		Description   func(childComplexity int) int
 		EditedAt      func(childComplexity int) int
 		ID            func(childComplexity int) int
+		ImageLayout   func(childComplexity int) int
 		Images        func(childComplexity int) int
 		Liked         func(childComplexity int) int
 		LikesCount    func(childComplexity int) int
@@ -3805,6 +3806,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Post.ID(childComplexity), true
+	case "Post.imageLayout":
+		if e.ComplexityRoot.Post.ImageLayout == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Post.ImageLayout(childComplexity), true
 	case "Post.images":
 		if e.ComplexityRoot.Post.Images == nil {
 			break
@@ -6614,6 +6621,8 @@ input CreatePost {
   musicIds: [Int!]
   "Видео из своей коллекции: к записи прикрепляются их копии"
   videoIds: [Int!]
+  "Вид картинок: slider (по умолчанию) — по одной со свайпом, grid — сеткой"
+  imageLayout: String
 }
 type Post {
   id: Int
@@ -6633,6 +6642,8 @@ type Post {
   repostsCount: Int
   "Сохранил ли пост в закладки текущий пользователь"
   bookmarked: Boolean
+  "Вид картинок: slider или grid"
+  imageLayout: String
   "Исходный пост репоста; null, если это не репост или оригинал удалён"
   repostOf: RepostSource
   repostDeleted: Boolean
@@ -7828,6 +7839,8 @@ func (ec *executionContext) childFields_Post(ctx context.Context, field graphql.
 		return ec.fieldContext_Post_repostsCount(ctx, field)
 	case "bookmarked":
 		return ec.fieldContext_Post_bookmarked(ctx, field)
+	case "imageLayout":
+		return ec.fieldContext_Post_imageLayout(ctx, field)
 	case "repostOf":
 		return ec.fieldContext_Post_repostOf(ctx, field)
 	case "repostDeleted":
@@ -23064,6 +23077,29 @@ func (ec *executionContext) fieldContext_Post_bookmarked(_ context.Context, fiel
 	return graphql.NewScalarFieldContext("Post", field, false, false, "Boolean")
 }
 
+func (ec *executionContext) _Post_imageLayout(ctx context.Context, field graphql.CollectedField, obj *post.Post) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Post_imageLayout(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ImageLayout, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalOString2string(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Post_imageLayout(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Post", field, false, false, "String")
+}
+
 func (ec *executionContext) _Post_repostOf(ctx context.Context, field graphql.CollectedField, obj *post.Post) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -31889,7 +31925,7 @@ func (ec *executionContext) unmarshalInputCreatePost(ctx context.Context, obj an
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"owner", "description", "images", "uncompressed", "videos", "communityId", "music", "musicIds", "videoIds", "poll"}
+	fieldsInOrder := [...]string{"owner", "description", "images", "uncompressed", "videos", "communityId", "music", "musicIds", "videoIds", "imageLayout", "poll"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -31959,6 +31995,13 @@ func (ec *executionContext) unmarshalInputCreatePost(ctx context.Context, obj an
 				return it, err
 			}
 			it.VideoIds = data
+		case "imageLayout":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("imageLayout"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ImageLayout = data
 		case "poll":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("poll"))
 			data, err := ec.unmarshalOPollInput2ᚖanidaleᚋgraphᚋmodelᚐPollInput(ctx, v)
@@ -35681,6 +35724,11 @@ func (ec *executionContext) _Post(ctx context.Context, sel ast.SelectionSet, obj
 			}
 		case "bookmarked":
 			out.Values[i] = ec._Post_bookmarked(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "imageLayout":
+			out.Values[i] = ec._Post_imageLayout(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}

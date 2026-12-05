@@ -31,6 +31,7 @@ interface RawPost {
   views?: number | null
   repostsCount?: number | null
   bookmarked?: boolean | null
+  imageLayout?: string | null
   repostDeleted?: boolean | null
   article?: { id: number; title: string; cover: string; excerpt: string } | null
   music?: RawTrackLike[] | null
@@ -129,6 +130,7 @@ export const toPost = (post: RawPost): Post => ({
   views: post.views ?? 0,
   repostsCount: post.repostsCount ?? 0,
   bookmarked: post.bookmarked ?? false,
+  imageLayout: post.imageLayout === 'grid' ? 'grid' : 'slider',
   repostDeleted: post.repostDeleted ?? false,
   article: post.article ?? null,
   community: post.community ?? null,
@@ -171,6 +173,8 @@ export const usePostStore = create<PostStore>()((set, get) => ({
   images: [],
   uncompressed: false,
   setUncompressed: (value) => set({ uncompressed: value }),
+  imageLayout: 'grid',
+  setImageLayout: (value) => set({ imageLayout: value }),
   videos: [],
   music: [],
   pickedMusic: [],
@@ -310,6 +314,7 @@ export const usePostStore = create<PostStore>()((set, get) => ({
           musicIds: get().pickedMusic.map((track) => track.id),
           videoIds: get().pickedVideos.map((video) => video.id),
           poll,
+          imageLayout: get().imageLayout,
         },
         context: hasUploads
           ? {
@@ -323,6 +328,7 @@ export const usePostStore = create<PostStore>()((set, get) => ({
         description: '',
         images: [],
         uncompressed: false,
+        imageLayout: 'grid',
         videos: [],
         music: [],
         pickedMusic: [],

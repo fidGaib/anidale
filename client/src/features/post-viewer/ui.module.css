@@ -120,25 +120,87 @@
   position: relative;
   margin-left: auto;
 }
-.wrapBody {
+/* Меню записи в духе ВКонтакте: тёмная панель, контурные иконки слева, линия перед «Пожаловаться» */
+.wrapBody.wrapBody {
   right: 0;
-  background: var(--surface);
+  top: 42px;
+  min-width: 240px;
   width: max-content;
   max-width: calc(100vw - 24px);
-  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.18);
+  padding: 6px 0;
+  border: 0;
+  border-radius: 12px;
+  /* Чуть светлее карточки: в тёмной теме меню не сливается с постом, в светлой остаётся белым */
+  background: color-mix(in srgb, var(--surface) 90%, #fff);
+  box-shadow:
+    0 0 0 1px rgba(128, 128, 128, 0.18),
+    0 10px 30px rgba(0, 0, 0, 0.28);
 }
-.wrapBody li {
+
+.wrapBody.wrapBody li {
   display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 16px;
+  border-radius: 0;
+  font-size: 14px;
+  line-height: 20px;
+  transition: background 0.12s ease;
 }
-.wrapBody .dropIcon img {
-  width: 20px;
-  height: 20px;
-  margin-right: 5px;
+
+.wrapBody.wrapBody li:hover {
+  background: rgba(128, 128, 128, 0.14);
 }
-.menuIcon img {
-  width: 24px;
-  height: 24px;
+
+.menuItemIcon {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+.wrapBody.wrapBody li.menuDivider {
+  height: 1px;
+  margin: 6px 12px;
+  padding: 0;
+  background: rgba(128, 128, 128, 0.25);
+  cursor: default;
+  pointer-events: none;
+}
+
+.menuDanger .menuItemIcon {
+  color: #e64646;
+}
+
+/* Телефон: шторка снизу, пункты крупнее */
+@media (max-width: 600px) {
+  .wrapBody.wrapBody {
+    padding: 8px 0;
+    border-radius: 16px;
+  }
+
+  .wrapBody.wrapBody li {
+    padding: 13px 18px;
+    font-size: 16px;
+  }
+}
+
+/* ⋯ — круглая кнопка, при наведении серый круг */
+.menuButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: #8a8a8a;
   cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.menuButton:hover {
+  background: rgba(128, 128, 128, 0.16);
+  color: var(--color-text-main);
 }
 
 .menuError {

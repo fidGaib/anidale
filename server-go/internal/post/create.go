@@ -43,7 +43,26 @@ type CreateInput struct {
 	VideoIDs     []int
 	// Poll — опрос записи; nil — без опроса.
 	Poll *poll.Input
+	// ImageLayout — вид картинок: slider (по умолчанию) или grid.
+	ImageLayout string
 }
+
+// imageLayout проверяет вид картинок; пустое значение — слайдер.
+func imageLayout(value string) (string, error) {
+	switch value {
+	case "", LayoutSlider:
+		return LayoutSlider, nil
+	case LayoutGrid:
+		return LayoutGrid, nil
+	}
+	return "", apperr.New("Вид картинок: сетка или слайдер")
+}
+
+// Виды картинок записи.
+const (
+	LayoutSlider = "slider"
+	LayoutGrid   = "grid"
+)
 
 // Attachments — модули видео и музыки и сервис media сохраняют файлы записи.
 type Attachments struct {
@@ -57,6 +76,10 @@ type Attachments struct {
 // если запись не удалась, они удаляются.
 func (s *Service) Create(ctx context.Context, in CreateInput) (*Post, error) {
 	sess, err := s.users.RequireVerified(ctx)
+	if err != nil {
+		return nil, err
+	}
+	layout, err := imageLayout(in.ImageLayout)
 	if err != nil {
 		return nil, err
 	}
@@ -191,7 +214,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Post, error) {
 		q := s.q.WithTx(tx)
 		var err error
 		id, err = q.InsertPost(ctx, postdb.InsertPostParams{Owner: sess.ID, Description: description,
-			CommunityId: communityID, Suggested: suggested})
+			CommunityId: communityID, Suggested: suggested, ImageLayout: layout})
 		if err != nil {
 			return err
 		}

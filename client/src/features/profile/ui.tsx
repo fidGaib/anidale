@@ -54,6 +54,8 @@ export const PostDialog = ({
   const removeImage = usePostStore((s) => s.removeImage)
   const uncompressed = usePostStore((s) => s.uncompressed)
   const setUncompressed = usePostStore((s) => s.setUncompressed)
+  const imageLayout = usePostStore((s) => s.imageLayout)
+  const setImageLayout = usePostStore((s) => s.setImageLayout)
   const removeVideo = usePostStore((s) => s.removeVideo)
   const send = usePostStore((s) => s.send)
   const [createPost, { error, loading }] = useMutation(CREATE_POST)
@@ -201,6 +203,29 @@ export const PostDialog = ({
         </div>
       )}
 
+      {images.length > 1 && (
+        <div className={cl.layout} role='radiogroup' aria-label='Вид картинок'>
+          <span className={cl.layoutLabel}>Вид картинок</span>
+          {(
+            [
+              ['grid', 'Сетка'],
+              ['slider', 'Слайдер'],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type='button'
+              role='radio'
+              aria-checked={imageLayout === value}
+              className={`${cl.layoutOption} ${imageLayout === value ? cl.layoutActive : ''}`}
+              onClick={() => setImageLayout(value)}
+            >
+              {value === 'grid' ? <GridIcon /> : <SliderIcon />}
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       {images.length > 0 && <CompressToggle checked={uncompressed} onChange={setUncompressed} files={images} />}
 
       {(hasMusic || hasPicked) && (
@@ -305,3 +330,20 @@ export const PostDialog = ({
     </Dialog>
   )
 }
+
+const GridIcon = () => (
+  <svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2' aria-hidden>
+    <rect x='3' y='3' width='18' height='8' rx='1.5' />
+    <rect x='3' y='13' width='8' height='8' rx='1.5' />
+    <rect x='13' y='13' width='8' height='8' rx='1.5' />
+  </svg>
+)
+
+const SliderIcon = () => (
+  <svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2' aria-hidden>
+    <rect x='5' y='4' width='14' height='13' rx='1.5' />
+    <circle cx='9' cy='21' r='0.6' fill='currentColor' />
+    <circle cx='12' cy='21' r='0.6' fill='currentColor' />
+    <circle cx='15' cy='21' r='0.6' fill='currentColor' />
+  </svg>
+)

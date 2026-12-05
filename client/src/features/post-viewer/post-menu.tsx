@@ -3,8 +3,6 @@ import { useNavigate } from 'react-router-dom'
 
 import { useRefreshStore } from '@/entities/session'
 import { MentionTextarea } from '@/features/mentions'
-import { assetUrl } from '@/shared/config'
-import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import { copyText } from '@/shared/lib/clipboard'
 import ButtonUI from '@/shared/ui/button'
 import { Dialog } from '@/shared/ui/dialog'
@@ -131,70 +129,59 @@ export const PostMenu = ({ post, onRemoved }: { post: MenuPost; onRemoved?: () =
     <>
       <Dropdown className={cl.menuWrap}>
         <Dropdown.Header>
-          <ImageLoading className={cl.menuIcon} src={assetUrl('icons/menu_post.svg')} />
+          <span className={cl.menuButton} aria-label='Действия с записью'>
+            <svg width='20' height='20' viewBox='0 0 24 24' fill='currentColor' aria-hidden>
+              <circle cx='5' cy='12' r='1.8' />
+              <circle cx='12' cy='12' r='1.8' />
+              <circle cx='19' cy='12' r='1.8' />
+            </svg>
+          </span>
         </Dropdown.Header>
         <Dropdown.Body className={cl.wrapBody}>
           {mine && (
             <li onClick={() => (post.articleId ? navigate(`/article/${post.articleId}/edit`) : setDialog('edit'))}>
-              {' '}
-              <ImageLoading className={cl.dropIcon} src={assetUrl('/icons/edit.svg')} />
+              <MenuIcon d={ICONS.edit} />
               Редактировать
             </li>
           )}
           {mine && !post.archived && (
             <li onClick={() => void act(() => postActions.pin(post.id, !post.pinned))}>
-              {post.pinned ? (
-                <>
-                  <ImageLoading className={cl.dropIcon} src={assetUrl('/icons/unpin.svg')} />
-                  Открепить от страницы
-                </>
-              ) : (
-                <>
-                  <ImageLoading className={cl.dropIcon} src={assetUrl('/icons/pin.svg')} /> Закрепить на странице
-                </>
-              )}
+              <MenuIcon d={post.pinned ? ICONS.unpin : ICONS.pin} />
+              {post.pinned ? 'Открепить от страницы' : 'Закрепить на странице'}
             </li>
           )}
           {mine && (
             <li onClick={() => void act(() => postActions.archive(post.id, !post.archived))}>
-              {post.archived ? (
-                <>
-                  <ImageLoading className={cl.dropIcon} src={assetUrl('/icons/unarchive.svg')} /> Убрать из архива
-                </>
-              ) : (
-                <>
-                  <ImageLoading className={cl.dropIcon} src={assetUrl('/icons/archive.svg')} /> Архивировать запись
-                </>
-              )}
+              <MenuIcon d={post.archived ? ICONS.unarchive : ICONS.archive} />
+              {post.archived ? 'Убрать из архива' : 'Архивировать запись'}
             </li>
           )}
           {myId > 0 && (
             <li onClick={() => void act(() => postActions.bookmark(post.id, !post.bookmarked))}>
-              {post.bookmarked ? (
-                <>
-                  <ImageLoading className={cl.dropIcon} src={assetUrl('/icons/remove-bookmark.svg')} /> Убрать из
-                  закладок
-                </>
-              ) : (
-                <>
-                  <ImageLoading className={cl.dropIcon} src={assetUrl('/icons/bookmark.svg')} /> Сохранить в закладках
-                </>
-              )}
+              <MenuIcon d={post.bookmarked ? ICONS.unbookmark : ICONS.bookmark} />
+              {post.bookmarked ? 'Убрать из закладок' : 'Сохранить в закладках'}
             </li>
           )}
           <li onClick={() => void copyText(postLink(post.id))}>
-            <ImageLoading className={cl.dropIcon} src={assetUrl('/icons/copy (2).svg')} />
+            <MenuIcon d={ICONS.copy} />
             Скопировать ссылку
           </li>
-          {myId > 0 && !mine && <li onClick={() => setDialog('report')}>Пожаловаться</li>}
+          {myId > 0 && <li role='separator' className={cl.menuDivider} aria-hidden />}
+          {myId > 0 && !mine && (
+            <li className={cl.menuDanger} onClick={() => setDialog('report')}>
+              <MenuIcon d={ICONS.report} />
+              Пожаловаться
+            </li>
+          )}
           {mine && (
             <li
+              className={cl.menuDanger}
               onClick={() => {
                 if (!window.confirm('Удалить пост? Это нельзя отменить.')) return
                 void act(() => postActions.remove(post.id)).then((ok) => ok && onRemoved?.())
               }}
             >
-              <ImageLoading className={cl.dropIcon} src={assetUrl('/icons/delete.svg')} />
+              <MenuIcon d={ICONS.remove} />
               Удалить
             </li>
           )}
@@ -206,3 +193,34 @@ export const PostMenu = ({ post, onRemoved }: { post: MenuPost; onRemoved?: () =
     </>
   )
 }
+
+/** Контурные иконки пунктов меню (24×24, обводка): цвет берут из текста пункта. */
+const ICONS = {
+  edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z',
+  pin: 'M12 17v5M9 10.8V4h6v6.8l2.5 3.2h-11Z',
+  unpin: 'M12 17v5M9 4h6v6.8l2.5 3.2h-11L9 10.8ZM3 3l18 18',
+  archive: 'M3 4h18v4H3zM5 8v12h14V8M10 12h4',
+  unarchive: 'M3 4h18v4H3zM5 8v12h14V8M12 18v-6M9.5 14.5 12 12l2.5 2.5',
+  bookmark: 'M6 3h12v18l-6-4-6 4Z',
+  unbookmark: 'M6 3h12v18l-6-4-6 4ZM3 3l18 18',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  report: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 7v6M12 16.5v.01',
+  remove: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
+} as const
+
+const MenuIcon = ({ d }: { d: string }) => (
+  <svg
+    className={cl.menuItemIcon}
+    width='20'
+    height='20'
+    viewBox='0 0 24 24'
+    fill='none'
+    stroke='currentColor'
+    strokeWidth='1.8'
+    strokeLinecap='round'
+    strokeLinejoin='round'
+    aria-hidden
+  >
+    <path d={d} />
+  </svg>
+)

@@ -182,3 +182,42 @@
 .trackRemove:hover {
   opacity: 1;
 }
+
+/* Вид картинок записи: сетка или слайдер */
+.layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.layoutLabel {
+  margin-right: 4px;
+  font-size: 13px;
+  opacity: 0.7;
+}
+
+.layoutOption.layoutOption {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid rgba(128, 128, 128, 0.3);
+  border-radius: 16px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.layoutOption.layoutOption:hover {
+  background: rgba(128, 128, 128, 0.12);
+}
+
+.layoutOption.layoutActive {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(165, 42, 42, 0.1);
+}

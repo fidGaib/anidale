@@ -52,6 +52,7 @@ export const POSTS_BY_TAG = graphql(`
       views
       repostsCount
       bookmarked
+      imageLayout
       repostDeleted
       article {
         id

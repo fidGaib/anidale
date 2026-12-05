@@ -125,6 +125,7 @@ func postInput(in model.CreatePost) postsvc.CreateInput {
 		MusicIDs:     in.MusicIds,
 		VideoIDs:     in.VideoIds,
 		Poll:         pollInput(in.Poll),
+		ImageLayout:  str(in.ImageLayout),
 	}
 }
 

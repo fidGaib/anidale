@@ -625,7 +625,7 @@ func (q *Queries) InsertCommentMentions(ctx context.Context, arg InsertCommentMe
 
 const insertPost = `-- name: InsertPost :one
 
-INSERT INTO "Post" (owner, description, "communityId", suggested) VALUES ($1, $2, $3, $4) RETURNING id
+INSERT INTO "Post" (owner, description, "communityId", suggested, "imageLayout") VALUES ($1, $2, $3, $4, $5) RETURNING id
 `
 
 type InsertPostParams struct {
@@ -633,6 +633,7 @@ type InsertPostParams struct {
 	Description string
 	CommunityId *int
 	Suggested   bool
+	ImageLayout string
 }
 
 // ---------- Создание ----------
@@ -642,6 +643,7 @@ func (q *Queries) InsertPost(ctx context.Context, arg InsertPostParams) (int, er
 		arg.Description,
 		arg.CommunityId,
 		arg.Suggested,
+		arg.ImageLayout,
 	)
 	var id int
 	err := row.Scan(&id)
@@ -1314,7 +1316,7 @@ func (q *Queries) PostViews(ctx context.Context, ids []int) ([]PostViewsRow, err
 const postsByIDs = `-- name: PostsByIDs :many
 
 SELECT p.id, p.description, p.date, p.owner, p."editedAt", p.pinned, p.archived, p.views, p."repostOfId",
-       p."repostDeleted", p."communityId", p.suggested,
+       p."repostDeleted", p."communityId", p.suggested, p."imageLayout",
        u.login AS owner_login, u.avatar AS owner_avatar,
        c.name AS community_name, c.avatar AS community_avatar,
        a.id AS article_id, a.title AS article_title, a.cover AS article_cover, a.excerpt AS article_excerpt
@@ -1338,6 +1340,7 @@ type PostsByIDsRow struct {
 	RepostDeleted   bool
 	CommunityId     *int
 	Suggested       bool
+	ImageLayout     string
 	OwnerLogin      string
 	OwnerAvatar     string
 	CommunityName   *string
@@ -1371,6 +1374,7 @@ func (q *Queries) PostsByIDs(ctx context.Context, ids []int) ([]PostsByIDsRow, e
 			&i.RepostDeleted,
 			&i.CommunityId,
 			&i.Suggested,
+			&i.ImageLayout,
 			&i.OwnerLogin,
 			&i.OwnerAvatar,
 			&i.CommunityName,

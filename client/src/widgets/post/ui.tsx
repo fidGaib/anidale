@@ -361,7 +361,13 @@ export const Posts = ({
               <ArticleCard article={post.article} />
             ) : (
               <>
-                <PostImages images={post.images} postId={post.id} ownerId={post.user.id} className={cl.bleed} />
+                <PostImages
+                  images={post.images}
+                  postId={post.id}
+                  ownerId={post.user.id}
+                  className={cl.bleed}
+                  layout={post.imageLayout}
+                />
                 <PostVideos videos={post.videos} ownerId={post.user.id} postId={post.id} />
               </>
             )}

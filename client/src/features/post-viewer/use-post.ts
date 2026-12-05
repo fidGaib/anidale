@@ -38,6 +38,7 @@ export interface ViewedPost {
   views: number
   repostsCount: number
   bookmarked: boolean
+  imageLayout: 'grid' | 'slider'
   repostDeleted: boolean
   article: { id: number; title: string; cover: string; excerpt: string } | null
   community: { id: number; name: string; avatar: string } | null
@@ -137,6 +138,7 @@ export const usePost = (postId: number) => {
           views: p.views ?? 0,
           repostsCount: p.repostsCount ?? 0,
           bookmarked: !!p.bookmarked,
+          imageLayout: p.imageLayout === 'grid' ? 'grid' : 'slider',
           repostDeleted: !!p.repostDeleted,
           article: p.article ?? null,
           community: p.community ?? null,

@@ -132,7 +132,7 @@ func (s *Service) hydrateAll(ctx context.Context, ids []int, viewer int) ([]Post
 	for _, r := range rows {
 		p := &Post{
 			ID: r.ID, Description: r.Description, Date: r.Date, EditedAt: r.EditedAt, Pinned: r.Pinned,
-			Archived: r.Archived, Views: r.Views, RepostDeleted: r.RepostDeleted,
+			Archived: r.Archived, Views: r.Views, RepostDeleted: r.RepostDeleted, ImageLayout: r.ImageLayout,
 			User:   &content.Owner{ID: r.Owner, Login: r.OwnerLogin, Avatar: r.OwnerAvatar},
 			Images: []content.Image{}, Videos: []content.Video{}, Music: []content.Music{},
 			owner: r.Owner, repostOfID: r.RepostOfId, communityID: r.CommunityId,

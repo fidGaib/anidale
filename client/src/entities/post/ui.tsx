@@ -16,6 +16,7 @@ import { OriginalBadge } from '@/shared/ui/original-badge'
 import { VideoTile } from '@/shared/ui/video-tile'
 
 import { CommentIcon, HeartIcon, ShareIcon, ViewsIcon } from './action-icons'
+import { GRID_MAX, gridRatio, gridRows } from './grid'
 import cl from './ui.module.css'
 
 interface PostOwnerData {
@@ -140,6 +141,8 @@ interface PostImagesProps {
   postId?: number | null
   /** Дополнительный класс обёртки: в ленте фото растягиваются до краёв карточки. */
   className?: string
+  /** Вид: slider — по одной со свайпом, grid — сеткой без пустых мест. */
+  layout?: 'grid' | 'slider'
 }
 
 interface PostVideosProps {
@@ -228,7 +231,7 @@ export const PostVideos = ({ videos, ownerId, postId = null }: PostVideosProps) 
   )
 }
 
-export const PostImages = ({ images, postId, ownerId, className = '' }: PostImagesProps) => {
+export const PostImages = ({ images, postId, ownerId, className = '', layout = 'slider' }: PostImagesProps) => {
   const scrollerRef = useRef<HTMLDivElement>(null)
   const myId = useRefreshStore((state) => state.refreshData.id) ?? 0
   const [index, setIndex] = useState(0)
@@ -329,6 +332,43 @@ export const PostImages = ({ images, postId, ownerId, className = '' }: PostImag
       },
     ]
   })
+
+  if (layout === 'grid' && count > 1) {
+    const rows = gridRows(images.map((image) => gridRatio(image?.width, image?.height)))
+    const hidden = count - GRID_MAX
+    return (
+      <div className={`${cl.wrappImages} ${cl.grid} ${className}`}>
+        {rows.map((row) => (
+          <div key={row.cells[0].index} className={cl.gridRow} style={{ aspectRatio: String(row.aspect) }}>
+            {row.cells.map(({ index: i, ratio }) => {
+              const image = images[i]
+              const more = hidden > 0 && i === GRID_MAX - 1
+              return (
+                <button
+                  key={`${image?.id ?? i}-${image?.medium ?? ''}`}
+                  type='button'
+                  className={cl.gridCell}
+                  style={{ flexGrow: ratio }}
+                  aria-label={more ? `Ещё ${hidden} фото` : `Фото ${i + 1}`}
+                  onClick={() => openPhotos(photos, i, postId ?? null)}
+                >
+                  <img
+                    src={imageUrl(image?.medium || image?.small)}
+                    srcSet={imageSrcSet(image?.medium)}
+                    sizes='(max-width: 700px) 60vw, 400px'
+                    alt=''
+                    loading='lazy'
+                    draggable={false}
+                  />
+                  {more && <span className={cl.gridMore}>+{hidden}</span>}
+                </button>
+              )
+            })}
+          </div>
+        ))}
+      </div>
+    )
+  }
 
   // Высота по пропорциям первого фото, как во ВКонтакте: от 4:5 (портрет) до 16:9
   const first = images[0]

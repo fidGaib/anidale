@@ -25,6 +25,8 @@ type Post struct {
 	Views         int             `json:"views"`
 	RepostsCount  int             `json:"repostsCount"`
 	Bookmarked    bool            `json:"bookmarked"`
+	// ImageLayout — как показывать картинки: slider или grid.
+	ImageLayout string `json:"imageLayout"`
 	// RepostOf — исходная запись; nil, если это не репост или оригинал удалён.
 	RepostOf      *RepostSource           `json:"repostOf"`
 	RepostDeleted bool                    `json:"repostDeleted"`

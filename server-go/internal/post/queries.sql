@@ -39,7 +39,7 @@ LIMIT sqlc.arg(take)::int OFFSET sqlc.arg(skip)::int;
 
 -- name: PostsByIDs :many
 SELECT p.id, p.description, p.date, p.owner, p."editedAt", p.pinned, p.archived, p.views, p."repostOfId",
-       p."repostDeleted", p."communityId", p.suggested,
+       p."repostDeleted", p."communityId", p.suggested, p."imageLayout",
        u.login AS owner_login, u.avatar AS owner_avatar,
        c.name AS community_name, c.avatar AS community_avatar,
        a.id AS article_id, a.title AS article_title, a.cover AS article_cover, a.excerpt AS article_excerpt
@@ -261,7 +261,7 @@ UPDATE "Comment" SET text = sqlc.arg(text)::text, "editedAt" = now() WHERE id = 
 -- ---------- Создание ----------
 
 -- name: InsertPost :one
-INSERT INTO "Post" (owner, description, "communityId", suggested) VALUES ($1, $2, $3, $4) RETURNING id;
+INSERT INTO "Post" (owner, description, "communityId", suggested, "imageLayout") VALUES ($1, $2, $3, $4, $5) RETURNING id;
 
 -- Видео записи: новые файлы встают в очередь сжатия, копии своих видео берут готовый результат.
 -- name: InsertPostVideo :exec

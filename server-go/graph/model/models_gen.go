@@ -118,6 +118,8 @@ type CreatePost struct {
 	MusicIds []int `json:"musicIds,omitempty"`
 	// Видео из своей коллекции: к записи прикрепляются их копии
 	VideoIds []int `json:"videoIds,omitempty"`
+	// Вид картинок: slider (по умолчанию) — по одной со свайпом, grid — сеткой
+	ImageLayout *string `json:"imageLayout,omitempty"`
 	// Опрос в записи
 	Poll *PollInput `json:"poll,omitempty"`
 }

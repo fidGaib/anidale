@@ -50,6 +50,7 @@ export const POST_BY_USER = graphql(`
       views
       repostsCount
       bookmarked
+      imageLayout
       repostDeleted
       article {
         id
@@ -171,6 +172,7 @@ export const POSTS = graphql(`
       views
       repostsCount
       bookmarked
+      imageLayout
       repostDeleted
       article {
         id
@@ -292,6 +294,7 @@ export const GET_POST = graphql(`
       views
       repostsCount
       bookmarked
+      imageLayout
       repostDeleted
       article {
         id
@@ -375,6 +378,7 @@ export const CREATE_POST = graphql(`
     $musicIds: [Int!]
     $videoIds: [Int!]
     $poll: PollInput
+    $imageLayout: String
   ) {
     createPost(
       post: {
@@ -388,6 +392,7 @@ export const CREATE_POST = graphql(`
         musicIds: $musicIds
         videoIds: $videoIds
         poll: $poll
+        imageLayout: $imageLayout
       }
     ) {
       id
@@ -437,6 +442,7 @@ export const CREATE_POST = graphql(`
       views
       repostsCount
       bookmarked
+      imageLayout
       repostDeleted
       article {
         id
@@ -604,6 +610,7 @@ export const BOOKMARKS = graphql(`
       views
       repostsCount
       bookmarked
+      imageLayout
       repostDeleted
       article {
         id
@@ -725,6 +732,7 @@ export const REPOST_POST = graphql(`
       views
       repostsCount
       bookmarked
+      imageLayout
       repostDeleted
       article {
         id
@@ -935,6 +943,7 @@ export const POSTS_BY_COMMUNITY = graphql(`
       views
       repostsCount
       bookmarked
+      imageLayout
       repostDeleted
       article {
         id
@@ -1056,6 +1065,7 @@ export const SUGGESTED_POSTS = graphql(`
       views
       repostsCount
       bookmarked
+      imageLayout
       repostDeleted
       article {
         id

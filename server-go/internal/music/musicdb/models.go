@@ -394,6 +394,7 @@ type Post struct {
 	RepostDeleted bool
 	CommunityId   *int
 	Suggested     bool
+	ImageLayout   string
 }
 
 type PostImage struct {

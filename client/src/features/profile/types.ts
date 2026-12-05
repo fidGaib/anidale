@@ -57,6 +57,8 @@ export interface Post {
   views?: number
   repostsCount?: number
   bookmarked?: boolean
+  /** Вид картинок: по одной со свайпом или сеткой. */
+  imageLayout?: ImageLayout
   repostDeleted?: boolean
   /** Статья: если задана, пост показывается карточкой статьи. */
   article?: { id: number; title: string; cover: string; excerpt: string } | null
@@ -81,6 +83,9 @@ export interface RepostSource {
   mentions?: MentionLink[]
   poll?: PostPoll | null
 }
+/** Вид картинок записи. */
+export type ImageLayout = 'grid' | 'slider'
+
 export interface PostStore {
   description: string
   /** Картинки как выбраны: сжимаются при отправке, если не включено «Без сжатия». */
@@ -88,6 +93,9 @@ export interface PostStore {
   /** Отправить картинки без сжатия: сервер сохранит оригиналы, их откроют по клику. */
   uncompressed: boolean
   setUncompressed: (value: boolean) => void
+  /** Как показать картинки в записи: сеткой или слайдером. */
+  imageLayout: ImageLayout
+  setImageLayout: (value: ImageLayout) => void
   videos: File[] | []
   /** Аудиофайлы, которые загрузятся вместе с записью. */
   music: File[]
@@ -132,6 +140,7 @@ export type CreatePostFn = (options: {
     description: string
     images: File[]
     uncompressed?: boolean
+    imageLayout?: ImageLayout
     videos: File[]
     communityId?: number
     music?: File[]

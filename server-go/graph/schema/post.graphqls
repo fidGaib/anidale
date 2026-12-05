@@ -39,6 +39,8 @@ input CreatePost {
   musicIds: [Int!]
   "Видео из своей коллекции: к записи прикрепляются их копии"
   videoIds: [Int!]
+  "Вид картинок: slider (по умолчанию) — по одной со свайпом, grid — сеткой"
+  imageLayout: String
 }
 type Post {
   id: Int
@@ -58,6 +60,8 @@ type Post {
   repostsCount: Int
   "Сохранил ли пост в закладки текущий пользователь"
   bookmarked: Boolean
+  "Вид картинок: slider или grid"
+  imageLayout: String
   "Исходный пост репоста; null, если это не репост или оригинал удалён"
   repostOf: RepostSource
   repostDeleted: Boolean
