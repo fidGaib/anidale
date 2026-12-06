@@ -77,28 +77,6 @@
   margin-right: 10px;
 }
 
-.userAvatar {
-  margin-left: 10px;
-}
-
-.userAvatar div {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-}
-
-.userAvatar img {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-}
-
-@media (min-width: 0px) and (max-width: 500px) {
-  .userAvatar {
-    display: none;
-  }
-}
-
 .search__anime {
   margin-right: 5px;
   display: flex;

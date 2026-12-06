@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useDarkModeStore } from '@/shared/lib/theme'
 import darkLogo from '@/assets/images/dark_logo.png'
 import lightLogo from '@/assets/images/ligth_logo.png'
-import { NotificationHeader, Search, UserAvatarLink } from '@/features/header'
+import { NotificationHeader, Search } from '@/features/header'
 import Content from '@/shared/content'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 
@@ -18,7 +18,6 @@ export const Header = () => {
       </Link>
       <NotificationHeader />
       <Search />
-      <UserAvatarLink />
     </Content>
   )
 }
