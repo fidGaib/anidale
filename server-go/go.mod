@@ -4,6 +4,7 @@ go 1.27.4
 
 require (
 	github.com/99designs/gqlgen v0.17.98
+	github.com/SherClockHolmes/webpush-go v1.4.0
 	github.com/alicebob/miniredis/v2 v2.41.0
 	github.com/bufbuild/buf v1.75.0
 	github.com/coder/websocket v1.8.15

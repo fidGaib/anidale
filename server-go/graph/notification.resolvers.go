@@ -48,3 +48,8 @@ func (r *queryResolver) UnreadNotificationsCount(ctx context.Context) (int, erro
 func (r *queryResolver) NotificationSettings(ctx context.Context) ([]notify.Setting, error) {
 	return r.Notifications.Settings(ctx)
 }
+
+// WebPushKey is the resolver for the webPushKey field.
+func (r *queryResolver) WebPushKey(ctx context.Context) (string, error) {
+	return r.Push.WebKey(), nil
+}

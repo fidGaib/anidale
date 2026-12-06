@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#141414" />
+    <title>Нет подключения — AniDale</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #141414; color: #eee; font-family: system-ui, sans-serif; }
+      main { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; box-sizing: border-box; text-align: center; }
+      img { width: 96px; height: 96px; border-radius: 20px; }
+      h1 { margin: 0; font-size: 22px; }
+      p { margin: 0; opacity: 0.7; max-width: 320px; line-height: 1.4; }
+      button { margin-top: 8px; padding: 10px 22px; border: 0; border-radius: 10px; background: #a52a2a; color: #fff; font-size: 15px; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/icon-192.png" alt="" />
+      <h1>Нет подключения к интернету</h1>
+      <p>Проверьте сеть и попробуйте ещё раз.</p>
+      <button type="button" onclick="location.reload()">Обновить</button>
+    </main>
+  </body>
+</html>

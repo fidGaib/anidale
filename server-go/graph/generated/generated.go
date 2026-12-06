@@ -754,6 +754,7 @@ type ComplexityRoot struct {
 		VideoUpload              func(childComplexity int) int
 		VideosCount              func(childComplexity int, id int) int
 		WatchParty               func(childComplexity int, code string) int
+		WebPushKey               func(childComplexity int) int
 	}
 
 	RefreshUser struct {
@@ -1100,6 +1101,7 @@ type QueryResolver interface {
 	GetNotifications(ctx context.Context, limit int, beforeID *int) ([]notify.Notification, error)
 	UnreadNotificationsCount(ctx context.Context) (int, error)
 	NotificationSettings(ctx context.Context) ([]notify.Setting, error)
+	WebPushKey(ctx context.Context) (string, error)
 	GetPhotos(ctx context.Context, id int, limit *int, offset *int) ([]photo.Photo, error)
 	PhotosCount(ctx context.Context, id int) (int, error)
 	GetSavedPhotos(ctx context.Context, limit *int, offset *int) ([]photo.Photo, error)
@@ -5316,6 +5318,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.WatchParty(childComplexity, args["code"].(string)), true
+	case "Query.webPushKey":
+		if e.ComplexityRoot.Query.WebPushKey == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.WebPushKey(childComplexity), true
 
 	case "RefreshUser.avatar":
 		if e.ComplexityRoot.RefreshUser.Avatar == nil {
@@ -6985,8 +6993,15 @@ type NotificationSetting {
   type: String!
   enabled: Boolean!
 }
+extend type Query {
+  "Открытый ключ VAPID для подписки браузера на уведомления; пусто — недоступно"
+  webPushKey: String!
+}
 extend type Mutation {
-  "Запомнить токен устройства для push-уведомлений (приложение после входа). platform: android | ios"
+  """
+  Запомнить токен устройства для push-уведомлений (приложение после входа). platform: android | ios,
+  или web — тогда token это JSON подписки браузера (PushSubscription.toJSON())
+  """
   registerPushToken(token: String!, platform: String!): Boolean!
   "Забыть токен устройства (выход из аккаунта в приложении)"
   unregisterPushToken(token: String!): Boolean!
@@ -28368,6 +28383,29 @@ func (ec *executionContext) fieldContext_Query_notificationSettings(_ context.Co
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_webPushKey(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_webPushKey(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().WebPushKey(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_webPushKey(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Query", field, true, true, "String")
+}
+
 func (ec *executionContext) _Query_getPhotos(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -39222,6 +39260,12 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				true, true,
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_notificationSettings(ctx, field)
+				})
+		case "webPushKey":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_webPushKey(ctx, field)
 				})
 		case "getPhotos":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,

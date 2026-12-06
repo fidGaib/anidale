@@ -6,6 +6,7 @@ import { FormError } from '@/shared/ui/notice'
 
 import { SectionCard } from './row'
 import cl from './notifications.module.css'
+import { WebPushRow } from './web-push'
 
 type Group = 'posts' | 'anime' | 'music' | 'communities' | 'other'
 
@@ -115,6 +116,7 @@ export const NotificationsSection = () => {
       {loading && !data && <div className={cl.state}>Загрузка…</div>}
       {error && <div className={cl.state}><FormError>Не удалось загрузить настройки</FormError></div>}
       {saveError && <div className={cl.state}><FormError>{saveError}</FormError></div>}
+      <WebPushRow />
       {GROUPS.map((group) => {
         const items = settings.filter((s) => describe(s.type).group === group.id)
         if (items.length === 0) return null

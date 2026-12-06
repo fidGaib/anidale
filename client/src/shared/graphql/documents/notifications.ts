@@ -50,3 +50,21 @@ export const SET_NOTIFICATION_SETTING = graphql(`
     }
   }
 `)
+
+export const WEB_PUSH_KEY = graphql(`
+  query WEB_PUSH_KEY {
+    webPushKey
+  }
+`)
+
+export const REGISTER_PUSH_TOKEN = graphql(`
+  mutation REGISTER_PUSH_TOKEN($token: String!, $platform: String!) {
+    registerPushToken(token: $token, platform: $platform)
+  }
+`)
+
+export const UNREGISTER_PUSH_TOKEN = graphql(`
+  mutation UNREGISTER_PUSH_TOKEN($token: String!) {
+    unregisterPushToken(token: $token)
+  }
+`)

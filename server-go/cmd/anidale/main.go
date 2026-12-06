@@ -203,6 +203,10 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	// Web push в браузеры: ключи VAPID создаются при первом запуске и хранятся в базе
+	if err := pusher.EnableWeb(ctx, cfg.ClientURL); err != nil {
+		log.Warn("web push выключен", "err", err)
+	}
 	if pusher.Enabled() {
 		notifications.SetPush(pusher)
 		messages.SetPush(pusher)

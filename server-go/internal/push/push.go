@@ -56,6 +56,9 @@ type Service struct {
 	mu      sync.Mutex
 	token   string
 	expires time.Time
+
+	// Web push: ключи VAPID; пусто — выключен
+	vapidPublic, vapidPrivate, subscriber string
 }
 
 type credentials struct {
@@ -94,8 +97,8 @@ func NewService(pool *pgxpool.Pool, users *user.Service, credentialsPath string,
 	return s, nil
 }
 
-// Enabled — push настроен.
-func (s *Service) Enabled() bool { return s != nil && s.creds != nil }
+// Enabled — push настроен (Firebase для телефонов или web push для браузеров).
+func (s *Service) Enabled() bool { return s != nil && (s.creds != nil || s.vapidPublic != "") }
 
 // Register запоминает токен устройства текущего пользователя (повтор обновляет владельца и время).
 func (s *Service) Register(ctx context.Context, token, platform string) (bool, error) {
@@ -107,7 +110,14 @@ func (s *Service) Register(ctx context.Context, token, platform string) (bool, e
 	if token == "" || len(token) > maxToken {
 		return false, apperr.New("Неверный токен устройства")
 	}
-	if platform != "android" && platform != "ios" {
+	if platform == "web" {
+		if s.vapidPublic == "" {
+			return false, apperr.New("Уведомления в браузере недоступны")
+		}
+		if token, err = normalizeSubscription(token); err != nil {
+			return false, err
+		}
+	} else if platform != "android" && platform != "ios" {
 		platform = "android"
 	}
 	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
@@ -129,7 +139,11 @@ func (s *Service) Register(ctx context.Context, token, platform string) (bool, e
 
 // Unregister забывает токен (выход из аккаунта на телефоне). Гостю тоже можно: токен и так ничей.
 func (s *Service) Unregister(ctx context.Context, token string) (bool, error) {
-	_, err := s.db.Exec(ctx, `DELETE FROM "PushToken" WHERE token = $1`, strings.TrimSpace(token))
+	token = strings.TrimSpace(token)
+	if norm, err := normalizeSubscription(token); err == nil {
+		token = norm
+	}
+	_, err := s.db.Exec(ctx, `DELETE FROM "PushToken" WHERE token = $1`, token)
 	return err == nil, err
 }
 
@@ -141,29 +155,52 @@ func (s *Service) Send(userID int, m Message) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		rows, err := s.db.Query(ctx, `SELECT token FROM "PushToken" WHERE "userId" = $1`, userID)
-		if err != nil {
-			s.log.Error("push: не удалось прочитать токены", "err", err)
-			return
-		}
-		tokens, err := pgx.CollectRows(rows, pgx.RowTo[string])
-		if err != nil || len(tokens) == 0 {
-			return
-		}
-		access, err := s.accessToken(ctx)
-		if err != nil {
-			s.log.Error("push: нет доступа к Firebase", "err", err)
-			return
-		}
-		for _, t := range tokens {
-			gone, err := s.sendOne(ctx, access, t, m)
-			if gone {
-				_, _ = s.db.Exec(ctx, `DELETE FROM "PushToken" WHERE token = $1`, t)
-			} else if err != nil {
-				s.log.Warn("push: не отправилось", "user", userID, "err", err)
-			}
-		}
+		s.deliver(ctx, userID, m)
 	}()
+}
+
+// deliver — всем устройствам и браузерам пользователя.
+func (s *Service) deliver(ctx context.Context, userID int, m Message) {
+	rows, err := s.db.Query(ctx, `SELECT token, platform FROM "PushToken" WHERE "userId" = $1`, userID)
+	if err != nil {
+		s.log.Error("push: не удалось прочитать токены", "err", err)
+		return
+	}
+	type target struct{ token, platform string }
+	targets, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (target, error) {
+		var t target
+		return t, r.Scan(&t.token, &t.platform)
+	})
+	if err != nil {
+		return
+	}
+	access := ""
+	for _, t := range targets {
+		var gone bool
+		var err error
+		if t.platform == "web" {
+			if s.vapidPublic == "" {
+				continue
+			}
+			gone, err = s.sendWeb(ctx, t.token, m)
+		} else {
+			if s.creds == nil {
+				continue
+			}
+			if access == "" {
+				if access, err = s.accessToken(ctx); err != nil {
+					s.log.Error("push: нет доступа к Firebase", "err", err)
+					continue
+				}
+			}
+			gone, err = s.sendOne(ctx, access, t.token, m)
+		}
+		if gone {
+			_, _ = s.db.Exec(ctx, `DELETE FROM "PushToken" WHERE token = $1`, t.token)
+		} else if err != nil {
+			s.log.Warn("push: не отправилось", "user", userID, "platform", t.platform, "err", err)
+		}
+	}
 }
 
 // sendOne — один запрос FCM. gone — токен больше не действует (приложение удалено), его надо забыть.

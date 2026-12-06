@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 
 import { useRefreshStore } from '@/entities/session'
 import { SIGNOUT } from '@/shared/graphql/documents/auth'
+import { unsubscribeWebPush } from '@/shared/lib/web-push'
 
 export const Signout = () => {
   const { data, loading, error } = useQuery(SIGNOUT, {
@@ -20,6 +21,8 @@ export const Signout = () => {
       navigate('/error', { state: { message: 'Не удалось выйти из системы' } })
       return
     }
+    // Уведомления прежнего аккаунта больше не должны приходить в этот браузер
+    void unsubscribeWebPush().catch(() => undefined)
     if (data?.logout === true) {
       reset()
       navigate('/signin', { replace: true })
