@@ -24,6 +24,7 @@ const Article = lazy(() => import('@/pages/article'))
 const ArticleEditor = lazy(() => import('@/pages/article-editor'))
 const Privacy = lazy(() => import('@/pages/legal/ui').then((m) => ({ default: m.Privacy })))
 const TagFeed = lazy(() => import('@/pages/tag'))
+const About = lazy(() => import('@/pages/about'))
 const Consent = lazy(() => import('@/pages/legal/ui').then((m) => ({ default: m.Consent })))
 
 // private routes
@@ -52,6 +53,7 @@ export const privateRoutes = [
   { path: '/reset-password', element: ResetPassword },
   { path: '/privacy', element: Privacy },
   { path: '/consent', element: Consent },
+  { path: '/about', element: About },
   { path: '/tag/:tag', element: TagFeed },
 ]
 // public routes
@@ -68,5 +70,6 @@ export const publicRoutes = [
   { path: '/reset-password', element: ResetPassword },
   { path: '/privacy', element: Privacy },
   { path: '/consent', element: Consent },
+  { path: '/about', element: About },
   { path: '/tag/:tag', element: TagFeed },
 ]

@@ -96,6 +96,7 @@ func (h *Handler) Routes() map[string]http.Handler {
 		"GET /anime":          h.serve("раздел", h.sectionPage("/anime")),
 		"GET /anime/catalog":  h.serve("раздел", h.sectionPage("/anime/catalog")),
 		"GET /communities":    h.serve("раздел", h.sectionPage("/communities")),
+		"GET /about":          h.serve("раздел", h.sectionPage("/about")),
 		"GET /sitemap.xml":    h.Sitemap(),
 	}
 }

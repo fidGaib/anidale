@@ -15,6 +15,7 @@ import Loader from '@/shared/loader'
 import { usePhotoViewer } from '@/shared/lib/photo-viewer'
 import { useVideoViewer } from '@/shared/lib/video-viewer'
 import { EmailConfirmationBanner } from '@/widgets/email-confirmation'
+import { Footer } from '@/widgets/footer'
 import Header from '@/widgets/header'
 
 /**
@@ -82,6 +83,7 @@ export const withRouter = (Component: () => React.ReactElement) =>
                 <Suspense fallback={<Loader />}>
                   <Component />
                 </Suspense>
+                <Footer />
                 {playingTrack != null && (
                   <Suspense fallback={null}>
                     <GlobalPlayer />

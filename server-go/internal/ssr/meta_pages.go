@@ -23,6 +23,7 @@ var sections = map[string]section{
 	"/anime":         {"Аниме", "Новые серии, расписание выхода, жанры и франшизы аниме на AniDale."},
 	"/anime/catalog": {"Каталог аниме", "Каталог аниме с поиском и фильтрами по жанрам, годам, сезонам, типу и статусу."},
 	"/communities":   {"Сообщества", "Сообщества AniDale: найдите тех, кто смотрит то же, что и вы."},
+	"/about":         {"О сайте", "AniDale — социальная сеть об аниме: каталог и расписание серий, свой список просмотренного, лента, сообщества, сообщения и музыка."},
 }
 
 // sectionPage — раздел сайта; /feed?post=<id> обрабатывает feedPage.
@@ -131,7 +132,7 @@ func (h *Handler) Sitemap() http.Handler {
 		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 		defer cancel()
 		set := urlSet{NS: "http://www.sitemaps.org/schemas/sitemap/0.9"}
-		for _, path := range []string{"/feed", "/anime", "/anime/catalog", "/communities"} {
+		for _, path := range []string{"/feed", "/anime", "/anime/catalog", "/communities", "/about"} {
 			set.URLs = append(set.URLs, sitemapURL{Loc: h.site + path})
 		}
 		releases, err := h.anime.Sitemap(ctx)
