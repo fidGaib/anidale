@@ -11,6 +11,7 @@ import ButtonUI from '@/shared/ui/button'
 import { ContextMenu, ContextMenuItem } from '@/shared/ui/context-menu'
 
 import { Avatar } from './avatar'
+import { ChatInfo } from './chat-info'
 import { PinnedBar, ReactionBar, SearchPanel } from './chat-parts'
 import { Composer } from './composer'
 import { useDeleteDialog } from './delete-dialog'
@@ -19,6 +20,7 @@ import { BackIcon, ChevronDownIcon, SearchIcon } from './icons'
 import { MessageBubble } from './message-bubble'
 import { ChatMessage, useMessagesStore } from './module'
 import cl from './ui.module.css'
+import { effectiveWall, useWallpaperStore } from './wallpaper'
 
 /** Сообщения одного автора подряд с перерывом меньше этого склеиваются в группу. */
 const GROUP_GAP_MS = 5 * 60_000
@@ -64,6 +66,10 @@ export const Chat = ({ userId }: { userId: number }) => {
   const deleteMessages = useMessagesStore((s) => s.deleteMessages)
   const navigate = useNavigate()
   const theme = useDarkModeStore((s) => s.theme)
+  const wall = useWallpaperStore((s) => effectiveWall(s.wall, s.image))
+  const wallImage = useWallpaperStore((s) => s.image)
+  // Панель диалога (по нажатию на шапку): собеседник, действия, обои, вложения
+  const [infoOpen, setInfoOpen] = useState(false)
   const { modal } = useDeleteDialog(() => navigate('/messages'))
   // Меню действий над сообщением и окно пересылки
   const [menu, setMenu] = useState<{ x: number; y: number; message: ChatMessage } | null>(null)
@@ -193,6 +199,7 @@ export const Chat = ({ userId }: { userId: number }) => {
     stickToBottom.current = true
     setUnseen(0)
     setSearchOpen(false)
+    setInfoOpen(false)
     void openChat(userId)
     return () => closeChat()
   }, [userId, openChat, closeChat])
@@ -281,7 +288,24 @@ export const Chat = ({ userId }: { userId: number }) => {
   }
 
   return (
-    <div className={cl.chatBox} data-theme={theme === 'dark' ? 'dark' : 'light'} ref={box}>
+    <div
+      className={`${cl.chatBox} ${cl.wall}`}
+      data-theme={theme === 'dark' ? 'dark' : 'light'}
+      data-wall={wall}
+      style={wall === 'custom' ? { backgroundImage: `url(${wallImage})` } : undefined}
+      ref={box}
+    >
+      {infoOpen && (
+        <ChatInfo
+          userId={userId}
+          onClose={() => setInfoOpen(false)}
+          onSearch={() => {
+            setInfoOpen(false)
+            setSearchOpen(true)
+          }}
+          onDeleted={() => navigate('/messages')}
+        />
+      )}
       {modal}
       {reportId != null && (
         <ReportDialog
@@ -314,7 +338,12 @@ export const Chat = ({ userId }: { userId: number }) => {
             <BackIcon />
           </Link>
           {activeUser && (
-            <Link to={`/profile/${activeUser.id}`} className={cl.chatUser}>
+            <button
+              type='button'
+              className={cl.chatUser}
+              title='Информация о диалоге'
+              onClick={() => setInfoOpen(true)}
+            >
               <Avatar src={activeUser.avatar} name={activeUser.login} size={40} online={!!peerPresence?.online} />
               <span className={cl.userInfo}>
                 <span className={cl.login}>{activeUser.login || 'Пользователь'}</span>
@@ -328,7 +357,7 @@ export const Chat = ({ userId }: { userId: number }) => {
                   )
                 )}
               </span>
-            </Link>
+            </button>
           )}
           <span className={cl.spacer} />
           <button

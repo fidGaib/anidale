@@ -731,6 +731,7 @@ type ComplexityRoot struct {
 		GetFriendState           func(childComplexity int, id int) int
 		GetFriends               func(childComplexity int, id int, limit *int, offset *int) int
 		GetFriendsOnline         func(childComplexity int, id int, limit *int) int
+		GetMessageMedia          func(childComplexity int, userID int, kind string, beforeID *int, limit int) int
 		GetMessages              func(childComplexity int, userID int, beforeID *int, limit int) int
 		GetMusic                 func(childComplexity int, id int, limit int, page int) int
 		GetNotifications         func(childComplexity int, limit int, beforeID *int) int
@@ -1124,6 +1125,7 @@ type QueryResolver interface {
 	SearchMessages(ctx context.Context, userID int, query string, beforeID *int, limit int) ([]message.Message, error)
 	GetPresence(ctx context.Context, userID int) (*message.Presence, error)
 	GetPeerRead(ctx context.Context, userID int) (int, error)
+	GetMessageMedia(ctx context.Context, userID int, kind string, beforeID *int, limit int) ([]message.Message, error)
 	ModerationReports(ctx context.Context, limit *int, offset *int) ([]moderation.Target, error)
 	BannedUsers(ctx context.Context) ([]user.BannedUser, error)
 	GetMusic(ctx context.Context, id int, limit int, page int) ([]content.Music, error)
@@ -5054,6 +5056,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.GetFriendsOnline(childComplexity, args["id"].(int), args["limit"].(*int)), true
+	case "Query.getMessageMedia":
+		if e.ComplexityRoot.Query.GetMessageMedia == nil {
+			break
+		}
+
+		args, err := ec.field_Query_getMessageMedia_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.GetMessageMedia(childComplexity, args["userId"].(int), args["kind"].(string), args["beforeId"].(*int), args["limit"].(int)), true
 	case "Query.getMessages":
 		if e.ComplexityRoot.Query.GetMessages == nil {
 			break
@@ -6950,6 +6963,8 @@ extend type Query {
   getPresence(userId: Int!): Presence!
   "Id последнего сообщения, до которого дочитал собеседник (0 — ничего не прочитано)"
   getPeerRead(userId: Int!): Int!
+  "Сообщения диалога с вложениями вида kind (image, video, audio, file) для панели диалога, новые сверху; beforeId — подгрузка более старых"
+  getMessageMedia(userId: Int!, kind: String!, beforeId: Int, limit: Int!): [Message!]!
 }
 extend type Mutation {
   "replyTo — id сообщения этого же диалога, на которое отвечаем. uncompressed — картинки без сжатия: исходный файл сохраняется и открывается по клику"
@@ -7045,7 +7060,7 @@ type ModerationReason {
 
 "Объект с открытыми жалобами (кроме постов — у них reportedPosts)"
 type ModerationTarget {
-  "user, comment, episodeComment, message или community"
+  "user, comment, episodeComment, message, community или review"
   type: String!
   id: Int!
   "На кого жалоба; 0 — автора уже нет"
@@ -7080,7 +7095,7 @@ extend type Query {
 }
 
 extend type Mutation {
-  "Пожаловаться: targetType — user, comment, episodeComment, message или community"
+  "Пожаловаться: targetType — user, comment, episodeComment, message, community или review"
   report(targetType: String!, targetId: Int!, reason: String!): Boolean!
   "Решение по жалобам (администратор): dismiss, remove (только комментарии) или ban (после banUser)"
   resolveReports(targetType: String!, targetId: Int!, action: String!): Boolean!
@@ -12494,6 +12509,44 @@ func (ec *executionContext) field_Query_getFriends_args(ctx context.Context, raw
 		return nil, err
 	}
 	args["offset"] = arg2
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_getMessageMedia_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "userId",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["userId"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "kind",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["kind"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "beforeId",
+		func(ctx context.Context, v any) (*int, error) {
+			return ec.unmarshalOInt2ᚖint(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["beforeId"] = arg2
+	arg3, err := graphql.ProcessArgField(ctx, rawArgs, "limit",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["limit"] = arg3
 	return args, nil
 }
 
@@ -28918,6 +28971,50 @@ func (ec *executionContext) fieldContext_Query_getPeerRead(ctx context.Context, 
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_getMessageMedia(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_getMessageMedia(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().GetMessageMedia(ctx, fc.Args["userId"].(int), fc.Args["kind"].(string), fc.Args["beforeId"].(*int), fc.Args["limit"].(int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []message.Message) graphql.Marshaler {
+			return ec.marshalNMessage2ᚕanidaleᚋinternalᚋmessageᚐMessageᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_getMessageMedia(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Message(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_getMessageMedia_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query_moderationReports(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -40301,6 +40398,12 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				true, true,
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_getPeerRead(ctx, field)
+				})
+		case "getMessageMedia":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_getMessageMedia(ctx, field)
 				})
 		case "moderationReports":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,

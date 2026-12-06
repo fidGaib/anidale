@@ -18,7 +18,7 @@ import { findPostLink } from './post-link'
 import cl from './ui.module.css'
 
 /** Аудио из сообщения в виде трека для общего плеера. Отрицательный id не пересекается с id треков из раздела музыки. */
-const toTrack = (attachment: Attachment, senderId: number): Track => ({
+export const attachmentTrack = (attachment: Attachment, senderId: number): Track => ({
   id: -attachment.id,
   title: attachment.name.replace(/\.[^.]+$/, '') || attachment.name,
   artist: 'Из сообщения',
@@ -40,9 +40,9 @@ const AudioAttachment = ({ attachment, senderId }: { attachment: Attachment; sen
       onClick={() => {
         // Очередь — все аудио открытого чата по порядку, чтобы работали «вперёд/назад» и автопереход
         const queue = messages.flatMap((m) =>
-          m.attachments.filter((a) => a.kind === 'audio').map((a) => toTrack(a, m.senderId)),
+          m.attachments.filter((a) => a.kind === 'audio').map((a) => attachmentTrack(a, m.senderId)),
         )
-        playOne(toTrack(attachment, senderId), queue)
+        playOne(attachmentTrack(attachment, senderId), queue)
       }}
     >
       <img className={cl.audioIcon} src={playing ? '/icons/pause.svg' : '/icons/play.svg'} alt='' />

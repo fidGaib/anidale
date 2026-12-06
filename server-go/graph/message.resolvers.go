@@ -96,3 +96,8 @@ func (r *queryResolver) GetPresence(ctx context.Context, userID int) (*message.P
 func (r *queryResolver) GetPeerRead(ctx context.Context, userID int) (int, error) {
 	return r.Messages.PeerRead(ctx, userID)
 }
+
+// GetMessageMedia is the resolver for the getMessageMedia field.
+func (r *queryResolver) GetMessageMedia(ctx context.Context, userID int, kind string, beforeID *int, limit int) ([]message.Message, error) {
+	return r.Messages.Media(ctx, userID, kind, beforeID, limit)
+}

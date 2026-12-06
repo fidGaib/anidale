@@ -534,6 +534,53 @@ func (q *Queries) MarkRead(ctx context.Context, arg MarkReadParams) (int, error)
 	return lastMessageId, err
 }
 
+const mediaMessageIDs = `-- name: MediaMessageIDs :many
+SELECT m.id FROM "Message" m
+WHERE m."conversationId" = $1::int AND m.id > $2::int
+  AND ($3::int IS NULL OR m.id < $3::int)
+  AND NOT ($4::int = ANY(m."hiddenBy"))
+  AND EXISTS (SELECT 1 FROM "Attachment" a WHERE a."messageId" = m.id AND a.kind = ANY($5::text[]))
+ORDER BY m.id DESC
+LIMIT $6::int
+`
+
+type MediaMessageIDsParams struct {
+	Conversation int
+	Cleared      int
+	Before       *int
+	Viewer       int
+	Kinds        []string
+	Take         int
+}
+
+// Сообщения диалога с вложениями нужных видов (фото, видео, музыка, файлы) для панели диалога, новые сверху.
+func (q *Queries) MediaMessageIDs(ctx context.Context, arg MediaMessageIDsParams) ([]int, error) {
+	rows, err := q.db.Query(ctx, mediaMessageIDs,
+		arg.Conversation,
+		arg.Cleared,
+		arg.Before,
+		arg.Viewer,
+		arg.Kinds,
+		arg.Take,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int{}
+	for rows.Next() {
+		var id int
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const messageTexts = `-- name: MessageTexts :many
 SELECT id, text, "textSealed" FROM "Message"
 WHERE "conversationId" = $1::int AND id > $2::int

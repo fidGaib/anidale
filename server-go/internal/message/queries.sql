@@ -189,3 +189,13 @@ SELECT count(*)::int FROM "User" WHERE id = ANY(sqlc.arg(ids)::int[]);
 
 -- name: UserLogin :one
 SELECT login FROM "User" WHERE id = $1;
+
+-- Сообщения диалога с вложениями нужных видов (фото, видео, музыка, файлы) для панели диалога, новые сверху.
+-- name: MediaMessageIDs :many
+SELECT m.id FROM "Message" m
+WHERE m."conversationId" = sqlc.arg(conversation)::int AND m.id > sqlc.arg(cleared)::int
+  AND (sqlc.narg(before)::int IS NULL OR m.id < sqlc.narg(before)::int)
+  AND NOT (sqlc.arg(viewer)::int = ANY(m."hiddenBy"))
+  AND EXISTS (SELECT 1 FROM "Attachment" a WHERE a."messageId" = m.id AND a.kind = ANY(sqlc.arg(kinds)::text[]))
+ORDER BY m.id DESC
+LIMIT sqlc.arg(take)::int;

@@ -11,6 +11,8 @@ extend type Query {
   getPresence(userId: Int!): Presence!
   "Id последнего сообщения, до которого дочитал собеседник (0 — ничего не прочитано)"
   getPeerRead(userId: Int!): Int!
+  "Сообщения диалога с вложениями вида kind (image, video, audio, file) для панели диалога, новые сверху; beforeId — подгрузка более старых"
+  getMessageMedia(userId: Int!, kind: String!, beforeId: Int, limit: Int!): [Message!]!
 }
 extend type Mutation {
   "replyTo — id сообщения этого же диалога, на которое отвечаем. uncompressed — картинки без сжатия: исходный файл сохраняется и открывается по клику"

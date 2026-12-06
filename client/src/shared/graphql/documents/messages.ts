@@ -316,3 +316,26 @@ export const CONVERSATION_SETTINGS = graphql(`
     setConversationSettings(userId: $userId, muted: $muted, archived: $archived, pinned: $pinned)
   }
 `)
+
+/** Вложения диалога для панели «Фотографии / Видео / Музыка / Файлы»: сообщения с вложениями вида kind. */
+export const GET_MESSAGE_MEDIA = graphql(`
+  query GET_MESSAGE_MEDIA($userId: Int!, $kind: String!, $beforeId: Int, $limit: Int!) {
+    getMessageMedia(userId: $userId, kind: $kind, beforeId: $beforeId, limit: $limit) {
+      id
+      date
+      senderId
+      attachments {
+        id
+        kind
+        name
+        size
+        file
+        thumb
+        original
+        originalSize
+        width
+        height
+      }
+    }
+  }
+`)

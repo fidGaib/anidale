@@ -369,6 +369,70 @@ func TestAttachmentsAndPurge(t *testing.T) {
 	}
 }
 
+func TestMedia(t *testing.T) {
+	f := newFixture(t)
+	a, b := testenv.NewUser(t), testenv.NewUser(t)
+	actx, bctx := testenv.Ctx(t, a), testenv.Ctx(t, b)
+	file := func(name, body string) []File {
+		return []File{{Reader: strings.NewReader(body), Name: name, Size: int64(len(body))}}
+	}
+	send(t, f.s, actx, b.ID, "без вложений")
+	first, err := f.s.Send(actx, b.ID, nil, file("a.txt", "первый"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := f.s.Send(bctx, a.ID, text("второй файл"), file("b.txt", "второй"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := func(list []Message) []int {
+		out := make([]int, 0, len(list))
+		for _, m := range list {
+			out = append(out, m.ID)
+		}
+		return out
+	}
+
+	// Только сообщения с файлами, новые сверху, у обоих участников
+	got, err := f.s.Media(actx, b.ID, "file", nil, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []int{second.ID, first.ID}; !slices.Equal(ids(got), want) {
+		t.Errorf("файлы: %v, нужно %v", ids(got), want)
+	}
+	if got, _ := f.s.Media(bctx, a.ID, "file", nil, 10); len(got) != 2 {
+		t.Errorf("у собеседника: %v", ids(got))
+	}
+	// Подгрузка старых и пустые вкладки
+	if got, _ := f.s.Media(actx, b.ID, "file", &second.ID, 10); !slices.Equal(ids(got), []int{first.ID}) {
+		t.Errorf("до второго: %v", ids(got))
+	}
+	if got, _ := f.s.Media(actx, b.ID, "image", nil, 10); len(got) != 0 {
+		t.Errorf("фото нет, а пришло: %v", ids(got))
+	}
+	if _, err := f.s.Media(actx, b.ID, "secret", nil, 10); !strings.Contains(msg(err), "Неизвестный") {
+		t.Errorf("неизвестный вид: %v", err)
+	}
+
+	// Скрытое у себя и очищенная история в панели не видны
+	if _, err := f.s.Delete(actx, second.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := f.s.Media(actx, b.ID, "file", nil, 10); !slices.Equal(ids(got), []int{first.ID}) {
+		t.Errorf("после скрытия: %v", ids(got))
+	}
+	if _, err := f.s.DeleteConversation(actx, b.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := f.s.Media(actx, b.ID, "file", nil, 10); len(got) != 0 {
+		t.Errorf("после очистки: %v", ids(got))
+	}
+	if got, _ := f.s.Media(bctx, a.ID, "file", nil, 10); len(got) != 2 {
+		t.Errorf("у собеседника после моей очистки: %v", ids(got))
+	}
+}
+
 func TestExport(t *testing.T) {
 	f := newFixture(t)
 	a, b, c := testenv.NewUser(t), testenv.NewUser(t), testenv.NewUser(t)

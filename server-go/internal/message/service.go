@@ -487,6 +487,38 @@ func (s *Service) Search(ctx context.Context, other int, query string, before *i
 	return s.find(ctx, other, before, limit, needle)
 }
 
+// mediaKinds — какие вложения показывает каждая вкладка панели диалога.
+var mediaKinds = map[string][]string{
+	"image": {"image"},
+	"video": {"video"},
+	"audio": {"audio"},
+	"file":  {"file"},
+}
+
+// Media — сообщения диалога с вложениями вида kind (image, video, audio, file), новые сверху.
+// Возвращаются сообщения целиком: клиент берёт из них вложения нужного вида, дату и автора.
+func (s *Service) Media(ctx context.Context, other int, kind string, before *int, limit int) ([]Message, error) {
+	sess, err := s.users.Current(ctx)
+	if err != nil {
+		return nil, err
+	}
+	kinds, ok := mediaKinds[kind]
+	if !ok {
+		return nil, apperr.New("Неизвестный вид вложений")
+	}
+	conv, err := s.conversation(ctx, sess.ID, other)
+	if err != nil || conv == nil {
+		return []Message{}, err
+	}
+	cleared := clearedOf(conv, sess.ID)
+	ids, err := s.q.MediaMessageIDs(ctx, messagedb.MediaMessageIDsParams{Conversation: conv.ID, Cleared: cleared, Before: before,
+		Viewer: sess.ID, Kinds: kinds, Take: min(max(limit, 1), maxPage)})
+	if err != nil {
+		return nil, err
+	}
+	return s.load(ctx, ids, conv.UserAId, conv.UserBId, viewer{sess.ID, cleared})
+}
+
 func (s *Service) find(ctx context.Context, other int, before *int, limit int, search string) ([]Message, error) {
 	sess, err := s.users.Current(ctx)
 	if err != nil {

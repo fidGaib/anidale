@@ -374,10 +374,11 @@
 /* ---------- чат: обои и стекло, как в мобильном ВКонтакте ---------- */
 
 /*
- * Чат лежит на обоях, всё остальное — полупрозрачное «стекло» (backdrop-filter) поверх них.
- * Тему берём из data-theme (тема сайта хранится в сторе), цвета стекла — переменными ниже.
+ * Чат лежит на обоях (.wall, вид — data-wall, тема — data-theme), всё остальное — полупрозрачное «стекло»
+ * (backdrop-filter) поверх них. Цвета стекла и пузырей — переменными ниже; те же правила красят
+ * маленькие превью в выборе обоев.
  */
-.chatBox {
+.wall {
   --glass: rgba(255, 255, 255, 0.6);
   --glass-strong: rgba(255, 255, 255, 0.74);
   --glass-mine: rgba(255, 233, 226, 0.74);
@@ -386,19 +387,71 @@
   --glass-text: #1d1b20;
   --glass-muted: rgba(29, 27, 32, 0.55);
   --glass-blur: blur(18px) saturate(170%);
+  --bubble-peer: var(--glass);
+  --bubble-mine: var(--glass-mine);
+  --plate: var(--glass);
   --chat-accent: var(--accent);
   --chat-online: #2f9e4f;
   --msg-radius: 22px;
   --msg-radius-tight: 8px;
 
   position: relative;
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 0;
-  overflow: hidden;
   color: var(--glass-text);
-  /* Обои по умолчанию: мягкие цветные пятна и узор из каракулей */
+  background-color: var(--surface);
+  background-position: center;
+  background-size: cover;
+}
+
+.wall[data-theme='dark'] {
+  --glass: rgba(28, 27, 36, 0.52);
+  --glass-strong: rgba(28, 27, 36, 0.68);
+  --glass-mine: rgba(98, 42, 50, 0.58);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --glass-text: #f3f1f6;
+  --glass-muted: rgba(243, 241, 246, 0.58);
+  --chat-accent: #f08f82;
+  --chat-online: #6fd38a;
+}
+
+/* Без backdrop-filter стекло делаем плотнее, чтобы текст оставался читаемым */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .wall {
+    --glass: rgba(255, 255, 255, 0.86);
+    --glass-strong: rgba(255, 255, 255, 0.92);
+    --glass-mine: rgba(255, 236, 230, 0.92);
+  }
+
+  .wall[data-theme='dark'] {
+    --glass: rgba(32, 31, 40, 0.88);
+    --glass-strong: rgba(32, 31, 40, 0.94);
+    --glass-mine: rgba(84, 38, 46, 0.9);
+  }
+}
+
+/* «Обычный» (по умолчанию) — прежний однотонный фон карточки; пузыри — мягкие серые и с оттенком акцента */
+.wall[data-wall='plain'] {
+  --glass: color-mix(in srgb, var(--surface) 82%, transparent);
+  --glass-strong: color-mix(in srgb, var(--surface) 94%, transparent);
+  --glass-border: rgba(128, 128, 128, 0.16);
+  --glass-shadow: none;
+  --bubble-peer: rgba(128, 128, 128, 0.13);
+  --bubble-mine: rgba(165, 42, 42, 0.13);
+  --plate: rgba(128, 128, 128, 0.12);
+}
+
+.wall[data-wall='plain'][data-theme='dark'] {
+  --bubble-peer: rgba(255, 255, 255, 0.08);
+  --bubble-mine: rgba(165, 42, 42, 0.3);
+  --plate: rgba(255, 255, 255, 0.08);
+}
+
+.wall[data-wall='plain'] .bubble {
+  border-color: transparent;
+}
+
+/* Узор: мягкие цветные пятна и каракули */
+.wall[data-wall='doodles'] {
   background-color: #eadfe6;
   background-image: url('/wallpapers/doodles-light.svg'),
     radial-gradient(circle at 12% 18%, rgba(255, 190, 160, 0.9), transparent 42%),
@@ -409,17 +462,7 @@
   background-size: 240px 240px, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
 }
 
-.chatBox[data-theme='dark'] {
-  --glass: rgba(28, 27, 36, 0.52);
-  --glass-strong: rgba(28, 27, 36, 0.68);
-  --glass-mine: rgba(98, 42, 50, 0.58);
-  --glass-border: rgba(255, 255, 255, 0.08);
-  --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
-  --glass-text: #f3f1f6;
-  --glass-muted: rgba(243, 241, 246, 0.58);
-  --chat-accent: #f08f82;
-  --chat-online: #6fd38a;
-
+.wall[data-wall='doodles'][data-theme='dark'] {
   background-color: #15131c;
   background-image: url('/wallpapers/doodles-dark.svg'),
     radial-gradient(circle at 15% 15%, rgba(140, 50, 70, 0.7), transparent 45%),
@@ -429,19 +472,71 @@
     linear-gradient(160deg, #1b1724, #121620 55%, #1d1520);
 }
 
-/* Без backdrop-filter стекло делаем плотнее, чтобы текст оставался читаемым */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .chatBox {
-    --glass: rgba(255, 255, 255, 0.86);
-    --glass-strong: rgba(255, 255, 255, 0.92);
-    --glass-mine: rgba(255, 236, 230, 0.92);
-  }
+/* Градиенты */
+.wall[data-wall='sunset'] {
+  background-image: linear-gradient(160deg, #ffd9c4, #f8b8c8 50%, #cdb9f3);
+}
 
-  .chatBox[data-theme='dark'] {
-    --glass: rgba(32, 31, 40, 0.88);
-    --glass-strong: rgba(32, 31, 40, 0.94);
-    --glass-mine: rgba(84, 38, 46, 0.9);
-  }
+.wall[data-wall='sunset'][data-theme='dark'] {
+  background-image: linear-gradient(160deg, #3d2029, #2c1f40 50%, #1b2238);
+}
+
+.wall[data-wall='ocean'] {
+  background-image: linear-gradient(160deg, #c9edf6, #b8d4f7 50%, #dacbf5);
+}
+
+.wall[data-wall='ocean'][data-theme='dark'] {
+  background-image: linear-gradient(160deg, #10283b, #14203d 50%, #1e1939);
+}
+
+.wall[data-wall='mint'] {
+  background-image: linear-gradient(160deg, #d6f3e3, #eaf5d1 50%, #c9e8ef);
+}
+
+.wall[data-wall='mint'][data-theme='dark'] {
+  background-image: linear-gradient(160deg, #122a20, #1a2b1f 50%, #10232b);
+}
+
+/* Однотонные */
+.wall[data-wall='graphite'] {
+  background-color: #d8dadf;
+}
+
+.wall[data-wall='graphite'][data-theme='dark'] {
+  background-color: #232428;
+}
+
+.wall[data-wall='sand'] {
+  background-color: #efe5d6;
+}
+
+.wall[data-wall='sand'][data-theme='dark'] {
+  background-color: #2b261f;
+}
+
+.wall[data-wall='rose'] {
+  background-color: #f4dce3;
+}
+
+.wall[data-wall='rose'][data-theme='dark'] {
+  background-color: #2e1e25;
+}
+
+/* Своя картинка (адрес — в style); в тёмной теме чуть притемняем, чтобы светлый текст читался */
+.wall[data-wall='custom'][data-theme='dark']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+}
+
+.chatBox {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .chatHead,
@@ -505,7 +600,18 @@
   align-items: center;
   gap: 12px;
   min-width: 0;
+  padding: 2px 8px 2px 2px;
+  border: none;
+  border-radius: 14px;
+  background: transparent;
   color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chatUser:hover {
+  background: rgba(128, 128, 128, 0.12);
 }
 
 .chatUser .login {
@@ -613,7 +719,7 @@
 .daySep span {
   padding: 4px 12px;
   border-radius: 14px;
-  background: var(--glass);
+  background: var(--plate);
   color: var(--glass-text);
   font-family: var(--font-text-main);
   font-size: 13px;
@@ -626,7 +732,7 @@
   padding: 5px 16px;
   border-top: 1px solid var(--glass-border);
   border-bottom: 1px solid var(--glass-border);
-  background: var(--glass);
+  background: var(--plate);
   color: var(--glass-text);
   font-family: var(--font-text-main);
   font-size: 14px;
@@ -667,7 +773,7 @@
   padding: 8px 14px 7px;
   border: 1px solid var(--glass-border);
   border-radius: var(--msg-radius);
-  background: var(--glass);
+  background: var(--bubble-peer);
   box-shadow: var(--glass-shadow);
   color: var(--glass-text);
   font-family: var(--font-text-main);
@@ -676,7 +782,7 @@
 }
 
 .bubbleMine {
-  background: var(--glass-mine);
+  background: var(--bubble-mine);
 }
 
 /* Подряд идущие сообщения одного автора: скругление «внутрь» группы меньше */
@@ -1906,4 +2012,386 @@
   margin: -2px -8px 6px;
   border-radius: 16px;
   background: #000;
+}
+
+/* ---------- панель диалога (по нажатию на шапку) ---------- */
+
+/* Открывается на месте переписки: поверх ленты и поля ввода, на телефоне — на весь экран чата */
+.info {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  color: var(--color-text-main);
+  font-family: var(--font-text-main);
+  animation: infoIn 0.18s ease-out;
+}
+
+@keyframes infoIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.info .status {
+  color: gray;
+}
+
+.info .statusOnline {
+  color: #3aa856;
+}
+
+.info .postRow {
+  color: var(--color-text-main);
+  text-decoration: none;
+}
+
+.info .postRowSub {
+  color: gray;
+}
+
+.info .glassClose {
+  color: var(--color-text-main);
+}
+
+.infoBar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  min-height: 52px;
+  padding: 8px 10px 4px 12px;
+}
+
+.infoBar > :last-child {
+  justify-self: end;
+}
+
+.infoBarTitle {
+  font-size: 16px;
+  font-weight: bold;
+}
+
+.infoBack {
+  justify-self: start;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--accent);
+  font-family: var(--font-text-main);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.infoBack:hover {
+  background: var(--hover);
+}
+
+.infoScroll {
+  flex: 1;
+  min-height: 0;
+  padding: 0 16px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.infoPerson {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0 14px;
+  text-align: center;
+}
+
+.infoName {
+  margin: 8px 0 0;
+  font-size: 20px;
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+
+/* Ряд квадратных кнопок-действий */
+.infoActions {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  max-width: 460px;
+  margin: 0 auto 14px;
+}
+
+.infoAction {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 70px;
+  padding: 10px 4px;
+  border: none;
+  border-radius: 16px;
+  background: var(--input);
+  color: var(--accent);
+  font-family: var(--font-text-main);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.infoAction span {
+  color: var(--color-text-main);
+  font-size: 12.5px;
+}
+
+.infoAction:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.infoAction:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.infoCard {
+  max-width: 460px;
+  margin: 0 auto 16px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--input);
+}
+
+.infoRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px 10px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.infoRowBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.infoRowLabel {
+  color: gray;
+  font-size: 12.5px;
+}
+
+.infoRowValue {
+  overflow: hidden;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.infoCopy {
+  flex-shrink: 0;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--accent);
+  font-family: var(--font-text-main);
+  font-size: 13.5px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.infoCopy:hover {
+  background: var(--hover);
+}
+
+.infoLink {
+  display: block;
+  padding: 12px 14px;
+  color: var(--accent);
+  font-size: 15px;
+  text-decoration: none;
+}
+
+.infoLink:hover {
+  background: var(--hover);
+}
+
+/* Вкладки вложений диалога */
+.infoMedia {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.infoTabs {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  gap: 4px;
+  margin: 0 -16px 8px;
+  padding: 0 12px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  scrollbar-width: none;
+}
+
+.infoTab {
+  flex-shrink: 0;
+  padding: 10px 10px 9px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: gray;
+  font-family: var(--font-text-main);
+  font-size: 14.5px;
+  cursor: pointer;
+}
+
+.infoTabActive {
+  border-bottom-color: var(--accent);
+  color: var(--color-text-main);
+  font-weight: bold;
+}
+
+.infoMonth {
+  margin: 12px 0 6px;
+  color: gray;
+  font-size: 12.5px;
+  font-weight: bold;
+  letter-spacing: 0.04em;
+}
+
+.infoPhotos {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+}
+
+.infoPhoto,
+.infoVideo {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  background: rgba(128, 128, 128, 0.15);
+  cursor: zoom-in;
+}
+
+.infoPhoto img,
+.infoVideo video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.infoVideos {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+}
+
+.infoVideo {
+  background: #000;
+  cursor: pointer;
+}
+
+.infoVideo video {
+  pointer-events: none;
+}
+
+.infoVideoPlayer {
+  display: block;
+  width: 100%;
+  max-height: 70vh;
+  background: #000;
+}
+
+.infoList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.infoList .postRowPlay img {
+  width: 18px;
+  height: 18px;
+  filter: brightness(0) invert(1);
+}
+
+/* ---------- выбор обоев ---------- */
+
+.wallHint {
+  margin: 0 0 12px;
+  color: gray;
+  font-size: 13.5px;
+  text-align: center;
+}
+
+.wallGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 10px;
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+.wallOption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border: 2px solid transparent;
+  border-radius: 16px;
+  background: transparent;
+  color: var(--color-text-main);
+  font-family: var(--font-text-main);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.wallOptionActive {
+  border-color: var(--accent);
+}
+
+.wallPreview {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  padding: 10px 8px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.wallBubble {
+  position: relative;
+  width: 62%;
+  height: 18px;
+  border-radius: 9px;
+  background: var(--bubble-peer);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+.wallBubbleMine {
+  align-self: flex-end;
+  width: 48%;
+  background: var(--bubble-mine);
+}
+
+.wallUpload {
+  align-items: center;
+  background: var(--input);
+  color: var(--accent);
+  font-size: 28px;
 }
