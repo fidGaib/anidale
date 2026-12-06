@@ -6,11 +6,11 @@ import { useRefreshStore } from '@/entities/session'
 import { SocialButtons } from '@/features/auth/social'
 import { REGISTRATION } from '@/shared/graphql/documents/auth'
 import { isPasswordReady, PASSWORD_MIN } from '@/shared/lib/password'
-import { ButtonUI } from '@/shared/ui/button/ui'
+import { Btn } from '@/shared/ui/btn'
 import Input from '@/shared/ui/input'
 import { PasswordMeter } from '@/shared/ui/password-meter'
 
-import cl from './styles.module.css'
+import cl from '../form.module.css'
 
 interface InputValues {
   email: string
@@ -42,60 +42,79 @@ export const FormSignup = () => {
     window.location.href = `/profile/${data?.registration.id}`
   }
   return (
-    <div className={cl.container}>
-      <form className={cl.form} onSubmit={handleSubmit(onSubmit)}>
-        {error && <p>{error.message}</p>}
-        <Input {...register('email', { required: 'Введите почту' })} type='email' placeholder='E-mail...' />
-        {errors.email && <p>{errors.email.message}</p>}
+    <form className={cl.form} onSubmit={handleSubmit(onSubmit)}>
+      <header className={cl.head}>
+        <h1 className={cl.title}>Регистрация</h1>
+        <p className={cl.subtitle}>Создайте аккаунт — это займёт минуту</p>
+      </header>
+      {error && <p className={cl.error}>{error.message}</p>}
+      {social && (
+        <p className={cl.note}>
+          Аккаунта {social === 'vk' ? 'ВКонтакте' : 'Telegram'} у нас ещё нет. Отметьте согласие ниже и нажмите кнопку{' '}
+          {social === 'vk' ? 'ВКонтакте' : 'Telegram'} ещё раз — аккаунт создастся без пароля.
+        </p>
+      )}
+      <label className={cl.field}>
+        <span className={cl.label}>Почта</span>
+        <Input
+          {...register('email', { required: 'Введите почту' })}
+          className={`input ${cl.input}`}
+          type='email'
+          autoComplete='email'
+          placeholder='you@example.com'
+        />
+      </label>
+      {errors.email && <p className={cl.fieldError}>{errors.email.message}</p>}
+      <label className={cl.field}>
+        <span className={cl.label}>Пароль</span>
         <Input
           {...register('pass', {
             required: 'Введите пароль',
             minLength: { value: PASSWORD_MIN, message: `Пароль должен быть не короче ${PASSWORD_MIN} символов` },
           })}
+          className={`input ${cl.input}`}
           type='password'
-          placeholder='Пароль...'
+          autoComplete='new-password'
+          placeholder={`Не короче ${PASSWORD_MIN} символов`}
         />
-        <div className={cl.passwordMeter}>
-          <PasswordMeter password={pass} userInputs={[email]} />
-        </div>
-        {errors.pass && <p>{errors.pass.message}</p>}
+      </label>
+      <PasswordMeter password={pass} userInputs={[email]} />
+      {errors.pass && <p className={cl.fieldError}>{errors.pass.message}</p>}
+      <label className={cl.field}>
+        <span className={cl.label}>Повторите пароль</span>
         <Input
           {...register('pass2', {
             validate: (value, formValues) => value === formValues.pass || 'Пароли не совпадают',
           })}
+          className={`input ${cl.input}`}
           type='password'
-          placeholder='Подтвердите пароль...'
+          autoComplete='new-password'
+          placeholder='Ещё раз'
         />
-        {errors.pass2 ? <p>{errors.pass2.message}</p> : ''}
-        {/* Согласие — отдельной галочкой, не отмеченной заранее (152-ФЗ) */}
-        <label className={cl.consent}>
-          <input type='checkbox' {...register('consent', { required: 'Нужно согласие на обработку данных' })} />
-          <span>
-            Даю{' '}
-            <Link to='/consent' target='_blank'>
-              согласие на обработку персональных данных
-            </Link>{' '}
-            и подтверждаю, что ознакомился(-ась) с{' '}
-            <Link to='/privacy' target='_blank'>
-              политикой обработки персональных данных
-            </Link>
-          </span>
-        </label>
-        {errors.consent && <p>{errors.consent.message}</p>}
-        <ButtonUI type='submit' disabled={!canSubmit}>
-          Регистрация
-        </ButtonUI>
-        {social && (
-          <p>
-            Аккаунта {social === 'vk' ? 'ВКонтакте' : 'Telegram'} у нас ещё нет. Отметьте согласие выше и нажмите
-            кнопку ещё раз — аккаунт создастся без пароля.
-          </p>
-        )}
-        <SocialButtons consent={consent} disabled={!consent} />
-        <p className={cl.redirect}>
-          Есть аккаунт? - <Link to={'/signin'}>Войти</Link>
-        </p>
-      </form>
-    </div>
+      </label>
+      {errors.pass2 && <p className={cl.fieldError}>{errors.pass2.message}</p>}
+      {/* Согласие — отдельной галочкой, не отмеченной заранее (152-ФЗ) */}
+      <label className={cl.consent}>
+        <input type='checkbox' {...register('consent', { required: 'Нужно согласие на обработку данных' })} />
+        <span>
+          Даю{' '}
+          <Link to='/consent' target='_blank'>
+            согласие на обработку персональных данных
+          </Link>{' '}
+          и подтверждаю, что ознакомился(-ась) с{' '}
+          <Link to='/privacy' target='_blank'>
+            политикой обработки персональных данных
+          </Link>
+        </span>
+      </label>
+      {errors.consent && <p className={cl.fieldError}>{errors.consent.message}</p>}
+      <Btn variant='primary' block className={cl.submit} type='submit' disabled={!canSubmit}>
+        Создать аккаунт
+      </Btn>
+      <SocialButtons consent={consent} disabled={!consent} />
+      <p className={cl.footer}>
+        Уже есть аккаунт? <Link to='/signin'>Войти</Link>
+      </p>
+    </form>
   )
 }

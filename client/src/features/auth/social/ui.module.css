@@ -1,36 +1,65 @@
 .social {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  align-items: center;
-  margin-top: 8px;
+  gap: 12px;
+  margin-top: 4px;
 }
 
+/* «или» между линиями */
 .or {
-  color: var(--color-text-secondary, #888);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text);
   font-size: 13px;
+  opacity: 0.55;
+}
+
+.or::before,
+.or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.35;
 }
 
 .buttons {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
 }
 
 .button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 130px;
-  padding: 9px 16px;
+  gap: 8px;
+  height: 46px;
+  padding: 0 16px;
   border: none;
-  border-radius: 10px;
+  border-radius: 12px;
   color: #fff;
-  font: inherit;
-  font-weight: 600;
+  font-family: var(--font-text-main);
+  font-size: 15px;
+  font-weight: 700;
   text-decoration: none;
   cursor: pointer;
+  transition: filter 0.15s, transform 0.15s;
+}
+
+.button:hover {
+  filter: brightness(1.08);
+}
+
+.button:active {
+  transform: translateY(1px);
+}
+
+.icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
 }
 
 .vk {
@@ -45,4 +74,11 @@
 .button:disabled {
   opacity: 0.45;
   pointer-events: none;
+}
+
+.hint {
+  color: var(--text);
+  font-size: 12px;
+  text-align: center;
+  opacity: 0.55;
 }

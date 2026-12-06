@@ -6,10 +6,10 @@ import { Link, useLocation } from 'react-router-dom'
 import { useRefreshStore } from '@/entities/session'
 import { SocialButtons } from '@/features/auth/social'
 import { LOGIN_TOTP, SIGNIN } from '@/shared/graphql/documents/auth'
-import { ButtonUI } from '@/shared/ui/button/ui'
+import { Btn } from '@/shared/ui/btn'
 import Input from '@/shared/ui/input'
 
-import cl from './styles.module.css'
+import cl from '../form.module.css'
 
 interface InputValues {
   email: string
@@ -48,21 +48,33 @@ export const FormSignin = () => {
   if (ticket) return <TotpStep ticket={ticket} onDone={enter} onRestart={() => setTicket('')} />
 
   return (
-    <div className={cl.container}>
-      <form className={cl.form} onSubmit={handleSubmit(onSubmit)}>
-        {(error || socialError) && <p>{error?.message ?? socialError}</p>}
-        <Input {...register('email')} type='email' placeholder='E-mail...' required />
-        <Input {...register('pass')} type='password' placeholder='Пароль...' required />
-        <p className={cl.forgot}>
-          <Link to='/forgot-password'>Забыли пароль?</Link>
-        </p>
-        <ButtonUI type='submit'>Войти</ButtonUI>
-        <SocialButtons />
-        <p className={cl.redirect}>
-          Нет аккаунта? - <Link to={'/signup'}>Регистрация</Link>
-        </p>
-      </form>
-    </div>
+    <form className={cl.form} onSubmit={handleSubmit(onSubmit)}>
+      <header className={cl.head}>
+        <h1 className={cl.title}>Вход</h1>
+        <p className={cl.subtitle}>С возвращением! Войдите, чтобы продолжить</p>
+      </header>
+      {(error || socialError) && <p className={cl.error}>{error?.message ?? socialError}</p>}
+      <label className={cl.field}>
+        <span className={cl.label}>Почта</span>
+        <Input {...register('email')} className={`input ${cl.input}`} type='email' autoComplete='email' placeholder='you@example.com' required />
+      </label>
+      <label className={cl.field}>
+        <span className={cl.labelRow}>
+          <span className={cl.label}>Пароль</span>
+          <Link className={cl.link} to='/forgot-password'>
+            Забыли пароль?
+          </Link>
+        </span>
+        <Input {...register('pass')} className={`input ${cl.input}`} type='password' autoComplete='current-password' placeholder='Ваш пароль' required />
+      </label>
+      <Btn variant='primary' block className={cl.submit} type='submit'>
+        Войти
+      </Btn>
+      <SocialButtons />
+      <p className={cl.footer}>
+        Нет аккаунта? <Link to='/signup'>Зарегистрироваться</Link>
+      </p>
+    </form>
   )
 }
 
@@ -88,29 +100,34 @@ const TotpStep = ({
     }
   }
   return (
-    <div className={cl.container}>
-      <form className={cl.form} onSubmit={(e) => void submit(e)}>
-        <p>Введите 6-значный код из приложения-аутентификатора или один из кодов восстановления.</p>
-        {error && <p>{error.message}</p>}
-        <Input
-          autoFocus
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          inputMode='text'
-          autoComplete='one-time-code'
-          placeholder='Код...'
-          maxLength={14}
-          required
-        />
-        <ButtonUI type='submit' disabled={loading || code.trim().length < 6}>
-          Подтвердить
-        </ButtonUI>
-        <p className={cl.redirect}>
-          <button type='button' className={cl.linkButton} onClick={onRestart}>
-            Войти заново
-          </button>
+    <form className={cl.form} onSubmit={(e) => void submit(e)}>
+      <header className={cl.head}>
+        <h1 className={cl.title}>Код подтверждения</h1>
+        <p className={cl.subtitle}>
+          Введите 6-значный код из приложения-аутентификатора или один из кодов восстановления
         </p>
-      </form>
-    </div>
+      </header>
+      {error && <p className={cl.error}>{error.message}</p>}
+      <Input
+        autoFocus
+        className={`input ${cl.input}`}
+        value={code}
+        onChange={(e) => setCode(e.target.value)}
+        inputMode='text'
+        autoComplete='one-time-code'
+        placeholder='123456'
+        maxLength={14}
+        aria-label='Код'
+        required
+      />
+      <Btn variant='primary' block className={cl.submit} type='submit' disabled={loading || code.trim().length < 6}>
+        Подтвердить
+      </Btn>
+      <p className={cl.footer}>
+        <button type='button' className={cl.linkButton} onClick={onRestart}>
+          Войти заново
+        </button>
+      </p>
+    </form>
   )
 }
