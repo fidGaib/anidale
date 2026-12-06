@@ -173,6 +173,7 @@ services() {
   # Уведомления о сбоях и проверка каждые 10 минут; бот Telegram — в /etc/anidale/alert.env
   install -m 755 "$APP/deploy/anidale-alert.sh" /usr/local/bin/anidale-alert.sh
   install -m 755 "$APP/deploy/anidale-health.sh" /usr/local/bin/anidale-health.sh
+  install -m 755 "$APP/deploy/anidale-alert-setup.sh" /usr/local/bin/anidale-alert-setup
   cp "$APP/deploy/anidale-alert@.service" "$APP/deploy/anidale-health.service" "$APP/deploy/anidale-health.timer" /etc/systemd/system/
   install -d -m 700 /etc/anidale
   systemctl daemon-reload
