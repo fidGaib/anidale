@@ -1,4 +1,6 @@
 import { useQuery } from '@apollo/client'
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import { SOCIAL_CONFIG } from '@/shared/graphql/documents/social'
 
@@ -70,6 +72,75 @@ export const SocialButtons = ({
         )}
       </div>
       {disabled && <span className={cl.hint}>Отметьте согласие, чтобы войти через соцсеть</span>}
+    </div>
+  )
+}
+
+/**
+ * Вход через соцсеть, а аккаунта ещё нет: короткий шаг «согласие → создать аккаунт».
+ * Кнопка повторяет вход уже с согласием — сервер создаёт аккаунт без пароля.
+ */
+export const SocialSignupStep = ({
+  provider,
+  formClass,
+  onEmailSignup,
+}: {
+  provider: 'vk' | 'telegram'
+  /** Классы формы входа/регистрации, чтобы шаг выглядел как остальные. */
+  formClass: Record<string, string>
+  onEmailSignup: () => void
+}) => {
+  const [consent, setConsent] = useState(false)
+  const { data } = useQuery(SOCIAL_CONFIG, { fetchPolicy: 'cache-first' })
+  const botId = data?.socialConfig.telegramBotId
+  const f = formClass
+  const name = provider === 'vk' ? 'ВКонтакте' : 'Telegram'
+  const go = () => {
+    if (provider === 'vk') {
+      window.location.href = vkStartUrl('login', true)
+    } else if (botId) {
+      rememberTelegram('login', true)
+      window.location.href = telegramStartUrl(botId, window.location.origin)
+    }
+  }
+  return (
+    <div className={f.form}>
+      <header className={f.head}>
+        <h1 className={f.title}>Новый аккаунт</h1>
+        <p className={f.subtitle}>
+          Аккаунта, привязанного к {name}, у нас ещё нет. Создадим его — пароль не понадобится, входить можно будет
+          через {name}.
+        </p>
+      </header>
+      <label className={f.consent}>
+        <input type='checkbox' checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+        <span>
+          Даю{' '}
+          <Link to='/consent' target='_blank'>
+            согласие на обработку персональных данных
+          </Link>{' '}
+          и подтверждаю, что ознакомился(-ась) с{' '}
+          <Link to='/privacy' target='_blank'>
+            политикой обработки персональных данных
+          </Link>
+        </span>
+      </label>
+      <button
+        type='button'
+        className={`${cl.button} ${provider === 'vk' ? cl.vk : cl.telegram} ${cl.wide}`}
+        disabled={!consent || (provider === 'telegram' && !botId)}
+        onClick={go}
+      >
+        {provider === 'vk' ? <VkIcon /> : <TelegramIcon />}
+        Создать аккаунт через {name}
+      </button>
+      <p className={f.footer}>
+        <button type='button' className={f.linkButton} onClick={onEmailSignup}>
+          Зарегистрироваться по почте
+        </button>
+        {' · '}
+        <Link to='/signin'>Войти</Link>
+      </p>
     </div>
   )
 }

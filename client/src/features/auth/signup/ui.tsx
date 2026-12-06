@@ -1,9 +1,10 @@
 import { useMutation } from '@apollo/client'
+import { useState } from 'react'
 import { SubmitHandler, useForm } from 'react-hook-form'
 import { Link, useLocation } from 'react-router-dom'
 
 import { useRefreshStore } from '@/entities/session'
-import { SocialButtons } from '@/features/auth/social'
+import { SocialButtons, SocialSignupStep } from '@/features/auth/social'
 import { REGISTRATION } from '@/shared/graphql/documents/auth'
 import { isPasswordReady, PASSWORD_MIN } from '@/shared/lib/password'
 import { Btn } from '@/shared/ui/btn'
@@ -33,6 +34,8 @@ export const FormSignup = () => {
   const pass = watch('pass') ?? ''
   const consent = watch('consent') ?? false
   const social = new URLSearchParams(useLocation().search).get('social')
+  // Пришли со входа через соцсеть без аккаунта — сначала короткий шаг; «по почте» открывает обычную форму
+  const [byEmail, setByEmail] = useState(false)
   const canSubmit = isPasswordReady(pass, [email]) && consent
   const onSubmit: SubmitHandler<InputValues> = ({ email, pass, pass2, consent }) => {
     REG({ variables: { email, pass, pass2, consent }, fetchPolicy: 'network-only' })
@@ -41,6 +44,9 @@ export const FormSignup = () => {
     setRefreshData(data?.registration)
     window.location.href = `/profile/${data?.registration.id}`
   }
+  if ((social === 'vk' || social === 'telegram') && !byEmail) {
+    return <SocialSignupStep provider={social} formClass={cl} onEmailSignup={() => setByEmail(true)} />
+  }
   return (
     <form className={cl.form} onSubmit={handleSubmit(onSubmit)}>
       <header className={cl.head}>
@@ -48,12 +54,6 @@ export const FormSignup = () => {
         <p className={cl.subtitle}>Создайте аккаунт — это займёт минуту</p>
       </header>
       {error && <p className={cl.error}>{error.message}</p>}
-      {social && (
-        <p className={cl.note}>
-          Аккаунта {social === 'vk' ? 'ВКонтакте' : 'Telegram'} у нас ещё нет. Отметьте согласие ниже и нажмите кнопку{' '}
-          {social === 'vk' ? 'ВКонтакте' : 'Telegram'} ещё раз — аккаунт создастся без пароля.
-        </p>
-      )}
       <label className={cl.field}>
         <span className={cl.label}>Почта</span>
         <Input
