@@ -1,18 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { useRefreshStore } from '@/entities/session'
-import { assetUrl } from '@/shared/config'
-import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import { useSocket } from '@/shared/hooks/useSocket'
 import { formatFileSize } from '@/shared/lib/time'
-import { Btn } from '@/shared/ui/btn'
-import ButtonUI from '@/shared/ui/button'
 import { CompressToggle } from '@/shared/ui/compress-toggle'
 import { EmojiPanel } from '@/shared/ui/emoji-panel'
 import { UploadProgress } from '@/shared/ui/progress'
 
 import { getDraft, useDraftsStore } from './drafts'
 import { preview } from './helpers'
+import { CheckIcon, ClipIcon, CloseIcon, MicIcon, SendIcon, SmileIcon } from './icons'
 import { MAX_ATTACHMENTS, MAX_FILE_SIZE, MAX_TEXT_LENGTH, MAX_TOTAL_SIZE, useMessagesStore } from './module'
 import cl from './ui.module.css'
 import { useVoiceRecorder } from './voice-recorder'
@@ -143,99 +140,125 @@ export const Composer = ({ userId }: { userId: number }) => {
 
   const showMic = !editing && !text.trim() && files.length === 0 && voice.supported
 
+  const canSubmit = editing
+    ? !!text.trim() || editing.attachments.length > 0
+    : !sending && (!!text.trim() || files.length > 0)
+  const hasExtras =
+    !!editing || !!replying || files.length > 0 || !!localError || uploadProgress !== null || !!voice.error
+  /** Крестик в плашках над полем ввода. */
+  const closeButton = (label: string, onClick: () => void) => (
+    <button type='button' className={cl.glassClose} aria-label={label} title={label} onClick={onClick}>
+      <CloseIcon />
+    </button>
+  )
+
   return (
     <div className={cl.composer}>
-      {editing && (
-        <div className={cl.editBar}>
-          <span>✎ Редактирование сообщения</span>
-          <img
-            className={cl.chipRemove}
-            src='/icons/close.svg'
-            alt='Отменить правку'
-            title='Отменить правку (Esc)'
-            onClick={() => startEdit(null)}
-          />
+      {/* Ответ, правка, вложения и ошибки — отдельной стеклянной карточкой над полем */}
+      {hasExtras && (
+        <div className={cl.composerExtras}>
+          {editing && (
+            <div className={cl.editBar}>
+              <span className={cl.replyText}>
+                <span className={cl.editTitle}>Редактирование</span>
+                <span className={cl.editPreview}>{editing.text || 'Сообщение с вложением'}</span>
+              </span>
+              {closeButton('Отменить правку (Esc)', () => startEdit(null))}
+            </div>
+          )}
+          {replying && !editing && (
+            <div className={cl.editBar}>
+              <span className={cl.replyText}>
+                <span className={cl.editTitle}>Ответ</span>
+                <span className={cl.editPreview}>{preview(replying, myId)}</span>
+              </span>
+              {closeButton('Отменить ответ (Esc)', () => startReply(null))}
+            </div>
+          )}
+          {!editing && files.length > 0 && (
+            <div className={cl.chips}>
+              {files.map((file, index) => (
+                <span key={`${file.name}-${index}`} className={cl.chip}>
+                  <span className={cl.chipName}>
+                    {file.name} · {formatFileSize(file.size)}
+                  </span>
+                  <img
+                    className={cl.chipRemove}
+                    src='/icons/delete.svg'
+                    alt='Убрать'
+                    onClick={() => setFiles((prev) => prev.filter((_, i) => i !== index))}
+                  />
+                </span>
+              ))}
+            </div>
+          )}
+          {!editing && images.length > 0 && (
+            <CompressToggle checked={uncompressed} onChange={setUncompressed} files={images} />
+          )}
+          {localError && <p className={cl.error}>{localError}</p>}
+          {uploadProgress !== null && <UploadProgress percent={uploadProgress} label='Отправка файлов' />}
+          {voice.error && <p className={cl.error}>{voice.error}</p>}
         </div>
       )}
-      {replying && !editing && (
-        <div className={cl.editBar}>
-          <span className={cl.replyText}>↩ Ответ: {preview(replying, myId)}</span>
-          <img
-            className={cl.chipRemove}
-            src='/icons/close.svg'
-            alt='Отменить ответ'
-            title='Отменить ответ (Esc)'
-            onClick={() => startReply(null)}
-          />
-        </div>
-      )}
-      {!editing && files.length > 0 && (
-        <div className={cl.chips}>
-          {files.map((file, index) => (
-            <span key={`${file.name}-${index}`} className={cl.chip}>
-              {file.name} · {formatFileSize(file.size)}
-              <img
-                className={cl.chipRemove}
-                src='/icons/delete.svg'
-                alt='Убрать'
-                onClick={() => setFiles((prev) => prev.filter((_, i) => i !== index))}
-              />
-            </span>
-          ))}
-        </div>
-      )}
-      {!editing && images.length > 0 && (
-        <CompressToggle checked={uncompressed} onChange={setUncompressed} files={images} />
-      )}
-      {localError && <p className={cl.error}>{localError}</p>}
-      {uploadProgress !== null && <UploadProgress percent={uploadProgress} label='Отправка файлов' />}
-      {voice.error && <p className={cl.error}>{voice.error}</p>}
+      <input
+        ref={inputRef}
+        type='file'
+        hidden
+        multiple
+        onChange={(e) => {
+          addFiles(e.target.files)
+          // Сброс, чтобы тот же файл можно было выбрать повторно
+          e.target.value = ''
+        }}
+      />
       {voice.recording ? (
         <div className={cl.inputRow}>
-          <img
-            className={cl.attach}
-            src='/icons/close.svg'
-            alt='Отменить'
-            title='Отменить запись'
-            onClick={voice.cancel}
-          />
-          <span className={cl.recording}>
-            <span className={cl.recDot} /> Запись {Math.floor(voice.seconds / 60)}:
-            {String(voice.seconds % 60).padStart(2, '0')}
-          </span>
-          <span className={cl.spacer} />
-          <ButtonUI disabled={sending} onClick={() => void sendVoice()}>
-            Отправить
-          </ButtonUI>
+          <div className={cl.field}>
+            <button
+              type='button'
+              className={cl.fieldButton}
+              aria-label='Отменить запись'
+              title='Отменить запись'
+              onClick={voice.cancel}
+            >
+              <CloseIcon />
+            </button>
+            <span className={cl.recording}>
+              <span className={cl.recDot} /> Запись {Math.floor(voice.seconds / 60)}:
+              {String(voice.seconds % 60).padStart(2, '0')}
+            </span>
+          </div>
+          <button
+            type='button'
+            className={`${cl.roundButton} ${cl.roundButtonAccent}`}
+            aria-label='Отправить голосовое'
+            title='Отправить голосовое'
+            disabled={sending}
+            onClick={() => void sendVoice()}
+          >
+            <SendIcon />
+          </button>
         </div>
       ) : (
         <div className={cl.inputRow}>
-          <input
-            ref={inputRef}
-            type='file'
-            hidden
-            multiple
-            onChange={(e) => {
-              addFiles(e.target.files)
-              // Сброс, чтобы тот же файл можно было выбрать повторно
-              e.target.value = ''
-            }}
-          />
-          {/* При правке вложения менять нельзя: только текст */}
-          {!editing && (
-            <img
-              className={cl.attach}
-              src='/icons/add_photo.svg'
-              alt='Прикрепить'
-              title='Прикрепить файлы, фото, музыку'
-              onClick={() => inputRef.current?.click()}
-            />
-          )}
           <div className={cl.field}>
+            {/* При правке вложения менять нельзя: только текст */}
+            {!editing && (
+              <button
+                type='button'
+                className={cl.fieldButton}
+                aria-label='Прикрепить'
+                title='Прикрепить файлы, фото, музыку'
+                onClick={() => inputRef.current?.click()}
+              >
+                <ClipIcon />
+              </button>
+            )}
             <textarea
               ref={textareaRef}
-              className={cl.textarea}
-              placeholder='Написать сообщение…'
+              className={`${cl.textarea} ${editing ? cl.textareaNoAttach : ''}`}
+              placeholder='Сообщение'
+              aria-label='Сообщение'
               value={text}
               maxLength={MAX_TEXT_LENGTH}
               rows={1}
@@ -258,12 +281,13 @@ export const Composer = ({ userId }: { userId: number }) => {
               {emojiOpen && <EmojiPanel onPick={insertEmoji} onClose={() => setEmojiOpen(false)} />}
               <button
                 type='button'
-                className={cl.iconButton}
+                className={cl.fieldButton}
                 title='Эмодзи'
+                aria-label='Эмодзи'
                 onMouseDown={(e) => e.stopPropagation()}
                 onClick={() => setEmojiOpen((open) => !open)}
               >
-                <ImageLoading className={cl.recordIcon} src={assetUrl('/icons/emoji.svg')} />
+                <SmileIcon />
               </button>
             </span>
           </div>
@@ -271,26 +295,24 @@ export const Composer = ({ userId }: { userId: number }) => {
           {showMic ? (
             <button
               type='button'
-              className={cl.iconButton}
+              className={cl.roundButton}
               title='Записать голосовое'
+              aria-label='Записать голосовое'
               onClick={() => void voice.start()}
             >
-              <ImageLoading className={cl.recordIcon} src={assetUrl('/icons/record.svg')} />
+              <MicIcon />
             </button>
           ) : (
-            <Btn
-              variant='primary'
-              className={`${cl.sendButton} ${editing ? cl.sendButtonWide : ''}`}
+            <button
+              type='button'
+              className={`${cl.roundButton} ${cl.roundButtonAccent}`}
               title={editing ? 'Сохранить' : 'Отправить'}
-              disabled={
-                editing
-                  ? !text.trim() && editing.attachments.length === 0
-                  : sending || (!text.trim() && files.length === 0)
-              }
+              aria-label={editing ? 'Сохранить' : 'Отправить'}
+              disabled={!canSubmit}
               onClick={() => void submit()}
             >
-              {editing ? 'Сохранить' : <img className={cl.sendIcon} src={assetUrl('/icons/send.svg')} alt='' />}
-            </Btn>
+              {editing ? <CheckIcon className={cl.saveIcon} /> : <SendIcon />}
+            </button>
           )}
         </div>
       )}

@@ -4,6 +4,7 @@ import { client } from '@/shared/api/apollo-client'
 import { SEARCH_MESSAGES } from '@/shared/graphql/documents/messages'
 import { formatDateTime } from '@/shared/lib/time'
 
+import { CloseIcon } from './icons'
 import { messageLabel } from './message-label'
 import { ChatMessage, REACTIONS, toMessage } from './module'
 import cl from './ui.module.css'
@@ -140,6 +141,8 @@ export const SearchPanel = ({ userId, myId, peerLogin, onPick, onClose }: Search
 interface PinnedProps {
   pinned: ChatMessage[]
   myId: number
+  /** Логин собеседника: подпись автора закрепа. */
+  peerLogin: string
   onGo: (id: number) => void
   onUnpin: (id: number) => void
 }
@@ -148,7 +151,7 @@ interface PinnedProps {
  * Полоска закреплённых сообщений. При нескольких закрепах каждый клик по полоске
  * переходит к следующему (по кругу), как в Телеграме. Показывается счётчик «2 из 3».
  */
-export const PinnedBar = ({ pinned, myId, onGo, onUnpin }: PinnedProps) => {
+export const PinnedBar = ({ pinned, myId, peerLogin, onGo, onUnpin }: PinnedProps) => {
   // Начинаем с самого свежего закрепа
   const [index, setIndex] = useState(Math.max(pinned.length - 1, 0))
   const count = pinned.length
@@ -162,7 +165,7 @@ export const PinnedBar = ({ pinned, myId, onGo, onUnpin }: PinnedProps) => {
 
   if (count === 0) return null
   const current = pinned[Math.min(index, count - 1)]
-  const author = current.senderId === myId ? 'Вы' : ''
+  const author = current.senderId === myId ? 'Вы' : peerLogin || 'Собеседник'
 
   const next = () => {
     onGo(current.id)
@@ -172,25 +175,27 @@ export const PinnedBar = ({ pinned, myId, onGo, onUnpin }: PinnedProps) => {
 
   return (
     <div className={cl.pinnedBar}>
-      <span>📌</span>
       <div className={cl.pinnedText} title='Перейти к сообщению' onClick={next}>
-        {count > 1 && (
-          <span className={cl.pinnedCount}>
-            Закреплённое {Math.min(index, count - 1) + 1} из {count}
-          </span>
-        )}
-        <span>
-          {author ? `${author}: ` : ''}
-          {messageLabel(current)}
+        <span className={cl.pinnedAuthor}>
+          {author}
+          {count > 1 && (
+            <span className={cl.pinnedCount}>
+              {' '}
+              · {Math.min(index, count - 1) + 1} из {count}
+            </span>
+          )}
         </span>
+        <span className={cl.pinnedMessage}>{messageLabel(current)}</span>
       </div>
-      <img
-        className={cl.chipRemove}
-        src='/icons/close.svg'
-        alt='Открепить'
+      <button
+        type='button'
+        className={cl.glassClose}
+        aria-label='Открепить'
         title='Открепить'
         onClick={() => onUnpin(current.id)}
-      />
+      >
+        <CloseIcon />
+      </button>
     </div>
   )
 }

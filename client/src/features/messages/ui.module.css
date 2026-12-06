@@ -6,10 +6,6 @@
 .chatBox,
 .listBox {
   --msg-accent-soft: rgba(165, 42, 42, 0.1);
-  --msg-peer: rgba(128, 128, 128, 0.13);
-  --msg-mine: rgba(165, 42, 42, 0.15);
-  --msg-radius: 16px;
-  --msg-radius-tight: 5px;
 }
 
 .hint {
@@ -375,14 +371,119 @@
   font-size: 15px;
 }
 
-/* ---------- чат ---------- */
+/* ---------- чат: обои и стекло, как в мобильном ВКонтакте ---------- */
 
+/*
+ * Чат лежит на обоях, всё остальное — полупрозрачное «стекло» (backdrop-filter) поверх них.
+ * Тему берём из data-theme (тема сайта хранится в сторе), цвета стекла — переменными ниже.
+ */
 .chatBox {
+  --glass: rgba(255, 255, 255, 0.6);
+  --glass-strong: rgba(255, 255, 255, 0.74);
+  --glass-mine: rgba(255, 233, 226, 0.74);
+  --glass-border: rgba(255, 255, 255, 0.6);
+  --glass-shadow: 0 1px 2px rgba(60, 30, 50, 0.08);
+  --glass-text: #1d1b20;
+  --glass-muted: rgba(29, 27, 32, 0.55);
+  --glass-blur: blur(18px) saturate(170%);
+  --chat-accent: var(--accent);
+  --chat-online: #2f9e4f;
+  --msg-radius: 22px;
+  --msg-radius-tight: 8px;
+
   position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
   min-height: 0;
+  overflow: hidden;
+  color: var(--glass-text);
+  /* Обои по умолчанию: мягкие цветные пятна и узор из каракулей */
+  background-color: #eadfe6;
+  background-image: url('/wallpapers/doodles-light.svg'),
+    radial-gradient(circle at 12% 18%, rgba(255, 190, 160, 0.9), transparent 42%),
+    radial-gradient(circle at 88% 26%, rgba(190, 170, 255, 0.85), transparent 45%),
+    radial-gradient(circle at 28% 88%, rgba(150, 220, 200, 0.8), transparent 45%),
+    radial-gradient(circle at 82% 92%, rgba(255, 160, 190, 0.85), transparent 42%),
+    linear-gradient(160deg, #f6e7dc, #e4dcf2 55%, #f3dde6);
+  background-size: 240px 240px, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+}
+
+.chatBox[data-theme='dark'] {
+  --glass: rgba(28, 27, 36, 0.52);
+  --glass-strong: rgba(28, 27, 36, 0.68);
+  --glass-mine: rgba(98, 42, 50, 0.58);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --glass-text: #f3f1f6;
+  --glass-muted: rgba(243, 241, 246, 0.58);
+  --chat-accent: #f08f82;
+  --chat-online: #6fd38a;
+
+  background-color: #15131c;
+  background-image: url('/wallpapers/doodles-dark.svg'),
+    radial-gradient(circle at 15% 15%, rgba(140, 50, 70, 0.7), transparent 45%),
+    radial-gradient(circle at 85% 30%, rgba(70, 60, 150, 0.7), transparent 45%),
+    radial-gradient(circle at 25% 90%, rgba(30, 110, 110, 0.55), transparent 45%),
+    radial-gradient(circle at 85% 88%, rgba(160, 80, 40, 0.55), transparent 42%),
+    linear-gradient(160deg, #1b1724, #121620 55%, #1d1520);
+}
+
+/* Без backdrop-filter стекло делаем плотнее, чтобы текст оставался читаемым */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .chatBox {
+    --glass: rgba(255, 255, 255, 0.86);
+    --glass-strong: rgba(255, 255, 255, 0.92);
+    --glass-mine: rgba(255, 236, 230, 0.92);
+  }
+
+  .chatBox[data-theme='dark'] {
+    --glass: rgba(32, 31, 40, 0.88);
+    --glass-strong: rgba(32, 31, 40, 0.94);
+    --glass-mine: rgba(84, 38, 46, 0.9);
+  }
+}
+
+.chatHead,
+.pinnedBar,
+.searchPanel,
+.daySep span,
+.unreadSep,
+.bubble,
+.downButton,
+.composerExtras,
+.field,
+.roundButton,
+.selectBar,
+.glassNote {
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+/* Верх (шапка, поиск, закреп) и низ (поле ввода) плавают поверх ленты; щели между плашками пропускают клики к ленте */
+.chatTop,
+.chatBottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.chatTop {
+  top: 0;
+}
+
+.chatBottom {
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.chatTop > *,
+.chatBottom > * {
+  pointer-events: auto;
 }
 
 .chatHead {
@@ -391,7 +492,12 @@
   gap: 8px;
   min-height: 60px;
   padding: 8px 12px 8px 16px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--glass-border);
+  background: var(--glass);
+}
+
+.chatHead .iconButton {
+  color: var(--glass-text);
 }
 
 .chatUser {
@@ -402,6 +508,11 @@
   color: inherit;
 }
 
+.chatUser .login {
+  color: var(--glass-text);
+  font-size: 16px;
+}
+
 .userInfo {
   display: flex;
   flex-direction: column;
@@ -410,17 +521,17 @@
 
 .status,
 .typing {
-  color: gray;
+  color: var(--glass-muted);
   font-family: var(--font-text-main);
   font-size: 13px;
 }
 
 .statusOnline {
-  color: #4caf50;
+  color: var(--chat-online);
 }
 
 .typing {
-  color: var(--accent);
+  color: var(--chat-accent);
   font-style: italic;
 }
 
@@ -433,19 +544,31 @@
   margin-left: -8px;
   flex-shrink: 0;
   border-radius: 50%;
-  color: var(--accent);
-  font-size: 22px;
+  color: var(--glass-text);
+}
+
+.back svg {
+  width: 24px;
+  height: 24px;
 }
 
 .back:hover {
-  background: var(--hover);
+  background: rgba(128, 128, 128, 0.18);
 }
 
+/* Лента на всю высоту чата; сверху и снизу отступы под плавающие шапку и поле ввода */
 .history {
-  flex: 1;
-  min-height: 0;
-  padding: 8px 16px 12px;
+  position: absolute;
+  inset: 0;
+  padding: calc(var(--top-h, 60px) + 6px) 16px calc(var(--bottom-h, 68px) + 6px);
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-top: var(--top-h, 60px);
+  scroll-padding-bottom: var(--bottom-h, 68px);
+}
+
+.history .hint {
+  color: var(--glass-muted);
 }
 
 .historyEmpty {
@@ -455,10 +578,18 @@
   justify-content: center;
   gap: 12px;
   height: 100%;
-  color: gray;
   font-family: var(--font-text-main);
   font-size: var(--size-text-main);
   text-align: center;
+}
+
+.historyEmpty p {
+  padding: 8px 16px;
+  border-radius: 16px;
+  background: var(--glass-strong);
+  color: var(--glass-text);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
 }
 
 .older {
@@ -467,8 +598,9 @@
   padding: 4px 0 8px;
 }
 
-/* Разделитель дня: «плашка» поверх ленты, прилипает к верху при прокрутке */
+/* Разделитель дня: стеклянная плашка, прилипает под шапкой при прокрутке */
 .daySep {
+  /* Липкое положение отсчитывается от края с учётом отступа ленты, то есть уже под шапкой */
   position: sticky;
   top: 0;
   z-index: 1;
@@ -479,34 +611,28 @@
 }
 
 .daySep span {
-  padding: 3px 12px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-  color: gray;
-  font-family: var(--font-text-main);
-  font-size: 12px;
-  font-weight: bold;
-}
-
-.unreadSep {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 12px 0;
-  color: var(--accent);
+  padding: 4px 12px;
+  border-radius: 14px;
+  background: var(--glass);
+  color: var(--glass-text);
   font-family: var(--font-text-main);
   font-size: 13px;
   font-weight: bold;
 }
 
-.unreadSep::before,
-.unreadSep::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--accent);
-  opacity: 0.35;
+/* «Новые сообщения» — полупрозрачная полоса во всю ширину ленты */
+.unreadSep {
+  margin: 14px -16px 10px;
+  padding: 5px 16px;
+  border-top: 1px solid var(--glass-border);
+  border-bottom: 1px solid var(--glass-border);
+  background: var(--glass);
+  color: var(--glass-text);
+  font-family: var(--font-text-main);
+  font-size: 14px;
+  font-weight: bold;
+  text-align: center;
+  scroll-margin-top: calc(var(--top-h, 60px) + 10px);
 }
 
 /* ---------- сообщение ---------- */
@@ -515,8 +641,10 @@
   display: flex;
   align-items: flex-end;
   gap: 8px;
-  margin-top: 2px;
-  border-radius: 10px;
+  margin-top: 3px;
+  border-radius: 12px;
+  scroll-margin-top: calc(var(--top-h, 60px) + 10px);
+  scroll-margin-bottom: calc(var(--bottom-h, 68px) + 10px);
 }
 
 .rowGroupStart {
@@ -536,20 +664,22 @@
 .bubble {
   position: relative;
   max-width: min(75%, 560px);
-  padding: 7px 12px 5px;
+  padding: 8px 14px 7px;
+  border: 1px solid var(--glass-border);
   border-radius: var(--msg-radius);
-  background: var(--msg-peer);
-  color: var(--color-text-main);
+  background: var(--glass);
+  box-shadow: var(--glass-shadow);
+  color: var(--glass-text);
   font-family: var(--font-text-main);
-  font-size: 15px;
-  line-height: 1.3;
+  font-size: 15.5px;
+  line-height: 1.32;
 }
 
 .bubbleMine {
-  background: var(--msg-mine);
+  background: var(--glass-mine);
 }
 
-/* Подряд идущие сообщения одного автора: скругление «внутрь» группы меньше, у последнего — хвостик */
+/* Подряд идущие сообщения одного автора: скругление «внутрь» группы меньше */
 .row:not(.rowMine) .bubble {
   border-top-left-radius: var(--msg-radius-tight);
   border-bottom-left-radius: var(--msg-radius-tight);
@@ -557,6 +687,10 @@
 
 .row:not(.rowMine).rowGroupStart .bubble {
   border-top-left-radius: var(--msg-radius);
+}
+
+.row:not(.rowMine).rowGroupEnd .bubble {
+  border-bottom-left-radius: var(--msg-radius);
 }
 
 .rowMine .bubble {
@@ -568,12 +702,21 @@
   border-top-right-radius: var(--msg-radius);
 }
 
-.row:not(.rowMine).rowGroupEnd .bubble {
-  border-bottom-left-radius: 4px;
+.rowMine.rowGroupEnd .bubble {
+  border-bottom-right-radius: var(--msg-radius);
 }
 
-.rowMine.rowGroupEnd .bubble {
-  border-bottom-right-radius: 4px;
+/* Фото без подписи — карточка без рамки, время поверх картинки */
+.bubbleMedia {
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  background: rgba(128, 128, 128, 0.2);
+}
+
+.bubbleMedia .images {
+  margin: 0;
+  border-radius: 0;
 }
 
 .text {
@@ -583,21 +726,53 @@
 }
 
 .text a {
-  color: var(--accent);
+  color: var(--chat-accent);
   text-decoration: underline;
 }
 
-.stamp {
+/* Время и галочки, мелко и серым в правом нижнем углу */
+.stamp,
+.stampSpacer {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 4px;
-  margin-top: 1px;
-  color: gray;
-  font-size: 11px;
-  line-height: 14px;
+  gap: 3px;
+  color: var(--glass-muted);
+  font-size: 12px;
+  line-height: 16px;
   white-space: nowrap;
   user-select: none;
+}
+
+/* Невидимая копия в конце текста: держит место, на которое ляжет время */
+.stampSpacer {
+  display: inline-flex;
+  margin-left: 10px;
+  visibility: hidden;
+  vertical-align: bottom;
+}
+
+.stampFloat {
+  position: absolute;
+  right: 14px;
+  bottom: 7px;
+}
+
+.stampOnMedia {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 2px 8px;
+  border-radius: 12px;
+  background: rgba(20, 20, 24, 0.45);
+  color: #fff;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.stampInRow {
+  margin-left: auto;
+  padding-left: 6px;
 }
 
 .stampPin {
@@ -607,12 +782,16 @@
 }
 
 .check {
-  letter-spacing: -3px;
-  margin-right: 3px;
+  display: inline-flex;
+}
+
+.check svg {
+  width: 16px;
+  height: 11px;
 }
 
 .checkRead {
-  color: var(--accent);
+  color: var(--chat-accent);
 }
 
 /* Вложения */
@@ -625,9 +804,9 @@
   grid-template-columns: repeat(6, 1fr);
   gap: 2px;
   width: 320px;
-  max-width: 100%;
-  margin: 2px -6px 4px;
-  border-radius: 12px;
+  max-width: calc(100% + 16px);
+  margin: -2px -8px 6px;
+  border-radius: 16px;
   overflow: hidden;
 }
 
@@ -635,13 +814,17 @@
 .imagesSingle {
   display: block;
   width: auto;
-  max-width: min(320px, 100%);
+  max-width: min(320px, calc(100% + 16px));
 }
 
 .imagesSingle .imageLink {
   width: 320px;
   max-width: 100%;
   max-height: 360px;
+}
+
+.bubbleMedia .imagesSingle {
+  max-width: min(320px, 100%);
 }
 
 .imageLink {
@@ -666,8 +849,8 @@
   gap: 10px;
   margin: 2px 0 4px;
   padding: 6px 10px 6px 6px;
-  border-radius: 12px;
-  background: rgba(128, 128, 128, 0.12);
+  border-radius: 14px;
+  background: rgba(128, 128, 128, 0.14);
   color: inherit;
   text-decoration: none;
   cursor: pointer;
@@ -682,11 +865,16 @@
   height: 36px;
   flex-shrink: 0;
   border-radius: 50%;
-  background: var(--msg-accent-soft);
+  background: rgba(255, 255, 255, 0.55);
 }
 
 .audioIcon {
   padding: 8px;
+}
+
+.chatBox[data-theme='dark'] .fileIcon,
+.chatBox[data-theme='dark'] .audioIcon {
+  background: rgba(255, 255, 255, 0.14);
 }
 
 .fileName {
@@ -698,7 +886,7 @@
 
 .fileSize {
   flex-shrink: 0;
-  color: gray;
+  color: var(--glass-muted);
   font-size: 12px;
 }
 
@@ -706,49 +894,50 @@
 .forwarded {
   margin-bottom: 4px;
   padding-left: 8px;
-  border-left: 2px solid var(--accent);
-  color: gray;
+  border-left: 2px solid var(--chat-accent);
+  color: var(--glass-muted);
   font-size: 13px;
 }
 
 .forwarded a {
-  color: var(--accent);
+  color: var(--chat-accent);
 }
 
 .quote {
   max-width: 280px;
   margin: 2px 0 5px;
   padding: 3px 10px;
-  border-left: 2px solid var(--accent);
-  border-radius: 2px 8px 8px 2px;
-  background: rgba(128, 128, 128, 0.1);
+  border-left: 3px solid var(--chat-accent);
+  border-radius: 3px 10px 10px 3px;
+  background: rgba(128, 128, 128, 0.13);
   cursor: pointer;
 }
 
 .quoteAuthor {
-  color: var(--accent);
+  color: var(--chat-accent);
   font-weight: bold;
   font-size: 13px;
 }
 
 .quoteText {
   overflow: hidden;
-  color: gray;
+  color: var(--glass-muted);
   font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .quoteGone {
-  color: gray;
+  color: var(--glass-muted);
   font-size: 13px;
   font-style: italic;
   cursor: default;
 }
 
-/* Реакции */
+/* Реакции (с ними время встаёт в одну строку после реакций) */
 .reactions {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 4px;
   margin-top: 4px;
@@ -758,15 +947,15 @@
   padding: 1px 8px;
   border: 1px solid transparent;
   border-radius: 12px;
-  background: rgba(128, 128, 128, 0.15);
+  background: rgba(128, 128, 128, 0.18);
   font-size: 13px;
   cursor: pointer;
   user-select: none;
 }
 
 .reactionMine {
-  border-color: var(--accent);
-  background: var(--msg-accent-soft);
+  border-color: var(--chat-accent);
+  background: rgba(165, 42, 42, 0.14);
 }
 
 .reactionBar {
@@ -801,7 +990,7 @@
 @keyframes flash {
   0%,
   40% {
-    background: rgba(165, 42, 42, 0.2);
+    background: rgba(165, 42, 42, 0.25);
   }
   100% {
     background: transparent;
@@ -834,7 +1023,7 @@
 }
 
 .rowSelected {
-  background: var(--msg-accent-soft);
+  background: rgba(165, 42, 42, 0.18);
 }
 
 .selectBox {
@@ -850,56 +1039,95 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 10px 16px;
-  border-top: 1px solid var(--border);
+  margin: 0 10px 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--glass-border);
+  border-radius: 22px;
+  background: var(--glass-strong);
 }
 
 .selectCount {
-  color: var(--color-text-main);
+  color: var(--glass-text);
   font-family: var(--font-text-main);
   font-weight: bold;
 }
 
-/* Кнопка «вниз» */
+/* Кнопка «вниз»: круглое стекло справа над полем ввода */
 .downButton {
   position: absolute;
-  right: 18px;
-  bottom: 78px;
+  right: 14px;
+  bottom: calc(var(--bottom-h, 68px) + 10px);
   z-index: 5;
-  width: 40px;
-  height: 40px;
-  border: 1px solid var(--border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 1px solid var(--glass-border);
   border-radius: 50%;
-  background: var(--surface);
-  color: var(--accent);
-  font-size: 18px;
+  background: var(--glass-strong);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+  color: var(--glass-text);
   cursor: pointer;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+}
+
+.downButton svg {
+  width: 24px;
+  height: 24px;
 }
 
 .downBadge {
   position: absolute;
-  top: -8px;
+  top: -6px;
   right: -4px;
-  min-width: 18px;
-  padding: 1px 5px;
+  min-width: 20px;
+  padding: 1px 6px;
   border-radius: 10px;
   background: var(--accent);
   color: #fff;
   font-size: 11px;
-  line-height: 16px;
+  line-height: 18px;
 }
 
-/* ---------- закреп, поиск по чату, правка ---------- */
+/* ---------- закреп, поиск по чату ---------- */
+
+/* Стеклянный крестик в плашках */
+.glassClose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--glass-text);
+  cursor: pointer;
+}
+
+.glassClose svg {
+  width: 20px;
+  height: 20px;
+}
+
+.glassClose:hover {
+  background: rgba(128, 128, 128, 0.18);
+}
 
 .pinnedBar {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 12px 6px 16px;
-  border-bottom: 1px solid var(--border);
+  gap: 8px;
+  margin: 8px 10px 0;
+  padding: 7px 8px 7px 16px;
+  border: 1px solid var(--glass-border);
+  border-radius: 20px;
+  background: var(--glass-strong);
+  box-shadow: var(--glass-shadow);
   font-family: var(--font-text-main);
-  font-size: var(--size-text-main);
 }
 
 .pinnedText {
@@ -907,24 +1135,37 @@
   flex: 1;
   flex-direction: column;
   min-width: 0;
-  padding-left: 10px;
-  overflow: hidden;
-  border-left: 2px solid var(--accent);
-  color: var(--color-text-main);
-  text-overflow: ellipsis;
-  white-space: nowrap;
   cursor: pointer;
 }
 
-.pinnedCount {
-  color: var(--accent);
-  font-size: 12px;
+.pinnedAuthor,
+.pinnedMessage {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pinnedAuthor {
+  color: var(--glass-muted);
+  font-size: 13.5px;
   font-weight: bold;
 }
 
+.pinnedCount {
+  font-weight: normal;
+}
+
+.pinnedMessage {
+  color: var(--glass-text);
+  font-size: 15px;
+}
+
 .searchPanel {
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--border);
+  margin: 8px 10px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--glass-border);
+  border-radius: 20px;
+  background: var(--glass-strong);
 }
 
 .searchRow {
@@ -947,22 +1188,22 @@
 
 .searchItem {
   padding: 6px 8px;
-  border-radius: 10px;
-  color: var(--color-text-main);
+  border-radius: 12px;
+  color: var(--glass-text);
   font-family: var(--font-text-main);
   font-size: var(--size-text-main);
   cursor: pointer;
 }
 
 .searchItem:hover {
-  background: var(--hover);
+  background: rgba(128, 128, 128, 0.16);
 }
 
 .searchMeta {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  color: gray;
+  color: var(--glass-muted);
   font-size: 12px;
 }
 
@@ -975,23 +1216,18 @@
   text-align: center;
 }
 
-.editBar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-  padding: 4px 4px 4px 10px;
-  border-left: 2px solid var(--accent);
-  color: var(--color-text-main);
-  font-family: var(--font-text-main);
-  font-size: 13px;
+.searchPanel .hint {
+  color: var(--glass-muted);
 }
 
-.replyText {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* Ошибка или уведомление чата — стеклянной плашкой над полем ввода */
+.glassNote {
+  align-self: center;
+  max-width: calc(100% - 20px);
+  margin: 0 10px 6px;
+  padding: 6px 14px;
+  border-radius: 14px;
+  background: var(--glass-strong);
 }
 
 /* ---------- окна: удаление диалога, пересылка ---------- */
@@ -1019,6 +1255,12 @@
   border-color: var(--accent);
 }
 
+.searchPanel .forwardSearch {
+  border-radius: 14px;
+  background: rgba(128, 128, 128, 0.14);
+  color: var(--glass-text);
+}
+
 .forwardList {
   max-height: 280px;
   overflow-y: auto;
@@ -1037,18 +1279,62 @@
   background: var(--hover);
 }
 
-/* ---------- поле ввода ---------- */
+/* ---------- поле ввода: стеклянная «таблетка» и круглая кнопка рядом ---------- */
 
 .composer {
-  padding: 10px 12px 12px;
-  border-top: 1px solid var(--border);
+  padding: 0 10px 10px;
+}
+
+.composerExtras {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 8px 8px 8px 12px;
+  border: 1px solid var(--glass-border);
+  border-radius: 20px;
+  background: var(--glass-strong);
+  color: var(--glass-text);
+  font-family: var(--font-text-main);
+}
+
+.composerExtras .error {
+  padding: 0;
+}
+
+.editBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-left: 10px;
+  border-left: 3px solid var(--chat-accent);
+  font-size: 14px;
+}
+
+.replyText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.editTitle {
+  color: var(--chat-accent);
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.editPreview {
+  overflow: hidden;
+  color: var(--glass-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .chips {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-bottom: 8px;
 }
 
 .chip {
@@ -1058,9 +1344,15 @@
   max-width: 100%;
   padding: 3px 4px 3px 10px;
   border-radius: 12px;
-  background: var(--input);
-  color: var(--color-text-main);
+  background: rgba(128, 128, 128, 0.16);
+  color: var(--glass-text);
   font-size: 13px;
+}
+
+.chipName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .chipRemove {
@@ -1079,88 +1371,131 @@
 .inputRow {
   display: flex;
   align-items: flex-end;
-  gap: 6px;
+  gap: 8px;
 }
 
-.attach {
-  width: 40px;
-  height: 40px;
-  flex-shrink: 0;
-  padding: 8px;
-  border-radius: 50%;
-  cursor: pointer;
-  transition: background 0.15s;
-}
-
-.attach:hover {
-  background: var(--hover);
-}
-
-/* Поле с текстом и эмодзи внутри — «капсула» */
+/* «Таблетка»: скрепка, текст, эмодзи */
 .field {
   display: flex;
   align-items: flex-end;
   flex: 1;
   min-width: 0;
-  border: 1px solid transparent;
-  border-radius: 20px;
-  background: var(--input);
+  min-height: 48px;
+  padding: 3px;
+  border: 1px solid var(--glass-border);
+  border-radius: 24px;
+  background: var(--glass-strong);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
   transition: border-color 0.15s;
 }
 
 .field:focus-within {
-  border-color: var(--accent);
+  border-color: color-mix(in srgb, var(--chat-accent) 55%, transparent);
+}
+
+.fieldButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--glass-muted);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.fieldButton svg {
+  width: 24px;
+  height: 24px;
+}
+
+.fieldButton:hover {
+  background: rgba(128, 128, 128, 0.16);
+  color: var(--glass-text);
 }
 
 .textarea {
   flex: 1;
   min-width: 0;
-  min-height: 38px;
+  min-height: 40px;
   max-height: 140px;
-  padding: 9px 4px 9px 16px;
+  padding: 10px 4px;
   border: none;
   background: transparent;
-  color: var(--color-text-main);
+  color: var(--glass-text);
   font-family: var(--font-text-main);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 20px;
   resize: none;
   outline: none;
 }
 
+.textarea::placeholder {
+  color: var(--glass-muted);
+}
+
+.textareaNoAttach {
+  padding-left: 14px;
+}
+
 .emojiWrap {
   position: relative;
   flex-shrink: 0;
-  padding: 1px;
 }
 
 /* Панель эмодзи открывается вверх от кнопки и прижата к правому краю поля */
 .emojiWrap > div {
   right: 0;
   left: auto;
-  bottom: 44px;
+  bottom: 48px;
   max-width: calc(100vw - 24px);
 }
 
-.sendButton {
-  width: 40px;
-  height: 40px;
+/* Круглая стеклянная кнопка справа: микрофон, при тексте — отправка */
+.roundButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+  width: 48px;
+  height: 48px;
   padding: 0;
+  border: 1px solid var(--glass-border);
   border-radius: 50%;
+  background: var(--glass-strong);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+  color: var(--glass-text);
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
 }
 
-.sendButtonWide {
-  width: auto;
-  padding: 0 16px;
-  border-radius: 20px;
+.roundButton svg {
+  width: 24px;
+  height: 24px;
 }
 
-/* Иконка нарисована тёмной: на акцентной кнопке делаем её белой */
-.sendIcon {
-  width: 20px;
-  height: 20px;
-  filter: brightness(0) invert(1);
+.roundButton:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.roundButtonAccent {
+  border-color: transparent;
+  background: var(--accent);
+  color: #fff;
+}
+
+.roundButton:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.saveIcon {
+  width: 22px;
 }
 
 .recording {
@@ -1168,7 +1503,8 @@
   align-items: center;
   gap: 8px;
   min-height: 40px;
-  color: var(--color-text-main);
+  padding: 0 6px;
+  color: var(--glass-text);
   font-family: var(--font-text-main);
   font-size: var(--size-text-main);
 }
@@ -1199,11 +1535,17 @@
   }
 
   .history {
-    padding: 6px 10px 10px;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  .unreadSep {
+    margin-left: -8px;
+    margin-right: -8px;
   }
 
   .bubble {
-    max-width: 82%;
+    max-width: 84%;
   }
 
   .image {
@@ -1212,11 +1554,11 @@
   }
 
   .composer {
-    padding: 8px;
+    padding: 0 8px 8px;
   }
 
   .downButton {
-    right: 12px;
+    right: 10px;
   }
 }
 
@@ -1224,9 +1566,9 @@
 .video {
   display: block;
   width: 320px;
-  max-width: calc(100% + 12px);
+  max-width: calc(100% + 16px);
   max-height: 420px;
-  margin: 2px -6px 4px;
-  border-radius: 12px;
+  margin: -2px -8px 6px;
+  border-radius: 16px;
   background: #000;
 }

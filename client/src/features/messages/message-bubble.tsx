@@ -11,6 +11,7 @@ import { OriginalBadge } from '@/shared/ui/original-badge'
 import { RichText } from '@/shared/ui/rich-text'
 
 import { LONG_PRESS_MS, albumTileStyle, replyLabel } from './helpers'
+import { CheckIcon } from './icons'
 import { Attachment, ChatMessage, Reaction, useMessagesStore } from './module'
 import cl from './ui.module.css'
 
@@ -114,6 +115,48 @@ export const MessageBubble = ({
   // На телефоне правой кнопки нет: меню открывается долгим нажатием
   const pressTimer = useRef<number | undefined>(undefined)
   const cancelPress = () => window.clearTimeout(pressTimer.current)
+  const hasReactions = message.reactions.length > 0
+  // Где стоит время. С текстом — в конце последней строки (невидимая копия в тексте держит ему место);
+  // сообщение заканчивается фото — плашкой поверх картинки; иначе — отдельной строкой (с реакциями)
+  const stampMode =
+    message.text && !hasReactions
+      ? 'inline'
+      : !message.text && !hasReactions && others.length === 0 && images.length > 0
+      ? 'media'
+      : hasReactions
+      ? 'row'
+      : 'block'
+  // Только фото без подписи, цитаты и пересылки — карточка без рамки пузыря
+  const mediaCard =
+    images.length > 0 &&
+    others.length === 0 &&
+    !message.text &&
+    !hasReactions &&
+    !message.replyToId &&
+    !message.forwardedFrom
+  const stampBody = (
+    <>
+      {pinned && <img className={cl.stampPin} src='/icons/pin.svg' alt='Закреплено' />}
+      {message.editedAt ? <span>изм.</span> : null}
+      <span>{clock(message.date)}</span>
+      {mine && (
+        <span title={read ? 'Прочитано' : 'Доставлено'} className={`${cl.check} ${read ? cl.checkRead : ''}`}>
+          <CheckIcon double={read} />
+        </span>
+      )}
+    </>
+  )
+  const stampClass = {
+    inline: cl.stampFloat,
+    media: cl.stampOnMedia,
+    row: cl.stampInRow,
+    block: '',
+  }[stampMode]
+  const stamp = (
+    <div className={`${cl.stamp} ${stampClass}`} title={formatDateTime(message.date)}>
+      {stampBody}
+    </div>
+  )
   return (
     <div
       className={[
@@ -132,7 +175,7 @@ export const MessageBubble = ({
       {selecting && <input type='checkbox' className={cl.selectBox} checked={selected} readOnly />}
       {avatar !== undefined && <span className={cl.rowAvatar}>{avatar}</span>}
       <div
-        className={`${cl.bubble} ${mine ? cl.bubbleMine : ''}`}
+        className={`${cl.bubble} ${mine ? cl.bubbleMine : ''} ${mediaCard ? cl.bubbleMedia : ''}`}
         onContextMenu={(e) => {
           e.preventDefault()
           if (!selecting) onMenu(e.clientX, e.clientY)
@@ -224,6 +267,11 @@ export const MessageBubble = ({
         {message.text && (
           <div className={cl.text}>
             <RichText text={message.text} />
+            {stampMode === 'inline' && (
+              <span className={cl.stampSpacer} aria-hidden='true'>
+                {stampBody}
+              </span>
+            )}
           </div>
         )}
         {message.reactions.length > 0 && (
@@ -241,18 +289,10 @@ export const MessageBubble = ({
                 {g.emoji} {g.count > 1 ? g.count : ''}
               </span>
             ))}
+            {stamp}
           </div>
         )}
-        <div className={cl.stamp} title={formatDateTime(message.date)}>
-          {pinned && <img className={cl.stampPin} src='/icons/pin.svg' alt='Закреплено' />}
-          {message.editedAt ? <span>изм.</span> : null}
-          <span>{clock(message.date)}</span>
-          {mine && (
-            <span title={read ? 'Прочитано' : 'Доставлено'} className={`${cl.check} ${read ? cl.checkRead : ''}`}>
-              {read ? '✓✓' : '✓'}
-            </span>
-          )}
-        </div>
+        {stampMode !== 'row' && stamp}
       </div>
     </div>
   )

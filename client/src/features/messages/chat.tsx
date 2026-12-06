@@ -3,10 +3,9 @@ import { Link, useNavigate } from 'react-router-dom'
 
 import { useRefreshStore } from '@/entities/session'
 import { ReportDialog } from '@/features/report'
-import { assetUrl } from '@/shared/config'
-import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import { useSocket } from '@/shared/hooks/useSocket'
 import { copyText } from '@/shared/lib/clipboard'
+import { useDarkModeStore } from '@/shared/lib/theme'
 import { dayKey, formatDateTime, formatDay, formatLastSeen } from '@/shared/lib/time'
 import ButtonUI from '@/shared/ui/button'
 import { ContextMenu, ContextMenuItem } from '@/shared/ui/context-menu'
@@ -16,6 +15,7 @@ import { PinnedBar, ReactionBar, SearchPanel } from './chat-parts'
 import { Composer } from './composer'
 import { useDeleteDialog } from './delete-dialog'
 import { ForwardModal } from './forward-modal'
+import { BackIcon, ChevronDownIcon, SearchIcon } from './icons'
 import { MessageBubble } from './message-bubble'
 import { ChatMessage, useMessagesStore } from './module'
 import cl from './ui.module.css'
@@ -63,6 +63,7 @@ export const Chat = ({ userId }: { userId: number }) => {
   const clearSelection = useMessagesStore((s) => s.clearSelection)
   const deleteMessages = useMessagesStore((s) => s.deleteMessages)
   const navigate = useNavigate()
+  const theme = useDarkModeStore((s) => s.theme)
   const { modal } = useDeleteDialog(() => navigate('/messages'))
   // Меню действий над сообщением и окно пересылки
   const [menu, setMenu] = useState<{ x: number; y: number; message: ChatMessage } | null>(null)
@@ -161,6 +162,29 @@ export const Chat = ({ userId }: { userId: number }) => {
     )
   }
 
+  // Шапка и поле ввода плавают поверх ленты: их высоту отдаём CSS-переменными --top-h и --bottom-h,
+  // чтобы лента получила такие же отступы и сообщения уходили под стекло при прокрутке
+  const box = useRef<HTMLDivElement>(null)
+  const top = useRef<HTMLDivElement>(null)
+  const bottom = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const root = box.current
+    if (!root || !top.current || !bottom.current) return
+    const measure = () => {
+      root.style.setProperty('--top-h', `${top.current?.offsetHeight ?? 0}px`)
+      root.style.setProperty('--bottom-h', `${bottom.current?.offsetHeight ?? 0}px`)
+      // Поле ввода выросло (ответ, вложения): лента у нижнего края остаётся прижатой к нему
+      const el = scroller.current
+      if (el && stickToBottom.current) el.scrollTop = el.scrollHeight
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(top.current)
+    observer.observe(bottom.current)
+    return () => observer.disconnect()
+  }, [])
+
   // Запоминаем высоту перед подгрузкой старых сообщений, чтобы список не «прыгал»
   const olderFrom = useRef<number | null>(null)
   const stickToBottom = useRef(true)
@@ -257,7 +281,7 @@ export const Chat = ({ userId }: { userId: number }) => {
   }
 
   return (
-    <div className={cl.chatBox}>
+    <div className={cl.chatBox} data-theme={theme === 'dark' ? 'dark' : 'light'} ref={box}>
       {modal}
       {reportId != null && (
         <ReportDialog
@@ -284,53 +308,57 @@ export const Chat = ({ userId }: { userId: number }) => {
         />
       )}
       {forwardIds !== null && <ForwardModal messageIds={forwardIds} onClose={() => setForwardIds(null)} />}
-      <div className={cl.chatHead}>
-        <Link to='/messages' className={cl.back} title='К диалогам' aria-label='К диалогам'>
-          ←
-        </Link>
-        {activeUser && (
-          <Link to={`/profile/${activeUser.id}`} className={cl.chatUser}>
-            <Avatar src={activeUser.avatar} name={activeUser.login} size={40} online={!!peerPresence?.online} />
-            <span className={cl.userInfo}>
-              <span className={cl.login}>{activeUser.login || 'Пользователь'}</span>
-              {peerTyping ? (
-                <span className={cl.typing}>печатает…</span>
-              ) : (
-                peerPresence && (
-                  <span className={`${cl.status} ${peerPresence.online ? cl.statusOnline : ''}`}>
-                    {formatLastSeen(peerPresence.online, peerPresence.lastSeenAt, peerPresence.hidden)}
-                  </span>
-                )
-              )}
-            </span>
+      <div className={cl.chatTop} ref={top}>
+        <div className={cl.chatHead}>
+          <Link to='/messages' className={cl.back} title='К диалогам' aria-label='К диалогам'>
+            <BackIcon />
           </Link>
+          {activeUser && (
+            <Link to={`/profile/${activeUser.id}`} className={cl.chatUser}>
+              <Avatar src={activeUser.avatar} name={activeUser.login} size={40} online={!!peerPresence?.online} />
+              <span className={cl.userInfo}>
+                <span className={cl.login}>{activeUser.login || 'Пользователь'}</span>
+                {peerTyping ? (
+                  <span className={cl.typing}>печатает…</span>
+                ) : (
+                  peerPresence && (
+                    <span className={`${cl.status} ${peerPresence.online ? cl.statusOnline : ''}`}>
+                      {formatLastSeen(peerPresence.online, peerPresence.lastSeenAt, peerPresence.hidden)}
+                    </span>
+                  )
+                )}
+              </span>
+            </Link>
+          )}
+          <span className={cl.spacer} />
+          <button
+            type='button'
+            className={cl.iconButton}
+            title='Поиск по сообщениям'
+            aria-label='Поиск по сообщениям'
+            onClick={() => setSearchOpen((open) => !open)}
+          >
+            <SearchIcon />
+          </button>
+          {/* <ButtonUI onClick={() => ask({ id: userId, login: activeUser?.login ?? '' })}>Удалить диалог</ButtonUI> */}
+        </div>
+        {searchOpen && (
+          <SearchPanel
+            userId={userId}
+            myId={myId}
+            peerLogin={activeUser?.login ?? ''}
+            onPick={(id) => void scrollToMessage(id)}
+            onClose={() => setSearchOpen(false)}
+          />
         )}
-        <span className={cl.spacer} />
-        <button
-          type='button'
-          className={cl.iconButton}
-          title='Поиск по сообщениям'
-          onClick={() => setSearchOpen((open) => !open)}
-        >
-          <ImageLoading src={assetUrl('icons/search.svg')} />
-        </button>
-        {/* <ButtonUI onClick={() => ask({ id: userId, login: activeUser?.login ?? '' })}>Удалить диалог</ButtonUI> */}
-      </div>
-      {searchOpen && (
-        <SearchPanel
-          userId={userId}
+        <PinnedBar
+          pinned={pinnedList}
           myId={myId}
           peerLogin={activeUser?.login ?? ''}
-          onPick={(id) => void scrollToMessage(id)}
-          onClose={() => setSearchOpen(false)}
+          onGo={(id) => void scrollToMessage(id)}
+          onUnpin={(id) => void pinMessage(id, false)}
         />
-      )}
-      <PinnedBar
-        pinned={pinnedList}
-        myId={myId}
-        onGo={(id) => void scrollToMessage(id)}
-        onUnpin={(id) => void pinMessage(id, false)}
-      />
+      </div>
       <div className={cl.history} ref={scroller} onScroll={onScroll}>
         {hasMore && (
           <div className={cl.older}>
@@ -359,7 +387,7 @@ export const Chat = ({ userId }: { userId: number }) => {
               )}
               {m.id === firstUnreadId && (
                 <div className={cl.unreadSep} id='unread-sep'>
-                  Непрочитанные сообщения
+                  Новые сообщения
                 </div>
               )}
               <MessageBubble
@@ -393,38 +421,43 @@ export const Chat = ({ userId }: { userId: number }) => {
           className={cl.downButton}
           onClick={goDown}
           title={detached ? 'К последним сообщениям' : 'Вниз'}
+          aria-label={detached ? 'К последним сообщениям' : 'Вниз'}
         >
-          {detached ? '⤓' : '↓'}
+          <ChevronDownIcon />
           {(detached ? missedWhileDetached : unseen) > 0 && (
             <span className={cl.downBadge}>{detached ? missedWhileDetached : unseen}</span>
           )}
         </button>
       )}
-      {error && <p className={cl.error}>{error}</p>}
-      {notice && <p className={cl.notice}>{notice}</p>}
-      {selection ? (
-        <div className={cl.selectBar}>
-          <span className={cl.selectCount}>Выбрано: {selection.length}</span>
-          <span className={cl.spacer} />
-          <ButtonUI onClick={() => setForwardIds(selection)}>Переслать</ButtonUI>
-          <ButtonUI onClick={() => void copySelected()}>Копировать</ButtonUI>
-          <ButtonUI onClick={() => void deleteMessages(selection, false)}>Удалить у меня</ButtonUI>
-          {allMineSelected && (
-            <ButtonUI
-              onClick={() => {
-                if (window.confirm(`Удалить выбранные сообщения (${selection.length}) у всех? Это нельзя отменить.`)) {
-                  void deleteMessages(selection, true)
-                }
-              }}
-            >
-              Удалить у всех
-            </ButtonUI>
-          )}
-          <ButtonUI onClick={clearSelection}>Отмена</ButtonUI>
-        </div>
-      ) : (
-        <Composer key={userId} userId={userId} />
-      )}
+      <div className={cl.chatBottom} ref={bottom}>
+        {error && <p className={`${cl.error} ${cl.glassNote}`}>{error}</p>}
+        {notice && <p className={`${cl.notice} ${cl.glassNote}`}>{notice}</p>}
+        {selection ? (
+          <div className={cl.selectBar}>
+            <span className={cl.selectCount}>Выбрано: {selection.length}</span>
+            <span className={cl.spacer} />
+            <ButtonUI onClick={() => setForwardIds(selection)}>Переслать</ButtonUI>
+            <ButtonUI onClick={() => void copySelected()}>Копировать</ButtonUI>
+            <ButtonUI onClick={() => void deleteMessages(selection, false)}>Удалить у меня</ButtonUI>
+            {allMineSelected && (
+              <ButtonUI
+                onClick={() => {
+                  if (
+                    window.confirm(`Удалить выбранные сообщения (${selection.length}) у всех? Это нельзя отменить.`)
+                  ) {
+                    void deleteMessages(selection, true)
+                  }
+                }}
+              >
+                Удалить у всех
+              </ButtonUI>
+            )}
+            <ButtonUI onClick={clearSelection}>Отмена</ButtonUI>
+          </div>
+        ) : (
+          <Composer key={userId} userId={userId} />
+        )}
+      </div>
     </div>
   )
 }
