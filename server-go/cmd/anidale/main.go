@@ -24,6 +24,7 @@ import (
 	"anidale/internal/clientlog"
 	"anidale/internal/community"
 	"anidale/internal/config"
+	"anidale/internal/export"
 	"anidale/internal/fileaccess"
 	"anidale/internal/friend"
 	"anidale/internal/message"
@@ -276,7 +277,10 @@ func run() error {
 			Realtime:    hub.Handler(users, cfg.AllowedOrigins()),
 			Storage:     access.FileHandler(files),
 			Pages:       pages.Routes(),
-			Started:     time.Now(),
+			API: map[string]http.Handler{
+				"GET /api/account/export": export.New(pool, users, messages, limiter, log).Handler(),
+			},
+			Started: time.Now(),
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,

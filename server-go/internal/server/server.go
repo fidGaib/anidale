@@ -30,7 +30,9 @@ type Deps struct {
 	// Realtime — WebSocket с событиями (/ws)
 	Realtime http.Handler
 	// Pages — страницы с серверной отрисовкой (пост, релиз, серия, статья): шаблон маршрута → обработчик
-	Pages   map[string]http.Handler
+	Pages map[string]http.Handler
+	// API — прочие HTTP-обработчики под /api/ (выгрузка данных, вход через соцсети)
+	API     map[string]http.Handler
 	Started time.Time
 }
 
@@ -44,6 +46,9 @@ func New(d Deps) http.Handler {
 	mux.Handle("GET /_storage-auth", d.StorageAuth)
 	mux.Handle("GET /ws", d.Realtime)
 	for pattern, h := range d.Pages {
+		mux.Handle(pattern, h)
+	}
+	for pattern, h := range d.API {
 		mux.Handle(pattern, h)
 	}
 

@@ -8,6 +8,7 @@ import { isPasswordReady } from '@/shared/lib/password'
 import { FormError } from '@/shared/ui/notice'
 import { PasswordMeter } from '@/shared/ui/password-meter'
 
+import { ExportDataRow } from './export-data'
 import { EditorActions, SectionCard, SettingRow } from './row'
 import { DeleteAccountCard, SessionsCard } from './sessions'
 import sessions from './sessions.module.css'
@@ -154,6 +155,7 @@ export const AccountSection = () => {
         onEdit={!me.isActivated && !sent ? () => resend().catch(() => undefined) : undefined}
       />
       <SettingRow label='Логин' value={me.login} hint='Меняется в разделе «Профиль».' />
+      <ExportDataRow />
     </SectionCard>
   )
 }

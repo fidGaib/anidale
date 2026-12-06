@@ -368,3 +368,24 @@ func TestAttachmentsAndPurge(t *testing.T) {
 		t.Error("файл пережил удаление диалога у обоих")
 	}
 }
+
+func TestExport(t *testing.T) {
+	f := newFixture(t)
+	a, b, c := testenv.NewUser(t), testenv.NewUser(t), testenv.NewUser(t)
+	actx, bctx := testenv.Ctx(t, a), testenv.Ctx(t, b)
+	send(t, f.s, actx, b.ID, "привет")
+	send(t, f.s, bctx, a.ID, "и тебе")
+	send(t, f.s, testenv.Ctx(t, c), b.ID, "чужой диалог")
+
+	got, err := f.s.Export(context.Background(), a.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].PeerID != b.ID {
+		t.Fatalf("диалоги a: %+v, нужен один — с b", got)
+	}
+	m := got[0].Messages
+	if len(m) != 2 || m[0].Text != "привет" || !m[0].Mine || m[1].Text != "и тебе" || m[1].Mine {
+		t.Fatalf("сообщения расшифрованы и по порядку: %+v", m)
+	}
+}
