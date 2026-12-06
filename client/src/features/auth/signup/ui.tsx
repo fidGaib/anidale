@@ -111,7 +111,7 @@ export const FormSignup = () => {
       <Btn variant='primary' block className={cl.submit} type='submit' disabled={!canSubmit}>
         Создать аккаунт
       </Btn>
-      <SocialButtons consent={consent} disabled={!consent} />
+      <SocialButtons />
       <p className={cl.footer}>
         Уже есть аккаунт? <Link to='/signin'>Войти</Link>
       </p>

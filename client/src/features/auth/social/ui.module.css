@@ -70,7 +70,6 @@
   background: #229ed9;
 }
 
-.disabled,
 .button:disabled {
   opacity: 0.45;
   pointer-events: none;
@@ -79,8 +78,14 @@
 .hint {
   color: var(--text);
   font-size: 12px;
+  line-height: 1.4;
   text-align: center;
-  opacity: 0.55;
+  opacity: 0.6;
+}
+
+.hint a {
+  color: inherit;
+  text-decoration: underline;
 }
 
 .wide {

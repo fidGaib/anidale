@@ -26,18 +26,11 @@ const TelegramIcon = () => (
 )
 
 /**
- * Кнопки «ВКонтакте» и «Telegram» с разделителем «или». consent — согласие на обработку данных уже дано
- * (нужно, если аккаунта ещё нет); disabled — кнопки неактивны (на регистрации до галочки).
+ * Кнопки «ВКонтакте» и «Telegram» с разделителем «или». Вход через соцсеть одним нажатием: если аккаунта
+ * ещё нет, сервер сразу создаёт его. Согласие на обработку данных — само нажатие, о чём сказано под кнопками.
+ * mode = 'link' — привязка в настройках (вошедший пользователь, согласие уже дано).
  */
-export const SocialButtons = ({
-  mode = 'login',
-  consent = false,
-  disabled = false,
-}: {
-  mode?: SocialMode
-  consent?: boolean
-  disabled?: boolean
-}) => {
+export const SocialButtons = ({ mode = 'login' }: { mode?: SocialMode }) => {
   const { data } = useQuery(SOCIAL_CONFIG, { fetchPolicy: 'cache-first' })
   const vk = data?.socialConfig.vk
   const botId = data?.socialConfig.telegramBotId
@@ -47,11 +40,7 @@ export const SocialButtons = ({
       <span className={cl.or}>{mode === 'link' ? 'Привязать' : 'или'}</span>
       <div className={cl.buttons}>
         {vk && (
-          <a
-            className={`${cl.button} ${cl.vk} ${disabled ? cl.disabled : ''}`}
-            href={disabled ? undefined : vkStartUrl(mode, consent)}
-            aria-disabled={disabled}
-          >
+          <a className={`${cl.button} ${cl.vk}`} href={vkStartUrl(mode, true)}>
             <VkIcon />
             ВКонтакте
           </a>
@@ -60,9 +49,8 @@ export const SocialButtons = ({
           <button
             type='button'
             className={`${cl.button} ${cl.telegram}`}
-            disabled={disabled}
             onClick={() => {
-              rememberTelegram(mode, consent)
+              rememberTelegram(mode, true)
               window.location.href = telegramStartUrl(botId, window.location.origin)
             }}
           >
@@ -71,7 +59,18 @@ export const SocialButtons = ({
           </button>
         )}
       </div>
-      {disabled && <span className={cl.hint}>Отметьте согласие, чтобы войти через соцсеть</span>}
+      {mode !== 'link' && (
+        <span className={cl.hint}>
+          Входя через соцсеть впервые, вы даёте{' '}
+          <Link to='/consent' target='_blank'>
+            согласие на обработку персональных данных
+          </Link>{' '}
+          и принимаете{' '}
+          <Link to='/privacy' target='_blank'>
+            политику их обработки
+          </Link>
+        </span>
+      )}
     </div>
   )
 }
