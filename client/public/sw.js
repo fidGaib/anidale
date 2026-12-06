@@ -1,7 +1,7 @@
 /* global self, caches, fetch, URL */
 /* Service worker AniDale: уведомления в браузере, кэш статики и страница «нет сети».
  * Запросы к API (/graphql, /api, /ws) и файлам пользователей не кэшируются. */
-const VERSION = 'v1'
+const VERSION = 'v2'
 const STATIC = `anidale-static-${VERSION}`
 const OFFLINE = '/offline.html'
 
@@ -43,9 +43,20 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
-  // Страницы — всегда из сети; без сети — заглушка
+  // Сервер и вход через соцсети (переадресации на чужие сайты) — браузер сам, без service worker
+  if (/^\/(api|graphql|ws|auth|storage)(\/|$)/.test(url.pathname)) return
+
+  // Страницы — из сети; заглушка, только если сети действительно нет
   if (req.mode === 'navigate') {
-    event.respondWith(fetch(req).catch(() => caches.match(OFFLINE)))
+    event.respondWith(
+      fetch(req).catch(async (err) => {
+        if (self.navigator.onLine === false) {
+          const page = await caches.match(OFFLINE)
+          if (page) return page
+        }
+        throw err
+      }),
+    )
   }
 })
 
