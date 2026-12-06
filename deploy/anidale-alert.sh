@@ -5,7 +5,7 @@
 #   TELEGRAM_CHAT_ID=123456789         (ваш id: напишите боту, затем откройте
 #                                       https://api.telegram.org/bot<токен>/getUpdates)
 # Без настроек сообщение только пишется в журнал (journalctl -t anidale-alert).
-# Одинаковое сообщение — не чаще раза в 30 минут, чтобы не засыпать чат.
+# Одинаковое сообщение — не чаще раза в 30 минут, чтобы не засыпать чат (ANIDALE_ALERT_FORCE=1 — без этого ограничения).
 set -u
 # --unit <служба> — сбой службы: текст с концом её журнала (вызывает anidale-alert@.service)
 if [ "${1:-}" = "--unit" ]; then
@@ -21,7 +21,7 @@ logger -t anidale-alert -- "$text"
 state=/run/anidale-alert
 mkdir -p "$state"
 key="$state/$(printf '%s' "$text" | head -c 200 | md5sum | cut -c1-16)"
-if [ -f "$key" ] && [ $(( $(date +%s) - $(stat -c %Y "$key") )) -lt 1800 ]; then
+if [ -z "${ANIDALE_ALERT_FORCE:-}" ] && [ -f "$key" ] && [ $(( $(date +%s) - $(stat -c %Y "$key") )) -lt 1800 ]; then
   exit 0
 fi
 touch "$key"

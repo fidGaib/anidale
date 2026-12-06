@@ -39,5 +39,5 @@ printf 'TELEGRAM_BOT_TOKEN=%s\nTELEGRAM_CHAT_ID=%s\n' "$token" "$chat" > "$env"
 chmod 600 "$env"
 echo "Сохранено в $env (чат $chat)"
 
-/usr/local/bin/anidale-alert.sh "Уведомления AniDale подключены ✅ Сюда придут сбои служб, бэкапа, сайта, диска и сертификата."
+ANIDALE_ALERT_FORCE=1 /usr/local/bin/anidale-alert.sh "Уведомления AniDale подключены ✅ Сюда придут сбои служб, бэкапа, сайта, диска и сертификата."
 echo "Тестовое сообщение отправлено — проверьте Telegram."
