@@ -41,3 +41,26 @@ export const shortAgo = (timestamp: number, now = Date.now()) => {
   if (days < 7) return `${days} дн`
   return new Date(timestamp).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })
 }
+
+/** Русское склонение по числу: 1 голос, 2 голоса, 5 голосов. */
+export const pluralRu = (n: number, one: string, few: string, many: string) => {
+  const mod10 = n % 10
+  const mod100 = n % 100
+  if (mod10 === 1 && mod100 !== 11) return one
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few
+  return many
+}
+
+/**
+ * Что не поместилось в карточку: строки идут сначала видео, потом треки, показаны первые shown.
+ * Возвращает «2 видео и 3 трека», «3 трека» и т. п.
+ */
+export const attachmentsSummary = (videos: number, tracks: number, shown: number) => {
+  const hiddenVideos = Math.max(0, videos - shown)
+  const hiddenTracks = Math.max(0, tracks - Math.max(0, shown - videos))
+  const parts = [
+    hiddenVideos > 0 ? `${hiddenVideos} видео` : '',
+    hiddenTracks > 0 ? `${hiddenTracks} ${pluralRu(hiddenTracks, 'трек', 'трека', 'треков')}` : '',
+  ].filter(Boolean)
+  return parts.join(' и ')
+}
