@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 
 import { useRefreshStore } from '@/entities/session'
 import { AnimeListControls } from '@/features/anime-list'
+import { AnimeReviews } from '@/features/anime-reviews'
 import Content from '@/shared/content'
 import type { AnimeReleaseCardFragment } from '@/shared/graphql/gql/graphql'
 import { ANIME_RELEASE, ANIME_WATCH_PROGRESS } from '@/shared/graphql/documents/anime'
@@ -252,6 +253,8 @@ export const Release = () => {
             })}
           </div>
         </section>
+
+        <AnimeReviews releaseId={release.id} />
 
         {related.length > 0 && (
           <section className={cl.section}>

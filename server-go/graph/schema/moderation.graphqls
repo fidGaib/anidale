@@ -8,7 +8,7 @@ type ModerationReason {
 
 "Объект с открытыми жалобами (кроме постов — у них reportedPosts)"
 type ModerationTarget {
-  "user, comment, episodeComment, message или community"
+  "user, comment, episodeComment, message, community или review"
   type: String!
   id: Int!
   "На кого жалоба; 0 — автора уже нет"
@@ -43,7 +43,7 @@ extend type Query {
 }
 
 extend type Mutation {
-  "Пожаловаться: targetType — user, comment, episodeComment, message или community"
+  "Пожаловаться: targetType — user, comment, episodeComment, message, community или review"
   report(targetType: String!, targetId: Int!, reason: String!): Boolean!
   "Решение по жалобам (администратор): dismiss, remove (только комментарии) или ban (после banUser)"
   resolveReports(targetType: String!, targetId: Int!, action: String!): Boolean!

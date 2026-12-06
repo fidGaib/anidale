@@ -163,6 +163,9 @@ func (h *Handler) releaseOrEpisode(r *http.Request, ctx context.Context, watch b
 	watch = watch && h.anime.Playback()
 	o := og{Type: "video.tv_show", Title: rel.Title, Description: rel.Description, URL: card.ReleaseUrl,
 		Image: card.PosterUrl, LD: h.releaseLD(rel, card)}
+	if !watch {
+		h.addReviewsLD(ctx, o.LD, rel.ID)
+	}
 	if watch {
 		// Без ?episode= клиент открывает первую серию (или с места остановки) — для бота это первая
 		number := positive(r.URL.Query().Get("episode"))
@@ -263,6 +266,36 @@ func (h *Handler) articlePage(r *http.Request, ctx context.Context) (*rendered, 
 }
 
 // releaseLD — релиз как сериал или фильм schema.org.
+// addReviewsLD — средняя оценка пользователей и самые полезные рецензии (без спойлеров) для поисковиков.
+// Ошибка базы не мешает странице: разметка просто без оценок.
+func (h *Handler) addReviewsLD(ctx context.Context, ld map[string]any, releaseID int) {
+	if rating, err := h.anime.ReleaseRating(ctx, releaseID); err == nil && rating.Votes > 0 {
+		ld["aggregateRating"] = map[string]any{"@type": "AggregateRating", "ratingValue": rating.Average,
+			"ratingCount": rating.Votes, "bestRating": 10, "worstRating": 1}
+	}
+	limit := 5
+	reviews, err := h.anime.Reviews(ctx, releaseID, anime.ReviewsTop, &limit, nil)
+	if err != nil {
+		return
+	}
+	var list []map[string]any
+	for _, r := range reviews {
+		if r.Spoiler || len(list) == 3 {
+			continue
+		}
+		list = append(list, map[string]any{
+			"@type":         "Review",
+			"author":        map[string]any{"@type": "Person", "name": r.Author.Login},
+			"datePublished": r.CreatedAt.UTC().Format("2006-01-02"),
+			"reviewBody":    cut(strings.Join(strings.Fields(r.Text), " "), 500),
+			"reviewRating":  map[string]any{"@type": "Rating", "ratingValue": r.Score, "bestRating": 10, "worstRating": 1},
+		})
+	}
+	if len(list) > 0 {
+		ld["review"] = list
+	}
+}
+
 func (h *Handler) releaseLD(rel *anime.Release, card *renderpb.ReleaseCard) map[string]any {
 	ld := map[string]any{"@type": "TVSeries", "name": rel.Title, "url": h.absolute(card.ReleaseUrl), "inLanguage": "ja"}
 	if rel.Type == "Фильм" {

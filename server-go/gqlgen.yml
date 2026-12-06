@@ -70,6 +70,11 @@ models:
     model: anidale/internal/anime.ListCounts
   AnimeEpisodeComment:
     model: anidale/internal/anime.EpisodeComment
+  AnimeReview:
+    model: anidale/internal/anime.Review
+    fields:
+      release:
+        resolver: true
   WatchParty:
     model: anidale/internal/anime.Party
   AnimeFilters:

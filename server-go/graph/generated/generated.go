@@ -46,6 +46,7 @@ type Config = graphql.Config[ResolverRoot, DirectiveRoot, ComplexityRoot]
 type ResolverRoot interface {
 	AnimeEpisode() AnimeEpisodeResolver
 	AnimeRelease() AnimeReleaseResolver
+	AnimeReview() AnimeReviewResolver
 	Mutation() MutationResolver
 	Query() QueryResolver
 }
@@ -147,11 +148,14 @@ type ComplexityRoot struct {
 		IsPublished   func(childComplexity int) int
 		LatestEpisode func(childComplexity int) int
 		MyList        func(childComplexity int) int
+		MyReview      func(childComplexity int) int
 		NextEpisode   func(childComplexity int) int
 		OriginalTitle func(childComplexity int) int
 		Poster        func(childComplexity int) int
 		Preview       func(childComplexity int) int
 		Rating        func(childComplexity int) int
+		Reviews       func(childComplexity int, sort *string, limit *int, offset *int) int
+		ReviewsCount  func(childComplexity int) int
 		Score         func(childComplexity int) int
 		Season        func(childComplexity int) int
 		Similar       func(childComplexity int, limit *int) int
@@ -168,6 +172,20 @@ type ComplexityRoot struct {
 	AnimeReleasePage struct {
 		Items func(childComplexity int) int
 		Total func(childComplexity int) int
+	}
+
+	AnimeReview struct {
+		Author    func(childComplexity int) int
+		CreatedAt func(childComplexity int) int
+		ID        func(childComplexity int) int
+		Liked     func(childComplexity int) int
+		Likes     func(childComplexity int) int
+		Release   func(childComplexity int) int
+		ReleaseID func(childComplexity int) int
+		Score     func(childComplexity int) int
+		Spoiler   func(childComplexity int) int
+		Text      func(childComplexity int) int
+		UpdatedAt func(childComplexity int) int
 	}
 
 	AnimeScheduleEntry struct {
@@ -443,6 +461,7 @@ type ComplexityRoot struct {
 		DeleteAnimeEpisodeComment func(childComplexity int, id int) int
 		DeleteAnimeGenre          func(childComplexity int, id int) int
 		DeleteAnimeRelease        func(childComplexity int, id int) int
+		DeleteAnimeReview         func(childComplexity int, id int) int
 		DeleteAnimeSchedule       func(childComplexity int, id int) int
 		DeleteConversation        func(childComplexity int, userID int, forEveryone *bool) int
 		DeleteMessage             func(childComplexity int, id int, forEveryone *bool) int
@@ -462,6 +481,7 @@ type ComplexityRoot struct {
 		JoinWatchParty            func(childComplexity int, code string) int
 		LeaveCommunity            func(childComplexity int, id int) int
 		LeaveWatchParty           func(childComplexity int, code string) int
+		LikeAnimeReview           func(childComplexity int, id int, like bool) int
 		Login                     func(childComplexity int, user model.Login) int
 		LoginTotp                 func(childComplexity int, ticket string, code string) int
 		MarkNotificationsRead     func(childComplexity int) int
@@ -497,6 +517,7 @@ type ComplexityRoot struct {
 		SaveAnimeEpisodeMarks     func(childComplexity int, input model.AnimeEpisodeMarksInput) int
 		SaveAnimeListEntry        func(childComplexity int, releaseID int, status string, score *int) int
 		SaveAnimeRelease          func(childComplexity int, input model.AnimeReleaseInput) int
+		SaveAnimeReview           func(childComplexity int, input model.AnimeReviewInput) int
 		SaveAnimeSchedule         func(childComplexity int, input model.AnimeScheduleInput) int
 		SaveAnimeWatchLinks       func(childComplexity int, releaseID int, links []model.AnimeWatchLinkInput) int
 		SaveAnimeWatchProgress    func(childComplexity int, input model.AnimeWatchProgressInput) int
@@ -751,6 +772,7 @@ type ComplexityRoot struct {
 		StoryViewers             func(childComplexity int, id int) int
 		TotpStatus               func(childComplexity int) int
 		UnreadNotificationsCount func(childComplexity int) int
+		UserAnimeReviews         func(childComplexity int, userID int, limit *int, offset *int) int
 		VideoUpload              func(childComplexity int) int
 		VideosCount              func(childComplexity int, id int) int
 		WatchParty               func(childComplexity int, code string) int
@@ -933,6 +955,13 @@ type AnimeReleaseResolver interface {
 	MyList(ctx context.Context, obj *anime.Release) (*anime.ListEntry, error)
 	Rating(ctx context.Context, obj *anime.Release) (*anime.Rating, error)
 	Similar(ctx context.Context, obj *anime.Release, limit *int) ([]anime.Release, error)
+
+	Reviews(ctx context.Context, obj *anime.Release, sort *string, limit *int, offset *int) ([]anime.Review, error)
+	ReviewsCount(ctx context.Context, obj *anime.Release) (int, error)
+	MyReview(ctx context.Context, obj *anime.Release) (*anime.Review, error)
+}
+type AnimeReviewResolver interface {
+	Release(ctx context.Context, obj *anime.Review) (*anime.Release, error)
 }
 type MutationResolver interface {
 	CreateArticle(ctx context.Context, article model.CreateArticle) (*post.Post, error)
@@ -1021,6 +1050,9 @@ type MutationResolver interface {
 	AddComment(ctx context.Context, postID int, text string, replyTo *int) (*post.Comment, error)
 	EditComment(ctx context.Context, id int, text string) (*post.Comment, error)
 	RemoveComment(ctx context.Context, id int) (bool, error)
+	SaveAnimeReview(ctx context.Context, input model.AnimeReviewInput) (*anime.Review, error)
+	DeleteAnimeReview(ctx context.Context, id int) (bool, error)
+	LikeAnimeReview(ctx context.Context, id int, like bool) (*anime.Review, error)
 	TelegramAuth(ctx context.Context, data string, link bool, consent bool) (*model.User, error)
 	UnlinkAccount(ctx context.Context, provider string) (bool, error)
 	CreateStory(ctx context.Context, image graphql.Upload, text *string, communityID *int) (*story.Story, error)
@@ -1117,6 +1149,7 @@ type QueryResolver interface {
 	GetBlacklist(ctx context.Context, limit *int, offset *int) ([]model.User, error)
 	GetComments(ctx context.Context, postID int, limit int, page int) ([]post.Comment, error)
 	GetCommentReplies(ctx context.Context, commentID int, limit int, page int) ([]post.Comment, error)
+	UserAnimeReviews(ctx context.Context, userID int, limit *int, offset *int) ([]anime.Review, error)
 	Search(ctx context.Context, query string, typeArg *string, limit int, page int) (*model.SearchResult, error)
 	SocialConfig(ctx context.Context) (*model.SocialConfig, error)
 	LoginMethods(ctx context.Context) (*model.LoginMethods, error)
@@ -1553,6 +1586,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.AnimeRelease.MyList(childComplexity), true
+	case "AnimeRelease.myReview":
+		if e.ComplexityRoot.AnimeRelease.MyReview == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AnimeRelease.MyReview(childComplexity), true
 	case "AnimeRelease.nextEpisode":
 		if e.ComplexityRoot.AnimeRelease.NextEpisode == nil {
 			break
@@ -1583,6 +1622,23 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.AnimeRelease.Rating(childComplexity), true
+	case "AnimeRelease.reviews":
+		if e.ComplexityRoot.AnimeRelease.Reviews == nil {
+			break
+		}
+
+		args, err := ec.field_AnimeRelease_reviews_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.AnimeRelease.Reviews(childComplexity, args["sort"].(*string), args["limit"].(*int), args["offset"].(*int)), true
+	case "AnimeRelease.reviewsCount":
+		if e.ComplexityRoot.AnimeRelease.ReviewsCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AnimeRelease.ReviewsCount(childComplexity), true
 	case "AnimeRelease.score":
 		if e.ComplexityRoot.AnimeRelease.Score == nil {
 			break
@@ -1667,6 +1723,73 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.AnimeReleasePage.Total(childComplexity), true
+
+	case "AnimeReview.author":
+		if e.ComplexityRoot.AnimeReview.Author == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AnimeReview.Author(childComplexity), true
+	case "AnimeReview.createdAt":
+		if e.ComplexityRoot.AnimeReview.CreatedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AnimeReview.CreatedAt(childComplexity), true
+	case "AnimeReview.id":
+		if e.ComplexityRoot.AnimeReview.ID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AnimeReview.ID(childComplexity), true
+	case "AnimeReview.liked":
+		if e.ComplexityRoot.AnimeReview.Liked == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AnimeReview.Liked(childComplexity), true
+	case "AnimeReview.likes":
+		if e.ComplexityRoot.AnimeReview.Likes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AnimeReview.Likes(childComplexity), true
+	case "AnimeReview.release":
+		if e.ComplexityRoot.AnimeReview.Release == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AnimeReview.Release(childComplexity), true
+	case "AnimeReview.releaseId":
+		if e.ComplexityRoot.AnimeReview.ReleaseID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AnimeReview.ReleaseID(childComplexity), true
+	case "AnimeReview.score":
+		if e.ComplexityRoot.AnimeReview.Score == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AnimeReview.Score(childComplexity), true
+	case "AnimeReview.spoiler":
+		if e.ComplexityRoot.AnimeReview.Spoiler == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AnimeReview.Spoiler(childComplexity), true
+	case "AnimeReview.text":
+		if e.ComplexityRoot.AnimeReview.Text == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AnimeReview.Text(childComplexity), true
+	case "AnimeReview.updatedAt":
+		if e.ComplexityRoot.AnimeReview.UpdatedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AnimeReview.UpdatedAt(childComplexity), true
 
 	case "AnimeScheduleEntry.airAt":
 		if e.ComplexityRoot.AnimeScheduleEntry.AirAt == nil {
@@ -2944,6 +3067,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.DeleteAnimeRelease(childComplexity, args["id"].(int)), true
+	case "Mutation.deleteAnimeReview":
+		if e.ComplexityRoot.Mutation.DeleteAnimeReview == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_deleteAnimeReview_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.DeleteAnimeReview(childComplexity, args["id"].(int)), true
 	case "Mutation.deleteAnimeSchedule":
 		if e.ComplexityRoot.Mutation.DeleteAnimeSchedule == nil {
 			break
@@ -3148,6 +3282,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.LeaveWatchParty(childComplexity, args["code"].(string)), true
+	case "Mutation.likeAnimeReview":
+		if e.ComplexityRoot.Mutation.LikeAnimeReview == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_likeAnimeReview_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.LikeAnimeReview(childComplexity, args["id"].(int), args["like"].(bool)), true
 	case "Mutation.login":
 		if e.ComplexityRoot.Mutation.Login == nil {
 			break
@@ -3518,6 +3663,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.SaveAnimeRelease(childComplexity, args["input"].(model.AnimeReleaseInput)), true
+	case "Mutation.saveAnimeReview":
+		if e.ComplexityRoot.Mutation.SaveAnimeReview == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_saveAnimeReview_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.SaveAnimeReview(childComplexity, args["input"].(model.AnimeReviewInput)), true
 	case "Mutation.saveAnimeSchedule":
 		if e.ComplexityRoot.Mutation.SaveAnimeSchedule == nil {
 			break
@@ -5290,6 +5446,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.UnreadNotificationsCount(childComplexity), true
+	case "Query.userAnimeReviews":
+		if e.ComplexityRoot.Query.UserAnimeReviews == nil {
+			break
+		}
+
+		args, err := ec.field_Query_userAnimeReviews_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.UserAnimeReviews(childComplexity, args["userId"].(int), args["limit"].(*int), args["offset"].(*int)), true
 	case "Query.videoUpload":
 		if e.ComplexityRoot.Query.VideoUpload == nil {
 			break
@@ -6033,6 +6200,7 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 			graphql.NewInputUnmarshaler("AnimeEpisodeMarksInput", ec.unmarshalInputAnimeEpisodeMarksInput),
 			graphql.NewInputUnmarshaler("AnimeReleaseFilter", ec.unmarshalInputAnimeReleaseFilter),
 			graphql.NewInputUnmarshaler("AnimeReleaseInput", ec.unmarshalInputAnimeReleaseInput),
+			graphql.NewInputUnmarshaler("AnimeReviewInput", ec.unmarshalInputAnimeReviewInput),
 			graphql.NewInputUnmarshaler("AnimeScheduleInput", ec.unmarshalInputAnimeScheduleInput),
 			graphql.NewInputUnmarshaler("AnimeWatchLinkInput", ec.unmarshalInputAnimeWatchLinkInput),
 			graphql.NewInputUnmarshaler("AnimeWatchProgressInput", ec.unmarshalInputAnimeWatchProgressInput),
@@ -7341,6 +7509,57 @@ type Comment {
   replies: [Comment!]
 }
 `, BuiltIn: false},
+	{Name: "../schema/review.graphqls", Input: `# ---------- Рецензии на аниме ----------
+
+"Рецензия: одна на пользователя и релиз"
+type AnimeReview {
+  id: Int!
+  releaseId: Int!
+  "Оценка 1–10"
+  score: Int!
+  text: String!
+  "Раскрывает сюжет — текст скрыт, пока читатель не откроет"
+  spoiler: Boolean!
+  createdAt: Date!
+  updatedAt: Date!
+  author: Owner!
+  "Сколько человек отметили рецензию полезной"
+  likes: Int!
+  "Текущий пользователь отметил её полезной"
+  liked: Boolean!
+  "Релиз (для списка рецензий пользователя)"
+  release: AnimeRelease
+}
+
+input AnimeReviewInput {
+  releaseId: Int!
+  score: Int!
+  text: String!
+  spoiler: Boolean!
+}
+
+extend type AnimeRelease {
+  "Рецензии: sort = new (по умолчанию) или top (самые полезные)"
+  reviews(sort: String, limit: Int, offset: Int): [AnimeReview!]!
+  reviewsCount: Int!
+  "Рецензия текущего пользователя; null — гость или не писал"
+  myReview: AnimeReview
+}
+
+extend type Query {
+  "Рецензии пользователя, новые сверху"
+  userAnimeReviews(userId: Int!, limit: Int, offset: Int): [AnimeReview!]!
+}
+
+extend type Mutation {
+  "Написать или изменить свою рецензию; оценка ставится и в список"
+  saveAnimeReview(input: AnimeReviewInput!): AnimeReview!
+  "Удалить рецензию: автор или администратор"
+  deleteAnimeReview(id: Int!): Boolean!
+  "Отметить рецензию полезной (like = true) или снять отметку"
+  likeAnimeReview(id: Int!, like: Boolean!): AnimeReview!
+}
+`, BuiltIn: false},
 	{Name: "../schema/scalars.graphqls", Input: `scalar Date
 scalar File
 `, BuiltIn: false},
@@ -7866,6 +8085,12 @@ func (ec *executionContext) childFields_AnimeRelease(ctx context.Context, field 
 		return ec.fieldContext_AnimeRelease_similar(ctx, field)
 	case "watchLinks":
 		return ec.fieldContext_AnimeRelease_watchLinks(ctx, field)
+	case "reviews":
+		return ec.fieldContext_AnimeRelease_reviews(ctx, field)
+	case "reviewsCount":
+		return ec.fieldContext_AnimeRelease_reviewsCount(ctx, field)
+	case "myReview":
+		return ec.fieldContext_AnimeRelease_myReview(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type AnimeRelease", field.Name)
 }
@@ -7878,6 +8103,34 @@ func (ec *executionContext) childFields_AnimeReleasePage(ctx context.Context, fi
 		return ec.fieldContext_AnimeReleasePage_total(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type AnimeReleasePage", field.Name)
+}
+
+func (ec *executionContext) childFields_AnimeReview(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "id":
+		return ec.fieldContext_AnimeReview_id(ctx, field)
+	case "releaseId":
+		return ec.fieldContext_AnimeReview_releaseId(ctx, field)
+	case "score":
+		return ec.fieldContext_AnimeReview_score(ctx, field)
+	case "text":
+		return ec.fieldContext_AnimeReview_text(ctx, field)
+	case "spoiler":
+		return ec.fieldContext_AnimeReview_spoiler(ctx, field)
+	case "createdAt":
+		return ec.fieldContext_AnimeReview_createdAt(ctx, field)
+	case "updatedAt":
+		return ec.fieldContext_AnimeReview_updatedAt(ctx, field)
+	case "author":
+		return ec.fieldContext_AnimeReview_author(ctx, field)
+	case "likes":
+		return ec.fieldContext_AnimeReview_likes(ctx, field)
+	case "liked":
+		return ec.fieldContext_AnimeReview_liked(ctx, field)
+	case "release":
+		return ec.fieldContext_AnimeReview_release(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type AnimeReview", field.Name)
 }
 
 func (ec *executionContext) childFields_AnimeScheduleEntry(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -9092,6 +9345,36 @@ func (ec *executionContext) childFields_typeUpdateUser(ctx context.Context, fiel
 
 // region    ***************************** args.gotpl *****************************
 
+func (ec *executionContext) field_AnimeRelease_reviews_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "sort",
+		func(ctx context.Context, v any) (*string, error) {
+			return ec.unmarshalOString2ᚖstring(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["sort"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "limit",
+		func(ctx context.Context, v any) (*int, error) {
+			return ec.unmarshalOInt2ᚖint(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["limit"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "offset",
+		func(ctx context.Context, v any) (*int, error) {
+			return ec.unmarshalOInt2ᚖint(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["offset"] = arg2
+	return args, nil
+}
+
 func (ec *executionContext) field_AnimeRelease_similar_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -9626,6 +9909,20 @@ func (ec *executionContext) field_Mutation_deleteAnimeRelease_args(ctx context.C
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_deleteAnimeReview_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_deleteAnimeSchedule_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -9947,6 +10244,28 @@ func (ec *executionContext) field_Mutation_leaveWatchParty_args(ctx context.Cont
 		return nil, err
 	}
 	args["code"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_likeAnimeReview_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "like",
+		func(ctx context.Context, v any) (bool, error) {
+			return ec.unmarshalNBoolean2bool(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["like"] = arg1
 	return args, nil
 }
 
@@ -10558,6 +10877,20 @@ func (ec *executionContext) field_Mutation_saveAnimeRelease_args(ctx context.Con
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
 		func(ctx context.Context, v any) (model.AnimeReleaseInput, error) {
 			return ec.unmarshalNAnimeReleaseInput2anidaleᚋgraphᚋmodelᚐAnimeReleaseInput(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["input"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_saveAnimeReview_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
+		func(ctx context.Context, v any) (model.AnimeReviewInput, error) {
+			return ec.unmarshalNAnimeReviewInput2anidaleᚋgraphᚋmodelᚐAnimeReviewInput(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -12874,6 +13207,36 @@ func (ec *executionContext) field_Query_storyViewers_args(ctx context.Context, r
 	return args, nil
 }
 
+func (ec *executionContext) field_Query_userAnimeReviews_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "userId",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["userId"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "limit",
+		func(ctx context.Context, v any) (*int, error) {
+			return ec.unmarshalOInt2ᚖint(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["limit"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "offset",
+		func(ctx context.Context, v any) (*int, error) {
+			return ec.unmarshalOInt2ᚖint(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["offset"] = arg2
+	return args, nil
+}
+
 func (ec *executionContext) field_Query_videosCount_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -15004,6 +15367,105 @@ func (ec *executionContext) fieldContext_AnimeRelease_watchLinks(_ context.Conte
 	return fc, nil
 }
 
+func (ec *executionContext) _AnimeRelease_reviews(ctx context.Context, field graphql.CollectedField, obj *anime.Release) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AnimeRelease_reviews(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.AnimeRelease().Reviews(ctx, obj, fc.Args["sort"].(*string), fc.Args["limit"].(*int), fc.Args["offset"].(*int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []anime.Review) graphql.Marshaler {
+			return ec.marshalNAnimeReview2ᚕanidaleᚋinternalᚋanimeᚐReviewᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AnimeRelease_reviews(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AnimeRelease",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AnimeReview(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_AnimeRelease_reviews_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AnimeRelease_reviewsCount(ctx context.Context, field graphql.CollectedField, obj *anime.Release) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AnimeRelease_reviewsCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.AnimeRelease().ReviewsCount(ctx, obj)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AnimeRelease_reviewsCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AnimeRelease", field, true, true, "Int")
+}
+
+func (ec *executionContext) _AnimeRelease_myReview(ctx context.Context, field graphql.CollectedField, obj *anime.Release) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AnimeRelease_myReview(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.AnimeRelease().MyReview(ctx, obj)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *anime.Review) graphql.Marshaler {
+			return ec.marshalOAnimeReview2ᚖanidaleᚋinternalᚋanimeᚐReview(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AnimeRelease_myReview(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AnimeRelease",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AnimeReview(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _AnimeReleasePage_items(ctx context.Context, field graphql.CollectedField, obj *anime.ReleasePage) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -15057,6 +15519,277 @@ func (ec *executionContext) _AnimeReleasePage_total(ctx context.Context, field g
 }
 func (ec *executionContext) fieldContext_AnimeReleasePage_total(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("AnimeReleasePage", field, false, false, "Int")
+}
+
+func (ec *executionContext) _AnimeReview_id(ctx context.Context, field graphql.CollectedField, obj *anime.Review) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AnimeReview_id(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AnimeReview_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AnimeReview", field, false, false, "Int")
+}
+
+func (ec *executionContext) _AnimeReview_releaseId(ctx context.Context, field graphql.CollectedField, obj *anime.Review) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AnimeReview_releaseId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ReleaseID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AnimeReview_releaseId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AnimeReview", field, false, false, "Int")
+}
+
+func (ec *executionContext) _AnimeReview_score(ctx context.Context, field graphql.CollectedField, obj *anime.Review) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AnimeReview_score(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Score, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AnimeReview_score(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AnimeReview", field, false, false, "Int")
+}
+
+func (ec *executionContext) _AnimeReview_text(ctx context.Context, field graphql.CollectedField, obj *anime.Review) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AnimeReview_text(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Text, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AnimeReview_text(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AnimeReview", field, false, false, "String")
+}
+
+func (ec *executionContext) _AnimeReview_spoiler(ctx context.Context, field graphql.CollectedField, obj *anime.Review) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AnimeReview_spoiler(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Spoiler, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AnimeReview_spoiler(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AnimeReview", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _AnimeReview_createdAt(ctx context.Context, field graphql.CollectedField, obj *anime.Review) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AnimeReview_createdAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CreatedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNDate2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AnimeReview_createdAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AnimeReview", field, false, false, "Date")
+}
+
+func (ec *executionContext) _AnimeReview_updatedAt(ctx context.Context, field graphql.CollectedField, obj *anime.Review) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AnimeReview_updatedAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.UpdatedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNDate2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AnimeReview_updatedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AnimeReview", field, false, false, "Date")
+}
+
+func (ec *executionContext) _AnimeReview_author(ctx context.Context, field graphql.CollectedField, obj *anime.Review) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AnimeReview_author(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Author, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v content.Owner) graphql.Marshaler {
+			return ec.marshalNOwner2anidaleᚋinternalᚋcontentᚐOwner(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AnimeReview_author(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AnimeReview",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Owner(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AnimeReview_likes(ctx context.Context, field graphql.CollectedField, obj *anime.Review) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AnimeReview_likes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Likes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AnimeReview_likes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AnimeReview", field, false, false, "Int")
+}
+
+func (ec *executionContext) _AnimeReview_liked(ctx context.Context, field graphql.CollectedField, obj *anime.Review) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AnimeReview_liked(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Liked, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AnimeReview_liked(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AnimeReview", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _AnimeReview_release(ctx context.Context, field graphql.CollectedField, obj *anime.Review) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AnimeReview_release(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.AnimeReview().Release(ctx, obj)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *anime.Release) graphql.Marshaler {
+			return ec.marshalOAnimeRelease2ᚖanidaleᚋinternalᚋanimeᚐRelease(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AnimeReview_release(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AnimeReview",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AnimeRelease(ctx, field)
+		},
+	}
+	return fc, nil
 }
 
 func (ec *executionContext) _AnimeScheduleEntry_id(ctx context.Context, field graphql.CollectedField, obj *anime.ScheduleEntry) (ret graphql.Marshaler) {
@@ -22819,6 +23552,138 @@ func (ec *executionContext) fieldContext_Mutation_removeComment(ctx context.Cont
 	return fc, nil
 }
 
+func (ec *executionContext) _Mutation_saveAnimeReview(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_saveAnimeReview(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().SaveAnimeReview(ctx, fc.Args["input"].(model.AnimeReviewInput))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *anime.Review) graphql.Marshaler {
+			return ec.marshalNAnimeReview2ᚖanidaleᚋinternalᚋanimeᚐReview(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_saveAnimeReview(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AnimeReview(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_saveAnimeReview_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_deleteAnimeReview(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_deleteAnimeReview(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().DeleteAnimeReview(ctx, fc.Args["id"].(int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_deleteAnimeReview(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_deleteAnimeReview_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_likeAnimeReview(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_likeAnimeReview(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().LikeAnimeReview(ctx, fc.Args["id"].(int), fc.Args["like"].(bool))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *anime.Review) graphql.Marshaler {
+			return ec.marshalNAnimeReview2ᚖanidaleᚋinternalᚋanimeᚐReview(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_likeAnimeReview(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AnimeReview(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_likeAnimeReview_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Mutation_telegramAuth(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -29033,6 +29898,50 @@ func (ec *executionContext) fieldContext_Query_getCommentReplies(ctx context.Con
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_userAnimeReviews(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_userAnimeReviews(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().UserAnimeReviews(ctx, fc.Args["userId"].(int), fc.Args["limit"].(*int), fc.Args["offset"].(*int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []anime.Review) graphql.Marshaler {
+			return ec.marshalNAnimeReview2ᚕanidaleᚋinternalᚋanimeᚐReviewᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_userAnimeReviews(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AnimeReview(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_userAnimeReviews_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query_search(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -33971,6 +34880,69 @@ func UnmarshalAnimeReleaseInput(ctx context.Context, raw any) (model.AnimeReleas
 	return out, err
 }
 
+func (ec *executionContext) unmarshalInputAnimeReviewInput(ctx context.Context, obj any) (model.AnimeReviewInput, error) {
+	var it model.AnimeReviewInput
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"releaseId", "score", "text", "spoiler"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "releaseId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("releaseId"))
+			data, err := ec.unmarshalNInt2int(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ReleaseID = data
+		case "score":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("score"))
+			data, err := ec.unmarshalNInt2int(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Score = data
+		case "text":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("text"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Text = data
+		case "spoiler":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("spoiler"))
+			data, err := ec.unmarshalNBoolean2bool(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Spoiler = data
+		}
+	}
+	return it, nil
+}
+
+// UnmarshalAnimeReviewInput unmarshals raw into the AnimeReviewInput input type, using the
+// unmarshaler bound to ctx's request. Call it from a resolver to decode an input
+// object that was not passed as a field argument.
+//
+// ctx must come from a gqlgen request; outside one there is no unmarshaler to use
+// and the returned error says so.
+func UnmarshalAnimeReviewInput(ctx context.Context, raw any) (model.AnimeReviewInput, error) {
+	var out model.AnimeReviewInput
+	err := graphql.UnmarshalNamedInputFromContext(ctx, "AnimeReviewInput", raw, &out)
+	return out, err
+}
+
 func (ec *executionContext) unmarshalInputAnimeScheduleInput(ctx context.Context, obj any) (model.AnimeScheduleInput, error) {
 	var it model.AnimeScheduleInput
 	if obj == nil {
@@ -35603,6 +36575,24 @@ func (ec *executionContext) _AnimeRelease(ctx context.Context, sel ast.Selection
 			if out.Values[i] == graphql.Null {
 				atomic.AddUint32(&out.Invalids, 1)
 			}
+		case "reviews":
+			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._AnimeRelease_reviews(ctx, field, obj)
+				})
+		case "reviewsCount":
+			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._AnimeRelease_reviewsCount(ctx, field, obj)
+				})
+		case "myReview":
+			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
+				true, false,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._AnimeRelease_myReview(ctx, field, obj)
+				})
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -35641,6 +36631,90 @@ func (ec *executionContext) _AnimeReleasePage(ctx context.Context, sel ast.Selec
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var animeReviewImplementors = []string{"AnimeReview"}
+
+func (ec *executionContext) _AnimeReview(ctx context.Context, sel ast.SelectionSet, obj *anime.Review) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, animeReviewImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("AnimeReview")
+		case "id":
+			out.Values[i] = ec._AnimeReview_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
+		case "releaseId":
+			out.Values[i] = ec._AnimeReview_releaseId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
+		case "score":
+			out.Values[i] = ec._AnimeReview_score(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
+		case "text":
+			out.Values[i] = ec._AnimeReview_text(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
+		case "spoiler":
+			out.Values[i] = ec._AnimeReview_spoiler(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
+		case "createdAt":
+			out.Values[i] = ec._AnimeReview_createdAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
+		case "updatedAt":
+			out.Values[i] = ec._AnimeReview_updatedAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
+		case "author":
+			out.Values[i] = ec._AnimeReview_author(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
+		case "likes":
+			out.Values[i] = ec._AnimeReview_likes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
+		case "liked":
+			out.Values[i] = ec._AnimeReview_liked(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
+		case "release":
+			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
+				true, false,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._AnimeReview_release(ctx, field, obj)
+				})
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -37883,6 +38957,27 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "saveAnimeReview":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_saveAnimeReview(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "deleteAnimeReview":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_deleteAnimeReview(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "likeAnimeReview":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_likeAnimeReview(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "telegramAuth":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_telegramAuth(ctx, field)
@@ -39356,6 +40451,12 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				true, false,
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_getCommentReplies(ctx, field)
+				})
+		case "userAnimeReviews":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_userAnimeReviews(ctx, field)
 				})
 		case "search":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
@@ -41092,6 +42193,39 @@ func (ec *executionContext) marshalNAnimeReleasePage2ᚖanidaleᚋinternalᚋani
 	return ec._AnimeReleasePage(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalNAnimeReview2anidaleᚋinternalᚋanimeᚐReview(ctx context.Context, sel ast.SelectionSet, v anime.Review) graphql.Marshaler {
+	return ec._AnimeReview(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNAnimeReview2ᚕanidaleᚋinternalᚋanimeᚐReviewᚄ(ctx context.Context, sel ast.SelectionSet, v []anime.Review) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNAnimeReview2anidaleᚋinternalᚋanimeᚐReview(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNAnimeReview2ᚖanidaleᚋinternalᚋanimeᚐReview(ctx context.Context, sel ast.SelectionSet, v *anime.Review) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "AnimeReview!")
+		return graphql.Null
+	}
+	return ec._AnimeReview(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNAnimeReviewInput2anidaleᚋgraphᚋmodelᚐAnimeReviewInput(ctx context.Context, v any) (model.AnimeReviewInput, error) {
+	res, err := ec.unmarshalInputAnimeReviewInput(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
 func (ec *executionContext) marshalNAnimeScheduleEntry2anidaleᚋinternalᚋanimeᚐScheduleEntry(ctx context.Context, sel ast.SelectionSet, v anime.ScheduleEntry) graphql.Marshaler {
 	return ec._AnimeScheduleEntry(ctx, sel, &v)
 }
@@ -42435,6 +43569,13 @@ func (ec *executionContext) unmarshalOAnimeReleaseFilter2ᚖanidaleᚋgraphᚋmo
 	}
 	res, err := ec.unmarshalInputAnimeReleaseFilter(ctx, v)
 	return &res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOAnimeReview2ᚖanidaleᚋinternalᚋanimeᚐReview(ctx context.Context, sel ast.SelectionSet, v *anime.Review) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._AnimeReview(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalOAnimeScheduleEntry2ᚖanidaleᚋinternalᚋanimeᚐScheduleEntry(ctx context.Context, sel ast.SelectionSet, v *anime.ScheduleEntry) graphql.Marshaler {

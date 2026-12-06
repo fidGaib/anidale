@@ -1,0 +1,50 @@
+# ---------- Рецензии на аниме ----------
+
+"Рецензия: одна на пользователя и релиз"
+type AnimeReview {
+  id: Int!
+  releaseId: Int!
+  "Оценка 1–10"
+  score: Int!
+  text: String!
+  "Раскрывает сюжет — текст скрыт, пока читатель не откроет"
+  spoiler: Boolean!
+  createdAt: Date!
+  updatedAt: Date!
+  author: Owner!
+  "Сколько человек отметили рецензию полезной"
+  likes: Int!
+  "Текущий пользователь отметил её полезной"
+  liked: Boolean!
+  "Релиз (для списка рецензий пользователя)"
+  release: AnimeRelease
+}
+
+input AnimeReviewInput {
+  releaseId: Int!
+  score: Int!
+  text: String!
+  spoiler: Boolean!
+}
+
+extend type AnimeRelease {
+  "Рецензии: sort = new (по умолчанию) или top (самые полезные)"
+  reviews(sort: String, limit: Int, offset: Int): [AnimeReview!]!
+  reviewsCount: Int!
+  "Рецензия текущего пользователя; null — гость или не писал"
+  myReview: AnimeReview
+}
+
+extend type Query {
+  "Рецензии пользователя, новые сверху"
+  userAnimeReviews(userId: Int!, limit: Int, offset: Int): [AnimeReview!]!
+}
+
+extend type Mutation {
+  "Написать или изменить свою рецензию; оценка ставится и в список"
+  saveAnimeReview(input: AnimeReviewInput!): AnimeReview!
+  "Удалить рецензию: автор или администратор"
+  deleteAnimeReview(id: Int!): Boolean!
+  "Отметить рецензию полезной (like = true) или снять отметку"
+  likeAnimeReview(id: Int!, like: Boolean!): AnimeReview!
+}

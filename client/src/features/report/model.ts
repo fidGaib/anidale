@@ -10,7 +10,7 @@ export const REPORT_REASONS: { key: string; title: string }[] = [
 export const reasonTitle = (key: string) => REPORT_REASONS.find((r) => r.key === key)?.title ?? key
 
 /** На что жалуются (колонка "targetType" на сервере). */
-export type ReportTarget = 'user' | 'comment' | 'episodeComment' | 'message' | 'community'
+export type ReportTarget = 'user' | 'comment' | 'episodeComment' | 'message' | 'community' | 'review'
 
 export const TARGET_TITLES: Record<ReportTarget, string> = {
   user: 'Профиль',
@@ -18,6 +18,7 @@ export const TARGET_TITLES: Record<ReportTarget, string> = {
   episodeComment: 'Комментарий к серии',
   message: 'Личное сообщение',
   community: 'Сообщество',
+  review: 'Рецензия',
 }
 
 /** Варианты срока блокировки: дни, 0 — навсегда. */

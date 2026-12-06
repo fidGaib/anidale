@@ -151,6 +151,8 @@ func (w *Worker) load(ctx context.Context, it item) (target, error) {
 		q = `SELECT c."userId", u.login, c.text FROM "Comment" c JOIN "User" u ON u.id = c."userId" WHERE c.id = $1`
 	case "episodeComment":
 		q = `SELECT c."userId", u.login, c.text FROM "AnimeEpisodeComment" c JOIN "User" u ON u.id = c."userId" WHERE c.id = $1`
+	case "review":
+		q = `SELECT r."userId", u.login, r.text FROM "AnimeReview" r JOIN "User" u ON u.id = r."userId" WHERE r.id = $1`
 	default:
 		return t, fmt.Errorf("неизвестный тип %q", it.Type)
 	}
@@ -215,7 +217,7 @@ func (w *Worker) report(ctx context.Context, it item, t target, v Verdict) (bool
 	return tag.RowsAffected() > 0, nil
 }
 
-var typeTitles = map[string]string{"post": "пост", "comment": "комментарий", "episodeComment": "комментарий к серии"}
+var typeTitles = map[string]string{"post": "пост", "comment": "комментарий", "episodeComment": "комментарий к серии", "review": "рецензия"}
 
 func (w *Worker) alert(it item, t target, v Verdict) string {
 	author := t.Login

@@ -120,7 +120,7 @@ const OtherReports = ({ onBan }: { onBan: (u: BanTarget) => void }) => {
   const items = data?.moderationReports ?? []
 
   const decide = async (targetType: string, targetId: number, action: 'dismiss' | 'remove' | 'ban') => {
-    if (action === 'remove' && !window.confirm('Удалить комментарий? Это нельзя отменить.')) return
+    if (action === 'remove' && !window.confirm('Удалить? Это нельзя отменить.')) return
     try {
       await resolve({ variables: { targetType, targetId, action } })
       await refetch()
@@ -137,7 +137,7 @@ const OtherReports = ({ onBan }: { onBan: (u: BanTarget) => void }) => {
       <div className={cl.rows}>
         {items.map((t) => {
           const link = targetLink(t.type, t.id, t.authorId)
-          const removable = t.type === 'comment' || t.type === 'episodeComment'
+          const removable = t.type === 'comment' || t.type === 'episodeComment' || t.type === 'review'
           return (
             <div className={cl.report} key={`${t.type}:${t.id}`}>
               <div className={cl.rowMain}>

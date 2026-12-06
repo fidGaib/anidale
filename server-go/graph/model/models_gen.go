@@ -66,6 +66,13 @@ type AnimeReleaseInput struct {
 	Genres        []string        `json:"genres,omitempty"`
 }
 
+type AnimeReviewInput struct {
+	ReleaseID int    `json:"releaseId"`
+	Score     int    `json:"score"`
+	Text      string `json:"text"`
+	Spoiler   bool   `json:"spoiler"`
+}
+
 type AnimeScheduleInput struct {
 	ReleaseID     int       `json:"releaseId"`
 	EpisodeNumber int       `json:"episodeNumber"`

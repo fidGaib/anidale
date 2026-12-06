@@ -1,5 +1,5 @@
 // Package moderation — жалобы на всё, кроме постов (у постов своя очередь в internal/post):
-// на пользователя, комментарий, комментарий к серии, личное сообщение и сообщество.
+// на пользователя, комментарий, комментарий к серии, личное сообщение, сообщество и рецензию.
 //
 // Жалоба хранит excerpt — то, что видел жалующийся, — и автора объекта, чтобы администратор понял,
 // о чём речь, даже если текст потом изменят. Личное сообщение можно отправить на проверку только
@@ -35,9 +35,10 @@ const (
 	TargetEpisodeComment = "episodeComment"
 	TargetMessage        = "message"
 	TargetCommunity      = "community"
+	TargetReview         = "review"
 )
 
-var targets = []string{TargetUser, TargetComment, TargetEpisodeComment, TargetMessage, TargetCommunity}
+var targets = []string{TargetUser, TargetComment, TargetEpisodeComment, TargetMessage, TargetCommunity, TargetReview}
 
 // Действия администратора по жалобам.
 const (
@@ -125,6 +126,8 @@ func (s *Service) lookup(ctx context.Context, me int, targetType string, id int)
 		err = s.db.QueryRow(ctx, `SELECT "ownerId", name, description FROM "Community" WHERE id = $1`, id).
 			Scan(&author, &name, &description)
 		text = strings.TrimSpace(name + "\n" + description)
+	case TargetReview:
+		err = s.db.QueryRow(ctx, `SELECT "userId", text FROM "AnimeReview" WHERE id = $1`, id).Scan(&author, &text)
 	case TargetMessage:
 		author, text, err = s.messages.ForReport(ctx, me, id)
 		return author, text, err
@@ -228,7 +231,7 @@ func (s *Service) OpenCount(ctx context.Context) (int, error) {
 	return n, err
 }
 
-// Resolve — решение по объекту: dismiss — жалобы отклонены, remove — объект удалён (только комментарии),
+// Resolve — решение по объекту: dismiss — жалобы отклонены, remove — объект удалён (комментарии и рецензии),
 // ban — автор уже заблокирован через banUser, жалобы закрываются с этой отметкой.
 func (s *Service) Resolve(ctx context.Context, targetType string, targetID int, action string) (bool, error) {
 	if err := s.requireAdmin(ctx); err != nil {
@@ -245,6 +248,8 @@ func (s *Service) Resolve(ctx context.Context, targetType string, targetID int, 
 			_, err = s.posts.RemoveComment(ctx, targetID)
 		case TargetEpisodeComment:
 			_, err = s.anime.DeleteEpisodeComment(ctx, targetID)
+		case TargetReview:
+			_, err = s.anime.DeleteReview(ctx, targetID)
 		default:
 			return false, apperr.New("Это удалить нельзя — можно заблокировать автора")
 		}
