@@ -94,6 +94,9 @@ open class PostListViewModel(private val fetch: suspend (page: Int) -> Pair<List
 
     fun noticeShown() = _state.update { it.copy(notice = null) }
 
+    /** Короткая подсказка внизу списка («Ссылка скопирована»). */
+    fun showNotice(text: String) = _state.update { it.copy(notice = text) }
+
     /** Лайк сразу на экране; если сервер не принял — возвращаем как было. */
     fun like(post: FeedPost) {
         val want = !post.liked

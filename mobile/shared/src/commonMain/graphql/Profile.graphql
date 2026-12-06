@@ -83,3 +83,8 @@ mutation UpdateProfile($user: UpdateUser) {
     backgroundImage
   }
 }
+
+# Удалить фото профиля: вернётся аватар по умолчанию (ответ — его путь)
+mutation RemoveAvatar {
+  removeAvatar
+}

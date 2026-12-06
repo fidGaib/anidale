@@ -52,6 +52,7 @@ fragment PostFields on Post {
   bookmarked
   repostDeleted
   archived
+  imageLayout
   mentions { login user { id } }
   user {
     ...OwnerFields

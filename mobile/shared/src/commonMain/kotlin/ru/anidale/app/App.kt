@@ -337,6 +337,8 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
             "anime" -> nav.navigate(AnimeHomeRoute)
             "clips" -> nav.navigate(VideoFeedRoute(true))
             "videos-feed" -> nav.navigate(VideoFeedRoute(false))
+            // Релиз аниме по id: «release:123» (блок «Аниме» в профиле)
+            else -> route.removePrefix("release:").toIntOrNull()?.takeIf { route.startsWith("release:") }?.let { nav.navigate(ReleaseRoute(it)) }
         }
     }
     var createSheet by remember { mutableStateOf(false) }
@@ -353,6 +355,9 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
             newPost = { nav.navigate(CreatePostRoute()) },
             create = { createSheet = true },
             route = { openRoute(it) },
+            stories = stories,
+            story = { uid -> stories.state.value.groups.indexOfFirst { it.userId == uid }.takeIf { it >= 0 }?.let { storyGroup = it } },
+            newStory = { addStory = true },
         )
     }
     if (createSheet) {

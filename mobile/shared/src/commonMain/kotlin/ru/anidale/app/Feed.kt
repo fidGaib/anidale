@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,7 +48,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
@@ -90,14 +94,8 @@ fun FeedScreen(
                         Avatar(me.avatar, 34.dp)
                     }
                 },
-                title = {
-                    // Плюсик справа от «Лента» — меню «Создать»
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Лента", fontWeight = FontWeight.Bold)
-                        val open = LocalOpener.current
-                        IconButton(onClick = open.create) { SiteIcon("plus", 26.dp) }
-                    }
-                },
+                // «Создать» — плавающей кнопкой внизу ленты, как на сайте (плюса в шапке больше нет)
+                title = { Text("Лента", fontWeight = FontWeight.Bold) },
                 actions = {
                     IconButton(onClick = onSearch) { SiteIcon("search") }
                     IconButton(onClick = onNotifications) {
@@ -113,9 +111,15 @@ fun FeedScreen(
             )
         },
     ) { padding ->
-        PostList(me, vm, Modifier.padding(padding), onComments = onComments, onProfile = onProfile, emptyText = "Записей пока нет", header = {
-            header()
-        })
+        val fab = remember { HideOnScroll() }
+        val open = LocalOpener.current
+        Box(Modifier.fillMaxSize().padding(padding).nestedScroll(fab)) {
+            PostList(me, vm, Modifier, onComments = onComments, onProfile = onProfile, emptyText = "Записей пока нет", header = {
+                header()
+            })
+            // Плавающая «Создать»: прячется при прокрутке вниз и возвращается при прокрутке вверх
+            CreateFab(fab.visible, Modifier.align(Alignment.BottomCenter), onClick = open.create)
+        }
     }
 }
 
@@ -185,19 +189,34 @@ fun PostList(
             }
     }
 
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val opener = LocalOpener.current
+    // Меню ⋯ как на сайте: контурные иконки, разделитель, «Пожаловаться» и «Удалить» красным
     menuFor?.let { post ->
+        val mine = post.author?.id == me.id
+        fun act(f: () -> Unit) { menuFor = null; f() }
         ModalBottomSheet(onDismissRequest = { menuFor = null }) {
-            MenuAction(if (post.bookmarked) "Убрать из закладок" else "В закладки") { vm.bookmark(post); menuFor = null }
-            MenuAction("Репост к себе") { repostFor = post; menuFor = null }
-            if (post.author?.id == me.id) {
-                MenuAction("Изменить текст") { editFor = post; menuFor = null }
-                if (post.community == null) {
-                    MenuAction(if (post.pinned) "Открепить" else "Закрепить на странице") { vm.pin(post); menuFor = null }
-                    MenuAction(if (post.archived) "Вернуть из архива" else "В архив") { vm.archive(post); menuFor = null }
+            if (mine) {
+                IconMenuAction(LineIcons.MenuEdit, "Редактировать") {
+                    act { if (post.articleId != null) opener.article(post.articleId) else editFor = post }
                 }
-                MenuAction("Удалить запись", danger = true) { removeFor = post; menuFor = null }
+                if (post.community == null && !post.archived) {
+                    IconMenuAction(if (post.pinned) LineIcons.MenuUnpin else LineIcons.MenuPin, if (post.pinned) "Открепить от страницы" else "Закрепить на странице") { act { vm.pin(post) } }
+                }
+                if (post.community == null) {
+                    IconMenuAction(if (post.archived) LineIcons.MenuUnarchive else LineIcons.MenuArchive, if (post.archived) "Убрать из архива" else "Архивировать запись") { act { vm.archive(post) } }
+                }
             }
-            else MenuAction("Пожаловаться", danger = true) { reportFor = post; menuFor = null }
+            IconMenuAction(if (post.bookmarked) LineIcons.MenuUnbookmark else LineIcons.MenuBookmark, if (post.bookmarked) "Убрать из закладок" else "Сохранить в закладках") { act { vm.bookmark(post) } }
+            IconMenuAction(LineIcons.MenuCopy, "Скопировать ссылку") {
+                act {
+                    clipboard.setText(androidx.compose.ui.text.AnnotatedString(postLink(post.id)))
+                    vm.showNotice("Ссылка скопирована")
+                }
+            }
+            androidx.compose.material3.HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            if (mine) IconMenuAction(LineIcons.MenuRemove, "Удалить", danger = true) { act { removeFor = post } }
+            else IconMenuAction(LineIcons.MenuReport, "Пожаловаться", danger = true) { act { reportFor = post } }
             Spacer(Modifier.navigationBarsPadding().height(12.dp))
         }
     }
@@ -244,9 +263,9 @@ fun PostList(
             state = list,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 88.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            header()
+            // Над записями — отступы между блоками шапки; сами записи лежат на одной подложке без зазоров
+            SpacedItems(this).header()
             when {
                 state.loading -> item { Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
                 state.posts.isEmpty() -> item {
@@ -254,9 +273,16 @@ fun PostList(
                         Text(state.error ?: emptyText, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                else -> items(state.posts, key = { it.id }) { post ->
+                else -> itemsIndexed(state.posts, key = { _, it -> it.id }) { i, post ->
+                    // Скругления только у краёв общей подложки: сверху у первой записи, снизу у последней
+                    val r = 10.dp
+                    val shape = RoundedCornerShape(
+                        topStart = if (i == 0) r else 0.dp, topEnd = if (i == 0) r else 0.dp,
+                        bottomStart = if (i == state.posts.lastIndex) r else 0.dp, bottomEnd = if (i == state.posts.lastIndex) r else 0.dp,
+                    )
                     PostCard(
                         post,
+                        shape = shape,
                         onLike = { vm.like(post) },
                         onComments = { onComments(post) },
                         onRepost = { repostFor = post },
@@ -284,6 +310,17 @@ fun PostList(
     }
 }
 
+/** Цвета действий записи — как на сайте: серые в обеих темах, поставленный лайк красный. */
+private val ActionGray = Color(0xFF8A8A8A)
+private val LikeRed = Color(0xFFE0245E)
+
+/** Ссылка на запись, как «Скопировать ссылку» на сайте. */
+fun postLink(id: Int) = "$SITE_URL/feed?post=$id"
+
+/**
+ * Запись в ленте, как карточка сайта (как во ВКонтакте): автор и ⋯, фото от края до края
+ * (слайдер с точками или сетка), подпись под фото, внизу — действия и время записи.
+ */
 @Composable
 fun PostCard(
     post: FeedPost,
@@ -297,41 +334,43 @@ fun PostCard(
     onVote: (PollModel, List<Int>) -> Unit,
     onRetract: (PollModel) -> Unit,
     onProfile: (Int) -> Unit = {},
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(10.dp),
 ) {
     val open = LocalOpener.current
-    Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            // Шапка: сообщество или автор, время, меню
+    val pad = Modifier.padding(horizontal = 12.dp)
+    Surface(shape = shape, color = MaterialTheme.colorScheme.surfaceContainerLowest) {
+        Column(Modifier.padding(top = 8.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Шапка: сообщество или автор, отметки «закреплено» / «в архиве», круглая ⋯
             val head = post.community ?: post.author
-            Row(
-                Modifier.clickable(enabled = head != null) {
-                    // Запись сообщества — на страницу сообщества, иначе — к автору
-                    if (post.community != null) open.community(post.community.id) else post.author?.let { onProfile(it.id) }
-                },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Avatar(head?.avatar.orEmpty(), 42.dp)
-                Column(Modifier.weight(1f)) {
-                    Text(head?.login ?: "Удалённый пользователь", fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    val sub = buildString {
-                        append(shortTime(post.date))
-                        if (post.community != null && post.author != null) append(" · ${post.author.login}")
-                        if (post.edited) append(" · изменено")
-                        if (post.pinned) append(" · 📌")
-                    }
-                    Text(sub, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(pad, verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable(enabled = head != null) {
+                        // Запись сообщества — на страницу сообщества, иначе — к автору
+                        if (post.community != null) open.community(post.community.id) else post.author?.let { onProfile(it.id) }
+                    },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Avatar(head?.avatar.orEmpty(), 44.dp)
+                    Text(
+                        head?.login ?: "Удалённый пользователь",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
                 }
-                TextButton(onClick = onMenu) { LineIcon(LineIcons.Dots) }
+                val marks = listOfNotNull(if (post.pinned) "📌 Закреплено" else null, if (post.archived) "🗄 В архиве" else null)
+                if (marks.isNotEmpty()) Text(marks.joinToString(" · "), fontSize = 12.sp, color = ActionGray, modifier = Modifier.padding(horizontal = 6.dp))
+                Box(
+                    Modifier.size(34.dp).clip(CircleShape).pressable(onClick = onMenu),
+                    contentAlignment = Alignment.Center,
+                ) { LineIcon(LineIcons.DotsH, 20.dp, tint = ActionGray) }
             }
-            if (post.text.isNotBlank()) ExpandableText(post.text, post.mentions)
-            if (post.images.isNotEmpty()) PostAlbum(post.images, onPhoto)
-            post.videos.forEach { v -> PostVideoTile(v) { onVideo(storageUrl(v.file)) } }
-            post.tracks.forEach { t -> TrackRow(t) { onTrack(t) } }
-            post.poll?.let { PollView(it, onVote = { ids -> onVote(it, ids) }, onRetract = { onRetract(it) }) }
             if (post.articleId != null) {
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                    pad.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                         .clickable { open.article(post.articleId) }.padding(12.dp),
                 ) {
@@ -339,38 +378,65 @@ fun PostCard(
                     Text(post.articleTitle.orEmpty(), fontWeight = FontWeight.SemiBold)
                     if (!post.articleExcerpt.isNullOrBlank()) Text(post.articleExcerpt, fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
+            } else {
+                // Фото — от края до края карточки, без скруглений
+                if (post.images.isNotEmpty()) PostImages(post.images, post.imageLayout, onPhoto)
+                post.videos.forEach { v -> Box(pad) { PostVideoTile(v) { onVideo(storageUrl(v.file)) } } }
             }
-            post.repostOf?.let { r -> RepostCard(r, onPhoto, onVideo, onVote, onRetract) }
+            // Как во ВКонтакте: подпись под фото; нажатие открывает запись
+            if (post.text.isNotBlank() && post.articleId == null) Box(pad.clickable(onClick = onComments)) { ExpandableText(post.text, post.mentions) }
+            if (post.articleId == null) post.tracks.forEach { t -> Box(pad) { TrackRow(t) { onTrack(t) } } }
+            post.poll?.let { Box(pad) { PollView(it, onVote = { ids -> onVote(it, ids) }, onRetract = { onRetract(it) }) } }
+            post.repostOf?.let { r -> Box(pad) { RepostCard(r, onPhoto, onVideo, onVote, onRetract) } }
             if (post.repostDeleted) {
-                Text("Исходная запись удалена", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Исходная запись удалена", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = pad)
             }
-            // Счётчики
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Counter(if (post.liked) LineIcons.HeartFilled else LineIcons.Heart, post.likes, active = post.liked, onClick = onLike)
-                Counter(LineIcons.Comment, post.comments, onClick = onComments)
-                Counter(LineIcons.Share, post.reposts, onClick = onRepost)
+            // Действия: лайк, комментарии, репост; справа — когда опубликовано (нажатие открывает запись)
+            Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                PostAction(if (post.liked) LineIcons.HeartFilled else LineIcons.Heart, post.likes, tint = if (post.liked) LikeRed else ActionGray, onClick = onLike)
+                PostAction(LineIcons.Comment, post.comments, onClick = onComments)
+                PostAction(LineIcons.Share, post.reposts, onClick = onRepost)
                 Spacer(Modifier.weight(1f))
-                if (post.views > 0) {
-                    LineIcon(LineIcons.Views, 18.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(compactCount(post.views), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                Text(
+                    formatAgo(post.date) + if (post.edited) " · изменено" else "",
+                    fontSize = 13.sp,
+                    color = ActionGray,
+                    maxLines = 1,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onComments).padding(horizontal = 6.dp, vertical = 4.dp),
+                )
             }
         }
     }
 }
 
+/** Действие записи: иконка и счётчик серым, без подложки; при нажатии «пружинит». */
 @Composable
-private fun Counter(icon: androidx.compose.ui.graphics.vector.ImageVector, count: Int, active: Boolean = false, onClick: () -> Unit) {
+private fun PostAction(icon: androidx.compose.ui.graphics.vector.ImageVector, count: Int, tint: Color = ActionGray, onClick: () -> Unit) {
     Row(
-        Modifier.clip(RoundedCornerShape(16.dp))
-            .background(if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
-            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp),
+        Modifier.height(34.dp).clip(RoundedCornerShape(17.dp)).pressable(onClick = onClick)
+            .padding(start = 8.dp, end = if (count > 0) 12.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        LineIcon(icon, 20.dp, tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-        if (count > 0) Text(compactCount(count), fontSize = 13.sp)
+        LineIcon(icon, 22.dp, tint = tint)
+        if (count > 0) Text(compactCount(count), fontSize = 14.sp, color = tint)
     }
+}
+
+/**
+ * Над записями списка: каждый блок шапки получает отступ снизу (записи под ней идут без зазоров).
+ * Все варианты items(...) сводятся к items(count, ...), поэтому хватает двух переопределений.
+ */
+private class SpacedItems(private val base: LazyListScope) : LazyListScope by base {
+    override fun item(key: Any?, contentType: Any?, content: @Composable androidx.compose.foundation.lazy.LazyItemScope.() -> Unit) =
+        base.item(key, contentType) { Box(Modifier.padding(bottom = 10.dp)) { content() } }
+
+    override fun items(
+        count: Int,
+        key: ((index: Int) -> Any)?,
+        contentType: (index: Int) -> Any?,
+        itemContent: @Composable androidx.compose.foundation.lazy.LazyItemScope.(index: Int) -> Unit,
+    ) = base.items(count, key, contentType) { i -> Box(Modifier.padding(bottom = 10.dp)) { itemContent(i) } }
 }
 
 /**
@@ -432,43 +498,57 @@ fun linkify(text: String, mentions: Map<String, Int>, color: androidx.compose.ui
         }
     }
 
-/** Фото записи плиткой во всю ширину карточки (раскладка как в сообщениях). */
+/**
+ * Фото записи, как на сайте: slider — по одному со свайпом и точками внизу (высота по первому фото,
+ * от 4:5 до 16:9, за фото — размытая копия), grid — сетка без пустых мест, «+N» после десятого.
+ */
 @Composable
-private fun PostAlbum(images: List<PostImage>, onOpen: (List<String>, Int) -> Unit) {
+fun PostImages(images: List<PostImage>, layout: String, onOpen: (List<String>, Int) -> Unit, modifier: Modifier = Modifier) {
     val full = images.map { imageUrl(it.medium) }
-    val shape = RoundedCornerShape(12.dp)
-    if (images.size == 1) {
-        val a = images[0]
-        val ratio = if (a.width > 0 && a.height > 0) (a.width.toFloat() / a.height).coerceIn(0.7f, 1.8f) else 1.2f
-        AsyncImage(
-            model = full[0],
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxWidth().aspectRatio(ratio).clip(shape)
-                .background(MaterialTheme.colorScheme.surfaceVariant).clickable { onOpen(full, 0) },
-        )
+    val placeholder = MaterialTheme.colorScheme.surfaceVariant
+    if (layout == "grid" && images.size > 1) {
+        val rows = remember(images) { gridRows(images.map { gridRatio(it.width, it.height) }) }
+        val hidden = images.size - GRID_MAX
+        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            rows.forEach { row ->
+                Row(Modifier.fillMaxWidth().aspectRatio(row.aspect), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    row.cells.forEach { cell ->
+                        val more = hidden > 0 && cell.index == GRID_MAX - 1
+                        Box(Modifier.weight(cell.ratio).fillMaxHeight().background(placeholder).clickable { onOpen(full, cell.index) }) {
+                            AsyncImage(full[cell.index], null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                            if (more) {
+                                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
+                                    Text("+$hidden", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         return
     }
-    val spans = images.indices.map { albumSpan(images.size, it) }
-    val rows = mutableListOf<List<Int>>()
-    var current = mutableListOf<Int>()
-    var sum = 0
-    spans.forEachIndexed { i, s ->
-        current.add(i); sum += s
-        if (sum >= 6) { rows.add(current); current = mutableListOf(); sum = 0 }
-    }
-    if (current.isNotEmpty()) rows.add(current)
-    Column(Modifier.fillMaxWidth().clip(shape), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        rows.forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                row.forEach { i ->
-                    AsyncImage(
-                        model = imageUrl(images[i].small.ifBlank { images[i].medium }),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.weight(spans[i].toFloat()).aspectRatio(if (spans[i] == 6) 1.6f else 1f)
-                            .background(MaterialTheme.colorScheme.surfaceVariant).clickable { onOpen(full, i) },
-                    )
+    val first = images[0]
+    val pager = androidx.compose.foundation.pager.rememberPagerState { images.size }
+    Box(modifier.fillMaxWidth().aspectRatio(sliderAspect(first.width, first.height)).background(placeholder)) {
+        androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxSize(), key = { it }) { i ->
+            val img = images[i]
+            Box(Modifier.fillMaxSize().clipToBounds().clickable { onOpen(full, i) }, contentAlignment = Alignment.Center) {
+                // Размытая копия заполняет поля, само фото — целиком
+                AsyncImage(imageUrl(img.small.ifBlank { img.medium }), null, Modifier.fillMaxSize().blur(15.dp), contentScale = ContentScale.Crop)
+                AsyncImage(full[i], null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+            }
+        }
+        if (images.size > 1) {
+            Row(
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp).clip(RoundedCornerShape(10.dp))
+                    .background(Color.Black.copy(alpha = 0.3f)).padding(horizontal = 8.dp, vertical = 5.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                repeat(images.size) { i ->
+                    val active = i == pager.currentPage
+                    Box(Modifier.size(if (active) 7.dp else 6.dp).clip(CircleShape).background(if (active) Color.White else Color.White.copy(alpha = 0.5f)))
                 }
             }
         }
@@ -536,7 +616,7 @@ private fun RepostCard(
                 Text(shortTime(r.date), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (r.text.isNotBlank()) ExpandableText(r.text)
-            if (r.images.isNotEmpty()) PostAlbum(r.images, onPhoto)
+            if (r.images.isNotEmpty()) PostImages(r.images, "slider", onPhoto, Modifier.clip(RoundedCornerShape(10.dp)))
             r.videos.forEach { v -> PostVideoTile(v) { onVideo(storageUrl(v.file)) } }
             r.poll?.let { PollView(it, onVote = { ids -> onVote(it, ids) }, onRetract = { onRetract(it) }) }
         }

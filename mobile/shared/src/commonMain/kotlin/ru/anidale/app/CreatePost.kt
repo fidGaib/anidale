@@ -83,6 +83,8 @@ fun CreatePostScreen(
     val tracks = remember { mutableStateListOf<Track>() }
     val myVideos = remember { mutableStateListOf<Pair<Int, String>>() }
     var uncompressed by remember { mutableStateOf(false) }
+    // Вид картинок, как на сайте: при двух и больше — сетка по умолчанию или слайдер
+    var imageLayout by remember { mutableStateOf("grid") }
     val audio = remember { mutableStateListOf<PickedMedia>() }
     val pickAudio = rememberFilePicker("audio/*") { picked -> audio.addAll(picked.filter { p -> p.mime.startsWith("audio/") && audio.none { it.key == p.key } }) }
     var pickTracks by remember { mutableStateOf(false) }
@@ -115,6 +117,7 @@ fun CreatePostScreen(
                 videoIds = if (myVideos.isEmpty()) Optional.Absent else Optional.present(myVideos.map { it.first }),
                 description = Optional.presentIfNotNull(text.trim().ifBlank { null }),
                 images = if (photos.isEmpty()) Optional.Absent else Optional.present(photos),
+                imageLayout = if (photos.size > 1) Optional.present(imageLayout) else Optional.Absent,
                 videos = if (videos.isEmpty()) Optional.Absent else Optional.present(videos),
                 poll = if (!withPoll) Optional.Absent else Optional.present(
                     PollInput(
@@ -207,6 +210,25 @@ fun CreatePostScreen(
                     LineIcon(LineIcons.Upload, 24.dp, tint = MaterialTheme.colorScheme.primary)
                 }
                 AttachButton(enabled = !busy, active = myVideos.isNotEmpty(), onClick = { pickVideos = true }) { SiteIcon("video", 26.dp, muted = busy) }
+            }
+            if (media.count { !it.isVideo } > 1) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Вид картинок", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    listOf(Triple("grid", "Сетка", LineIcons.Grid), Triple("slider", "Слайдер", LineIcons.Slider)).forEach { (value, label, icon) ->
+                        val active = imageLayout == value
+                        Row(
+                            Modifier.clip(RoundedCornerShape(16.dp))
+                                .background(if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerLowest)
+                                .clickable(enabled = !busy) { imageLayout = value }.padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            val tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            LineIcon(icon, 16.dp, tint = tint)
+                            Text(label, fontSize = 14.sp, color = tint)
+                        }
+                    }
+                }
             }
             if (media.any { !it.isVideo }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

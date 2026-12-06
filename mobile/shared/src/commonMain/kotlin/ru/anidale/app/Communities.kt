@@ -73,6 +73,10 @@ class Opener(
     val create: () -> Unit = {},
     /** Разделы по имени, как в «Сервисах»: settings, bookmarks, edit-profile, services… */
     val route: (String) -> Unit = {},
+    /** Истории: открыть истории человека (если есть) и создать новую. */
+    val stories: StoriesViewModel? = null,
+    val story: (userId: Int) -> Unit = {},
+    val newStory: () -> Unit = {},
 )
 
 val LocalOpener = staticCompositionLocalOf { Opener() }

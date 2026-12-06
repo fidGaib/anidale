@@ -72,6 +72,7 @@ mutation SaveVideo($id: Int!, $saved: Boolean!) {
 query MediaCounts($id: Int!) {
   photosCount(id: $id)
   videosCount(id: $id)
+  animeListCounts(userId: $id) { watching planned completed dropped }
   getUserCommunities(userId: $id, limit: 6) {
     total
     items { ...CommunityCard }

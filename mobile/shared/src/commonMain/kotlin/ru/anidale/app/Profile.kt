@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -39,7 +41,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -86,6 +91,8 @@ data class ProfileInfo(
     val about: String,
     val website: String,
     val deleted: Boolean,
+    /** День рождения, мс; null — не указан или скрыт. */
+    val birthDate: Long? = null,
 )
 
 /** Отношения со мной: FRIEND, SUBSCRIBED (я подписан), SUBSCRIBER (подписан на меня), NONE. */
@@ -120,6 +127,7 @@ class ProfileViewModel(private val userId: Int) : ViewModel() {
                         ProfileInfo(
                             x.id, x.login, x.avatar, x.backgroundImage.orEmpty(), x.status.orEmpty(), x.city.orEmpty(),
                             x.work.orEmpty(), x.education.orEmpty(), x.about.orEmpty(), x.website.orEmpty(), x.isDeleted,
+                            x.birthDate,
                         )
                     },
                     friend = f?.let { FriendInfo(it.status, it.friendsCount, it.subscribersCount, it.subscriptionsCount) },
@@ -140,6 +148,19 @@ class ProfileViewModel(private val userId: Int) : ViewModel() {
                 FriendInfo(it.status, it.friendsCount, it.subscribersCount, it.subscriptionsCount)
             }
             _state.update { it.copy(busy = false, friend = st ?: it.friend, error = if (st == null) "Не получилось" else null) }
+        }
+    }
+
+    /** Удалить фото профиля: вместо него — аватар по умолчанию. */
+    fun removeAvatar() {
+        _state.update { it.copy(busy = true, error = null) }
+        viewModelScope.launch {
+            val r = apollo.mutation(ru.anidale.app.graphql.RemoveAvatarMutation()).execute()
+            val path = r.data?.removeAvatar
+            _state.update { s ->
+                if (path == null) s.copy(busy = false, error = r.errorText() ?: "Не удалось удалить фото")
+                else s.copy(busy = false, info = s.info?.copy(avatar = path))
+            }
         }
     }
 
@@ -224,48 +245,46 @@ fun ProfileScreen(
         )
     }
 
+    // Меню своего аватара (как на сайте): история, открыть, изменить, удалить
+    var avatarMenu by remember { mutableStateOf(false) }
+    var viewAvatar by remember { mutableStateOf(false) }
+    var askRemoveAvatar by remember { mutableStateOf(false) }
+    val storyGroups = opener.stories?.state?.collectAsStateWithLifecycle()?.value?.groups.orEmpty()
+    val storyGroup = storyGroups.firstOrNull { it.userId == userId }
+    val copyLink = {
+        clipboard.setText(androidx.compose.ui.text.AnnotatedString("$SITE_URL/profile/$userId"))
+        scope.launch { snackbar.showSnackbar("Ссылка на профиль скопирована") }
+    }
+    if (viewAvatar) state.info?.avatar?.let { a -> avatarUrl(a)?.let { PhotoViewer(listOf(it), 0) { viewAvatar = false } } }
+    if (askRemoveAvatar) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { askRemoveAvatar = false },
+            title = { Text("Удалить фотографию профиля?") },
+            text = { Text("Вместо неё будет аватар по умолчанию.") },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { askRemoveAvatar = false; vm.removeAvatar() }) { Text("Удалить", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { askRemoveAvatar = false }) { Text("Отмена") } },
+        )
+    }
+    if (avatarMenu) {
+        androidx.compose.material3.ModalBottomSheet(onDismissRequest = { avatarMenu = false }) {
+            fun act(f: () -> Unit) { avatarMenu = false; f() }
+            IconMenuAction(LineIcons.MenuStory, "Новая история") { act(opener.newStory) }
+            if (storyGroup != null) IconMenuAction(LineIcons.MenuWatch, "Смотреть историю") { act { opener.story(userId) } }
+            if (state.info?.avatar?.isNotBlank() == true) IconMenuAction(LineIcons.MenuOpen, "Открыть фото") { act { viewAvatar = true } }
+            IconMenuAction(LineIcons.MenuEdit, "Изменить фото") { act { picking = false; pick() } }
+            // Аватар по умолчанию (/avatars/…) удалять нечего
+            val path = state.info?.avatar.orEmpty()
+            if (path.isNotBlank() && !path.startsWith("/avatars/")) IconMenuAction(LineIcons.MenuRemove, "Удалить фото", danger = true) { act { askRemoveAvatar = true } }
+            androidx.compose.foundation.layout.Spacer(Modifier.navigationBarsPadding().height(12.dp))
+        }
+    }
+
     Scaffold(
         snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 navigationIcon = { if (onBack != null) IconButton(onClick = onBack) { BackArrow() } },
                 title = { Text(state.info?.login ?: "Профиль", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                actions = {
-                    if (mine) {
-                        androidx.compose.foundation.layout.Box {
-                            IconButton(onClick = { ownMenu = true }) { SiteIcon("menu_post", 26.dp) }
-                            OwnProfileMenu(
-                                expanded = ownMenu,
-                                onDismiss = { ownMenu = false },
-                                onRoute = { ownMenu = false; opener.route(it) },
-                                onShare = {
-                                    ownMenu = false
-                                    clipboard.setText(androidx.compose.ui.text.AnnotatedString("$SITE_URL/profile/$userId"))
-                                    scope.launch { snackbar.showSnackbar("Ссылка на профиль скопирована") }
-                                },
-                                onArchive = { ownMenu = false; showArchive = true; archived.refresh() },
-                            )
-                        }
-                    }
-                    if (!mine && access != null) {
-                        androidx.compose.foundation.layout.Box {
-                            IconButton(onClick = { menu = true }) { LineIcon(LineIcons.Dots) }
-                            androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                if (access?.blockedByMe == true) {
-                                    androidx.compose.material3.DropdownMenuItem(text = { Text("Разблокировать") }, onClick = {
-                                        menu = false
-                                        scope.launch {
-                                            apollo.mutation(ru.anidale.app.graphql.UnblockUserMutation(userId)).execute()
-                                            access = apollo.query(ru.anidale.app.graphql.ProfileAccessQuery(userId)).execute().data?.getProfileAccess
-                                        }
-                                    })
-                                } else {
-                                    androidx.compose.material3.DropdownMenuItem(text = { Text("Заблокировать") }, onClick = { menu = false; askBlock = true })
-                                }
-                            }
-                        }
-                    }
-                },
             )
         },
     ) { padding ->
@@ -303,27 +322,93 @@ fun ProfileScreen(
                         mine = mine,
                         busy = state.busy,
                         error = state.error,
+                        story = storyGroup?.let { if (it.allSeen) StoryRing.Seen else StoryRing.New } ?: StoryRing.None,
                         onSubscribe = vm::toggleSubscribe,
                         onMessage = { onMessage(Peer(info.id, info.login, info.avatar)) },
                         onPeople = { tab -> onPeople(userId, tab) },
-                        onChangeAvatar = { picking = false; pick() },
-                        onChangeCover = { picking = true; pick() },
+                        // Свой аватар — меню; чужой — история, если есть, иначе фото
+                        onAvatar = {
+                            when {
+                                mine -> avatarMenu = true
+                                storyGroup != null -> opener.story(userId)
+                                else -> viewAvatar = true
+                            }
+                        },
+                        onStatus = { opener.route("edit-profile") },
+                        coverActions = {
+                            // На обложке, как на сайте: карандаш (своя страница) и ⋯
+                            if (mine) CoverButton(LineIcons.MenuEdit) { opener.route("edit-profile") }
+                            Box {
+                                CoverButton(LineIcons.DotsH) { if (mine) ownMenu = true else menu = true }
+                                if (mine) {
+                                    OwnProfileMenu(
+                                        expanded = ownMenu,
+                                        onDismiss = { ownMenu = false },
+                                        onRoute = { ownMenu = false; opener.route(it) },
+                                        onCover = { ownMenu = false; picking = true; pick() },
+                                        onShare = { ownMenu = false; copyLink() },
+                                        onArchive = { ownMenu = false; showArchive = true; archived.refresh() },
+                                    )
+                                } else {
+                                    androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                        if (access?.canMessage != false && access?.blockedByMe != true) {
+                                            androidx.compose.material3.DropdownMenuItem(text = { Text("Написать сообщение") }, onClick = { menu = false; onMessage(Peer(info.id, info.login, info.avatar)) })
+                                        }
+                                        androidx.compose.material3.DropdownMenuItem(text = { Text("Скопировать ссылку") }, onClick = { menu = false; copyLink() })
+                                        if (access?.blockedByMe == true) {
+                                            androidx.compose.material3.DropdownMenuItem(text = { Text("Разблокировать") }, onClick = {
+                                                menu = false
+                                                scope.launch {
+                                                    apollo.mutation(ru.anidale.app.graphql.UnblockUserMutation(userId)).execute()
+                                                    access = apollo.query(ru.anidale.app.graphql.ProfileAccessQuery(userId)).execute().data?.getProfileAccess
+                                                }
+                                            })
+                                        } else if (access != null) {
+                                            androidx.compose.material3.DropdownMenuItem(
+                                                text = { Text("Заблокировать", color = MaterialTheme.colorScheme.error) },
+                                                onClick = { menu = false; askBlock = true },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        },
                     )
                 }
             }
             if (state.info != null) {
-                item(key = "extras") {
-                    ProfileExtras(userId, mine, showArchive, onNewArticle) {
-                        showArchive = it
-                        if (it) archived.refresh()
+                item(key = "media") { MediaPreview(userId, mine) }
+                if (showArchive) {
+                    item(key = "archive") {
+                        androidx.compose.material3.FilterChip(selected = true, onClick = { showArchive = false }, label = { Text("Архив записей · закрыть") })
                     }
                 }
+                item(key = "communities") { ProfileCommunities(userId) }
             }
         }
         // Своя страница: плавающая «Создать» — прячется при прокрутке вниз, возвращается при прокрутке вверх
         if (mine && state.info != null) CreateFab(fab.visible, Modifier.align(Alignment.BottomCenter), onClick = opener.create)
         }
     }
+}
+
+/** Поднять блок на by (аватар заходит на обложку) и не оставлять под ним пустоту, как оставил бы offset. */
+private fun Modifier.pullUp(by: androidx.compose.ui.unit.Dp) = layout { measurable, constraints ->
+    val p = measurable.measure(constraints)
+    val d = by.roundToPx()
+    layout(p.width, (p.height - d).coerceAtLeast(0)) { p.place(0, -d) }
+}
+
+/** Обводка аватара: есть непросмотренная история — цветная, просмотренная — серая. */
+enum class StoryRing { None, New, Seen }
+
+/** Круглая кнопка на обложке: тёмное стекло и белая иконка — читается на любой картинке. */
+@Composable
+private fun CoverButton(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    Box(
+        Modifier.size(38.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)).pressable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { LineIcon(icon, 22.dp, tint = Color.White) }
 }
 
 @Composable
@@ -333,51 +418,48 @@ private fun ProfileHeader(
     mine: Boolean,
     busy: Boolean,
     error: String?,
+    story: StoryRing,
     onSubscribe: () -> Unit,
     onMessage: () -> Unit,
     onPeople: (Int) -> Unit,
-    onChangeAvatar: () -> Unit,
-    onChangeCover: () -> Unit,
+    onAvatar: () -> Unit,
+    onStatus: () -> Unit,
+    coverActions: @Composable () -> Unit,
 ) {
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, tonalElevation = 1.dp) {
         Column {
-            // Обложка: своя картинка или градиент в цветах сайта
+            // Обложка: своя картинка или градиент в цветах сайта; справа сверху — кнопки
             Box(
-                Modifier.fillMaxWidth().aspectRatio(2.6f)
-                    .background(Brush.linearGradient(listOf(Color(0xFF8F3A2C), Color(0xFFB2452F), Color(0xFFE7925A)))),
+                Modifier.fillMaxWidth().aspectRatio(2.2f)
+                    .background(Brush.linearGradient(listOf(Color(0xFF6D3B1E), Color(0xFFA52A2A), Color(0xFFD98B4A)))),
             ) {
                 coverUrl(info.cover)?.let {
                     AsyncImage(model = it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 }
-                if (mine) {
-                    Text(
-                        "Изменить обложку",
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).clip(RoundedCornerShape(12.dp))
-                            .background(Color.Black.copy(alpha = 0.45f)).clickable(enabled = !busy, onClick = onChangeCover)
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                    )
-                }
+                Row(Modifier.align(Alignment.TopEnd).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { coverActions() }
             }
-            Column(Modifier.padding(horizontal = 16.dp).offset(y = (-36).dp)) {
-                Box(
-                    Modifier.size(88.dp).clip(CircleShape).border(3.dp, MaterialTheme.colorScheme.surface, CircleShape)
-                        .clickable(enabled = mine && !busy, onClick = onChangeAvatar),
-                ) {
-                    Avatar(info.avatar, 88.dp)
-                    if (busy) CircularProgressIndicator(Modifier.align(Alignment.Center).size(28.dp))
+            Column(Modifier.padding(horizontal = 16.dp).pullUp(48.dp)) {
+                val ring = when (story) {
+                    StoryRing.New -> Brush.linearGradient(listOf(Color(0xFFF58529), Color(0xFFDD2A7B), Color(0xFF8134AF)))
+                    StoryRing.Seen -> androidx.compose.ui.graphics.SolidColor(Color(0xFFB0B0B0))
+                    StoryRing.None -> androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.surfaceContainerLowest)
                 }
-                Text(info.login, fontWeight = FontWeight.Bold, fontSize = 22.sp, modifier = Modifier.padding(top = 8.dp))
-                if (info.status.isNotBlank()) Text(info.status, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                val details = listOfNotNull(
-                    info.city.takeIf { it.isNotBlank() }?.let { "📍 $it" },
-                    info.work.takeIf { it.isNotBlank() }?.let { "💼 $it" },
-                    info.education.takeIf { it.isNotBlank() }?.let { "🎓 $it" },
-                    info.website.takeIf { it.isNotBlank() }?.let { "🔗 $it" },
-                )
-                if (details.isNotEmpty()) Text(details.joinToString("   "), fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
-                if (info.about.isNotBlank()) Text(info.about, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+                Box(
+                    Modifier.size(104.dp).clip(CircleShape).border(4.dp, ring, CircleShape).padding(if (story == StoryRing.None) 0.dp else 3.dp)
+                        .clip(CircleShape).border(if (story == StoryRing.None) 4.dp else 0.dp, MaterialTheme.colorScheme.surfaceContainerLowest, CircleShape)
+                        .clickable(enabled = !busy, onClick = onAvatar),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Avatar(info.avatar, 104.dp)
+                    if (busy) CircularProgressIndicator(Modifier.size(28.dp))
+                }
+                Text(info.login, fontWeight = FontWeight.Bold, fontSize = 24.sp, modifier = Modifier.padding(top = 8.dp))
+                // Статус: свой пустой — ссылка «Добавить статус», чужой пустой — «Без статуса»
+                when {
+                    info.status.isNotBlank() -> Text(info.status, color = MaterialTheme.colorScheme.primary, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+                    mine -> Text("Добавить статус", color = MaterialTheme.colorScheme.primary, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp).clickable(onClick = onStatus))
+                    else -> Text("Без статуса", fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp).alpha(0.5f))
+                }
                 friend?.let { f ->
                     Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                         CountItem(f.friends, "друзья") { onPeople(0) }
@@ -388,22 +470,78 @@ private fun ProfileHeader(
                 if (!mine && !info.deleted) {
                     Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         val st = friend?.status
-                        val subscribed = st == "FRIEND" || st == "SUBSCRIBED"
                         val label = when (st) {
-                            "FRIEND" -> "У вас в друзьях"
-                            "SUBSCRIBED" -> "Вы подписаны"
-                            "SUBSCRIBER" -> "Добавить в друзья"
+                            "FRIEND" -> "Удалить из друзей"
+                            "SUBSCRIBED" -> "Отписаться"
                             else -> "Подписаться"
                         }
-                        if (subscribed) OutlinedButton(onClick = onSubscribe, enabled = !busy) { Text(label) }
-                        else Button(onClick = onSubscribe, enabled = !busy) { Text(label) }
-                        OutlinedButton(onClick = onMessage) { Text("Написать") }
+                        // Кнопки как на сайте: светлая подложка цвета сайта, текст акцентом
+                        SoftButton("Написать сообщение", enabled = true, onClick = onMessage)
+                        SoftButton(label, enabled = !busy, onClick = onSubscribe)
                     }
                     if (friend?.status == "SUBSCRIBER") {
                         Text("Подписан(а) на вас", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
                     }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)) }
+            }
+            // «Подробнее» — стрелка по центру карточки, по нажатию — сведения о человеке
+            ProfileDetails(
+                buildDetails(birthLabel(info.birthDate), info.city, info.work, info.education, info.website, info.about),
+                mine,
+                onEdit = onStatus,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SoftButton(text: String, enabled: Boolean, onClick: () -> Unit) {
+    val accent = MaterialTheme.colorScheme.primary
+    Text(
+        text,
+        color = accent,
+        fontSize = 14.sp,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 1,
+        modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(accent.copy(alpha = 0.12f))
+            .pressable(enabled = enabled, onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp),
+    )
+}
+
+/** Раскрывающийся блок подробной информации: стрелка по центру, строки «подпись — значение». */
+@Composable
+private fun ProfileDetails(rows: List<DetailRow>, mine: Boolean, onEdit: () -> Unit, modifier: Modifier = Modifier) {
+    if (rows.isEmpty() && !mine) return
+    var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    Column(modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(36.dp).clip(CircleShape).pressable { open = !open }, contentAlignment = Alignment.Center) {
+                LineIcon(LineIcons.ChevronDown, 24.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.rotate(if (open) 180f else 0f))
+            }
+        }
+        if (open) {
+            rows.forEach { row ->
+                Row(Modifier.padding(vertical = 4.dp)) {
+                    Text(row.label, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(130.dp))
+                    Text(
+                        row.value,
+                        fontSize = 14.sp,
+                        color = if (row.link != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f).clickable(enabled = row.link != null) { row.link?.let(uri::openUri) },
+                    )
+                }
+            }
+            if (rows.isEmpty()) Text("Вы ещё ничего не рассказали о себе.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (mine) {
+                Text(
+                    if (rows.isEmpty()) "Заполнить профиль" else "Изменить",
+                    color = MaterialTheme.colorScheme.primary,
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(top = 6.dp).clickable(onClick = onEdit),
+                )
             }
         }
     }
@@ -474,30 +612,171 @@ fun PeopleScreen(userId: Int, startTab: Int, onBack: () -> Unit, onProfile: (Int
 }
 
 
-/** Под шапкой профиля: фото, видео, аниме, сообщества и (на своей странице) архив записей. */
-@androidx.compose.runtime.Composable
-private fun ProfileExtras(userId: Int, mine: Boolean, archive: Boolean, onNewArticle: () -> Unit, onArchive: (Boolean) -> Unit) {
+/** Что лежит в блоке над стеной (как media-preview на сайте). */
+private data class MediaPreviewData(
+    val photos: List<ru.anidale.app.graphql.fragment.PhotoFields> = emptyList(),
+    val videos: List<ru.anidale.app.graphql.fragment.UserVideoFields> = emptyList(),
+    val anime: List<ru.anidale.app.graphql.fragment.AnimeCard> = emptyList(),
+    val tracks: List<Track> = emptyList(),
+    val photosCount: Int = 0,
+    val videosCount: Int = 0,
+    val animeCount: Int = 0,
+)
+
+/**
+ * Блок над стеной, как на сайте (и во ВКонтакте): вкладки «Музыка», «Фото N», «Видео N», «Аниме N».
+ * В каждой — несколько последних элементов (или «пока нет») и «Показать всё».
+ */
+@Composable
+private fun MediaPreview(userId: Int, mine: Boolean) {
+    val open = LocalOpener.current
+    var data by remember(userId) { mutableStateOf<MediaPreviewData?>(null) }
+    var chosen by androidx.compose.runtime.saveable.rememberSaveable(userId) { mutableStateOf<String?>(null) }
+    var photo by remember { mutableStateOf<Int?>(null) }
+    var video by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(userId) {
+        val counts = apollo.query(ru.anidale.app.graphql.MediaCountsQuery(userId)).execute().data
+        val photos = apollo.query(ru.anidale.app.graphql.PhotosQuery(userId, Optional.present(6), Optional.present(0))).execute().data?.getPhotos?.map { it.photoFields }.orEmpty()
+        val videos = apollo.query(ru.anidale.app.graphql.VideosQuery(userId, Optional.present(4), Optional.present(0))).execute().data?.getVideos?.map { it.userVideoFields }.orEmpty()
+        val anime = apollo.query(ru.anidale.app.graphql.AnimeListQuery(userId, Optional.Absent, Optional.present(6), Optional.present(0))).execute().data?.animeList?.map { it.release.animeCard }.orEmpty()
+        val tracks = apollo.query(ru.anidale.app.graphql.MyMusicQuery(userId, 4, 1)).execute().data?.getMusic
+            ?.map { m -> m.trackFields.let { Track(it.id ?: 0, it.title.orEmpty(), it.artist.orEmpty(), it.file.orEmpty()) } }.orEmpty()
+        val a = counts?.animeListCounts
+        data = MediaPreviewData(
+            photos, videos, anime, tracks,
+            photosCount = counts?.photosCount ?: photos.size,
+            videosCount = counts?.videosCount ?: videos.size,
+            animeCount = a?.let { it.watching + it.planned + it.completed + it.dropped } ?: anime.size,
+        )
+    }
+    val d = data ?: MediaPreviewData()
+    photo?.let { start -> PhotoViewer(d.photos.map { imageUrl(it.high.ifBlank { it.medium }) }, start) { photo = null } }
+    video?.let { VideoViewer(it) { video = null } }
+    // Открыта выбранная вкладка; по умолчанию — первая, где что-то есть (как pickPreviewTab на сайте)
+    val tab = chosen?.takeIf { it != "music" || d.tracks.isNotEmpty() } ?: when {
+        d.tracks.isNotEmpty() -> "music"
+        d.photos.isNotEmpty() -> "photos"
+        d.videos.isNotEmpty() -> "videos"
+        d.anime.isNotEmpty() -> "anime"
+        else -> "photos"
+    }
+    val tabs = listOfNotNull(
+        if (d.tracks.isNotEmpty()) Triple("music", "Музыка", 0) else null,
+        Triple("photos", "Фото", d.photosCount),
+        Triple("videos", "Видео", d.videosCount),
+        Triple("anime", "Аниме", d.animeCount),
+    )
+    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                tabs.forEach { (id, title, count) ->
+                    val active = id == tab
+                    Column(Modifier.clickable { chosen = id }, horizontalAlignment = Alignment.CenterHorizontally) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(title, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal, color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (count > 0) Text(compactCount(count), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Box(Modifier.padding(top = 4.dp).height(2.dp).width(28.dp).background(if (active) MaterialTheme.colorScheme.primary else Color.Transparent))
+                    }
+                }
+            }
+            val empty = when (tab) {
+                "music" -> d.tracks.isEmpty()
+                "photos" -> d.photos.isEmpty()
+                "videos" -> d.videos.isEmpty()
+                else -> d.anime.isEmpty()
+            }
+            when {
+                data == null -> Box(Modifier.fillMaxWidth().height(80.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(24.dp)) }
+                empty -> Text(
+                    when (tab) { "music" -> "Пока нет музыки"; "photos" -> "Пока нет фото"; "videos" -> "Пока нет видео"; else -> "Списки аниме пока пусты" },
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 14.sp,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+                tab == "music" -> Column {
+                    d.tracks.forEachIndexed { i, t ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { MusicPlayer.play(d.tracks, i) }.padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            TrackCover(t, 40.dp)
+                            Column(Modifier.weight(1f)) {
+                                Text(t.title.ifBlank { "Без названия" }, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
+                                if (t.artist.isNotBlank()) Text(t.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+                tab == "photos" -> MediaGrid(d.photos.size, 3, 1f) { i, m ->
+                    val p = d.photos[i]
+                    AsyncImage(imageUrl(p.small.ifBlank { p.medium }), null, m.clickable { photo = i }, contentScale = ContentScale.Crop)
+                }
+                tab == "videos" -> MediaGrid(d.videos.size, 2, 16f / 9f) { i, m ->
+                    val v = d.videos[i]
+                    Box(m.background(Brush.linearGradient(listOf(Color(0xFF2A1414), Color(0xFF111111)))).clickable { video = storageUrl(v.file) }) {
+                        LineIcon(LineIcons.Play, 22.dp, tint = Color.White, modifier = Modifier.align(Alignment.Center))
+                        Text(v.title.ifBlank { "Видео" }, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.BottomStart).padding(6.dp))
+                    }
+                }
+                else -> MediaGrid(d.anime.size, 3, 2f / 3f) { i, m ->
+                    val c = d.anime[i]
+                    Box(m.clickable { open.route("release:${c.id}") }) { Poster(c.poster, c.title, Modifier.fillMaxSize()) }
+                }
+            }
+            // Чужую музыку целиком приложение пока не показывает — для неё кнопки нет
+            if (tab != "music" || mine) Text(
+                "Показать всё",
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))
+                    .clickable {
+                        when (tab) {
+                            "music" -> open.route("music")
+                            "photos" -> open.photos(userId)
+                            "videos" -> open.videos(userId)
+                            else -> open.animeLists(userId)
+                        }
+                    }.padding(vertical = 10.dp),
+            )
+        }
+    }
+}
+
+/** Плитки по columns в ряд с соотношением сторон aspect. */
+@Composable
+private fun MediaGrid(count: Int, columns: Int, aspect: Float, cell: @Composable (Int, Modifier) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        (0 until count).chunked(columns).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                row.forEach { i -> Box(Modifier.weight(1f)) { cell(i, Modifier.fillMaxWidth().aspectRatio(aspect).clip(RoundedCornerShape(8.dp))) } }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+/** Сообщества человека — строкой под блоком медиа. */
+@Composable
+private fun ProfileCommunities(userId: Int) {
     val open = LocalOpener.current
     var counts by remember { mutableStateOf<ru.anidale.app.graphql.MediaCountsQuery.Data?>(null) }
-    androidx.compose.runtime.LaunchedEffect(userId) { counts = apollo.query(ru.anidale.app.graphql.MediaCountsQuery(userId)).execute().data }
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            androidx.compose.material3.AssistChip(onClick = { open.photos(userId) }, label = { Text("Фото" + (counts?.photosCount?.takeIf { it > 0 }?.let { " · $it" } ?: "")) })
-            androidx.compose.material3.AssistChip(onClick = { open.videos(userId) }, label = { Text("Видео" + (counts?.videosCount?.takeIf { it > 0 }?.let { " · $it" } ?: "")) })
-            androidx.compose.material3.AssistChip(onClick = { open.animeLists(userId) }, label = { Text("Аниме") })
-            if (mine) androidx.compose.material3.AssistChip(onClick = onNewArticle, label = { Text("Статья") })
-            if (mine) androidx.compose.material3.FilterChip(selected = archive, onClick = { onArchive(!archive) }, label = { Text("Архив") })
-        }
-        val c = counts?.getUserCommunities
-        if (c != null && c.total > 0) {
-            Text("Сообщества · ${c.total}", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
-            Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                c.items.forEach { item ->
-                    val card = item.communityCard
-                    Column(Modifier.width(72.dp).clickable { open.community(card.id) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                        Avatar(card.avatar, 56.dp)
-                        Text(card.name, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+    LaunchedEffect(userId) { counts = apollo.query(ru.anidale.app.graphql.MediaCountsQuery(userId)).execute().data }
+    val c = counts?.getUserCommunities ?: return
+    if (c.total == 0) return
+    Column(Modifier.fillMaxWidth()) {
+        Text("Сообщества · ${c.total}", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 2.dp, bottom = 4.dp))
+        Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            c.items.forEach { item ->
+                val card = item.communityCard
+                Column(Modifier.width(72.dp).clickable { open.community(card.id) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Avatar(card.avatar, 56.dp)
+                    Text(card.name, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -506,7 +785,7 @@ private fun ProfileExtras(userId: Int, mine: Boolean, archive: Boolean, onNewArt
 
 /** Меню ⋯ своей страницы, как во ВКонтакте: тёмная карточка со скруглением и иконками сайта. */
 @Composable
-private fun OwnProfileMenu(expanded: Boolean, onDismiss: () -> Unit, onRoute: (String) -> Unit, onShare: () -> Unit, onArchive: () -> Unit) {
+private fun OwnProfileMenu(expanded: Boolean, onDismiss: () -> Unit, onRoute: (String) -> Unit, onCover: () -> Unit, onShare: () -> Unit, onArchive: () -> Unit) {
     val c = MaterialTheme.colorScheme
     androidx.compose.material3.DropdownMenu(
         expanded = expanded,
@@ -523,6 +802,7 @@ private fun OwnProfileMenu(expanded: Boolean, onDismiss: () -> Unit, onRoute: (S
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 4.dp),
         )
         item("Редактировать профиль", "edit") { onRoute("edit-profile") }
+        item("Изменить обложку", "add_photo", onCover)
         item("Настройки", "settings") { onRoute("settings") }
         item("Поделиться профилем", "share", onShare)
         androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 4.dp, horizontal = 16.dp), color = c.outlineVariant)

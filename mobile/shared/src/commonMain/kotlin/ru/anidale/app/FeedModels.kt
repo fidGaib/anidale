@@ -70,6 +70,8 @@ data class FeedPost(
     val archived: Boolean = false,
     /** Упоминания в тексте: логин в нижнем регистре → id человека (ссылкой становятся только они). */
     val mentions: Map<String, Int> = emptyMap(),
+    /** Вид картинок, как выбрал автор: slider — по одной со свайпом, grid — сеткой. */
+    val imageLayout: String = "slider",
 )
 
 fun OwnerFields.toPeer() = Peer(id ?: 0, login ?: "", avatar ?: "")
@@ -125,6 +127,7 @@ fun PostFields.toModel() = FeedPost(
     repostDeleted = repostDeleted == true,
     archived = archived == true,
     mentions = mentions.associate { it.login.lowercase() to (it.user.id ?: 0) },
+    imageLayout = if (imageLayout == "grid") "grid" else "slider",
 )
 
 data class CommentModel(

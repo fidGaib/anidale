@@ -121,10 +121,12 @@ private fun ScoreBadge(score: Double, modifier: Modifier = Modifier) {
 
 /** Картинка с заглушкой-буквой, пока постера нет. */
 @Composable
-private fun Poster(path: String?, title: String, modifier: Modifier, width: Int = 480) {
+internal fun Poster(path: String?, title: String, modifier: Modifier, width: Int = 480) {
     Box(modifier.clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
         val url = animeImage(path, width)
-        if (url != null) AsyncImage(url, title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        // Внешний постер (Shikimori, AniList) может не загрузиться — тогда, как на сайте, заглушка с буквой
+        var failed by remember(url) { mutableStateOf(false) }
+        if (url != null && !failed) AsyncImage(url, title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, onError = { failed = true })
         else Text(title.take(1).uppercase(), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

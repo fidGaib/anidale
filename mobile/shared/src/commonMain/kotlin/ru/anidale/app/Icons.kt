@@ -6,6 +6,8 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.composed
@@ -25,6 +27,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
@@ -104,6 +107,39 @@ object LineIcons {
     val Pin = icon("pin", false, 1.8f, "M9 4h6l-1 6 3 3H7l3-3z", "M12 13v7")
     val Star = icon("star", false, 1.6f, "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z")
     val StarFilled = icon("star-filled", true, 1.6f, "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z")
+    val DotsH = icon("dots-h", true, 1.8f, circle(5f, 12f, 1.8f), circle(12f, 12f, 1.8f), circle(19f, 12f, 1.8f))
+
+    // Меню записи (features/post-viewer/post-menu.tsx) и меню аватара (widgets/profile/avatar-menu.tsx)
+    val MenuEdit = icon("m-edit", false, 1.8f, "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z")
+    val MenuPin = icon("m-pin", false, 1.8f, "M12 17v5M9 10.8V4h6v6.8l2.5 3.2h-11Z")
+    val MenuUnpin = icon("m-unpin", false, 1.8f, "M12 17v5M9 4h6v6.8l2.5 3.2h-11L9 10.8ZM3 3l18 18")
+    val MenuArchive = icon("m-archive", false, 1.8f, "M3 4h18v4H3zM5 8v12h14V8M10 12h4")
+    val MenuUnarchive = icon("m-unarchive", false, 1.8f, "M3 4h18v4H3zM5 8v12h14V8M12 18v-6M9.5 14.5 12 12l2.5 2.5")
+    val MenuBookmark = icon("m-bookmark", false, 1.8f, "M6 3h12v18l-6-4-6 4Z")
+    val MenuUnbookmark = icon("m-unbookmark", false, 1.8f, "M6 3h12v18l-6-4-6 4ZM3 3l18 18")
+    val MenuCopy = icon("m-copy", false, 1.8f, "M9 9h11v11H9zM5 15H4V4h11v1")
+    val MenuReport = icon("m-report", false, 1.8f, "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 7v6M12 16.5v.01")
+    val MenuRemove = icon("m-remove", false, 1.8f, "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3")
+    val MenuStory = icon("m-story", false, 1.8f, "M12 3a9 9 0 1 0 9 9M16 3.5a9 9 0 0 1 4.5 4.5M12 8v8M8 12h8")
+    val MenuWatch = icon("m-watch", false, 1.8f, "M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM10 8.5v7l6-3.5Z")
+    val MenuOpen = icon("m-open", false, 1.8f, "M12 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM5.5 19a6.5 6.5 0 0 1 13 0M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Z")
+    val ChevronDown = icon("chevron-down", false, 2f, "m6 9 6 6 6-6")
+    val Grid = icon("grid", false, 2f, rect(3f, 3f, 18f, 8f, 1.5f), rect(3f, 13f, 8f, 8f, 1.5f), rect(13f, 13f, 8f, 8f, 1.5f))
+    val Slider = icon("slider", false, 2f, rect(5f, 4f, 14f, 13f, 1.5f), "M9 21h.01M12 21h.01M15 21h.01")
+}
+
+/** Пункт меню с контурной иконкой, как на сайте; danger — красный (пожаловаться, удалить). */
+@Composable
+fun IconMenuAction(icon: ImageVector, title: String, danger: Boolean = false, enabled: Boolean = true, action: () -> Unit) {
+    val color = if (danger) androidx.compose.material3.MaterialTheme.colorScheme.error else androidx.compose.material3.MaterialTheme.colorScheme.onSurface
+    androidx.compose.foundation.layout.Row(
+        Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = action).padding(horizontal = 22.dp, vertical = 13.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp),
+    ) {
+        LineIcon(icon, 22.dp, tint = color)
+        androidx.compose.material3.Text(title, fontSize = 16.sp, color = color)
+    }
 }
 
 /** Линейная иконка цветом текста (или tint). */
