@@ -27,6 +27,6 @@ export const LEGAL = {
  * Пустая ссылка не выводится.
  */
 export const SOCIAL = {
-  vk: '',
+  vk: 'https://vk.ru/anidale',
   telegram: '',
 }
