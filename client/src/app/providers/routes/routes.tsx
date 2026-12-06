@@ -5,6 +5,7 @@ const Friends = lazy(() => import('@/pages/friends'))
 const Profile = lazy(() => import('@/pages/profile'))
 const Signin = lazy(() => import('@/pages/auth/signin/'))
 const Signout = lazy(() => import('@/pages/auth/signout'))
+const SetPassword = lazy(() => import('@/pages/auth/set-password'))
 const Registration = lazy(() => import('@/pages/auth/signup/'))
 const VerifyEmail = lazy(() => import('@/pages/auth/verify-email'))
 const TelegramCallback = lazy(() => import('@/pages/auth/telegram'))
@@ -33,6 +34,7 @@ export const privateRoutes = [
   { path: '/feed', element: Feed },
   { path: '/profile/:id', element: Profile },
   { path: '/signout', element: Signout },
+  { path: '/set-password', element: SetPassword },
   { path: '/friends', element: Friends },
   { path: '/settings', element: Settings },
   { path: '/music', element: Music },

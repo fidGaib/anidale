@@ -2,10 +2,11 @@ import { useQuery } from '@apollo/client'
 import { lazy, useEffect } from 'react'
 import { Route, Routes } from 'react-router-dom'
 
+import { useRefreshStore } from '@/entities/session'
 import NotFound from '@/pages/not-found'
 import { REFRESH } from '@/shared/graphql/documents/auth'
 
-import { useRefreshStore } from '@/entities/session'
+import { PasswordGate } from './password-gate'
 import { privateRoutes, publicRoutes } from './routes'
 
 const Signin = lazy(() => import('@/pages/auth/signin'))
@@ -29,24 +30,26 @@ const AppRouter = () => {
     if (data?.refresh?.id) setRefreshData(data?.refresh)
   }
   return (
-    <Routes>
-      {refreshData.id ? (
-        <>
-          {privateRoutes.map((route) => (
-            <Route key={route.path} element={<route.element />} path={route.path} />
-          ))}
-          <Route element={<Feed />} path='/' />
-        </>
-      ) : (
-        <>
-          {publicRoutes.map((route) => (
-            <Route key={route.path} element={<route.element />} path={route.path} />
-          ))}
-          <Route element={<Signin />} path='/' />
-        </>
-      )}
-      <Route element={<NotFound />} path='*' />
-    </Routes>
+    <PasswordGate loggedIn={Boolean(refreshData.id)}>
+      <Routes>
+        {refreshData.id ? (
+          <>
+            {privateRoutes.map((route) => (
+              <Route key={route.path} element={<route.element />} path={route.path} />
+            ))}
+            <Route element={<Feed />} path='/' />
+          </>
+        ) : (
+          <>
+            {publicRoutes.map((route) => (
+              <Route key={route.path} element={<route.element />} path={route.path} />
+            ))}
+            <Route element={<Signin />} path='/' />
+          </>
+        )}
+        <Route element={<NotFound />} path='*' />
+      </Routes>
+    </PasswordGate>
   )
 }
 export default AppRouter

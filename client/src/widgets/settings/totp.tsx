@@ -12,7 +12,6 @@ import {
 import { Btn } from '@/shared/ui/btn'
 import { FormError } from '@/shared/ui/notice'
 
-import { useHasPassword } from './linked'
 import { EditorActions, SettingRow } from './row'
 import cl from './ui.module.css'
 
@@ -149,7 +148,6 @@ const EnableForm = ({ onCancel, onDone }: { onCancel: () => void; onDone: (codes
 }
 
 const DisableForm = ({ onCancel, onDone }: { onCancel: () => void; onDone: () => void }) => {
-  const { hasPassword } = useHasPassword()
   const [pass, setPass] = useState('')
   const [code, setCode] = useState('')
   const [disable, { loading, error }] = useMutation(TOTP_DISABLE)
@@ -163,24 +161,21 @@ const DisableForm = ({ onCancel, onDone }: { onCancel: () => void; onDone: () =>
   }
   return (
     <div className={cl.stack}>
-      {hasPassword && (
-        <label className={cl.labeled}>
-          Пароль
-          <input className={cl.control} type='password' value={pass} onChange={(e) => setPass(e.target.value)} />
-        </label>
-      )}
+      <label className={cl.labeled}>
+        Пароль
+        <input className={cl.control} type='password' value={pass} onChange={(e) => setPass(e.target.value)} />
+      </label>
       <label className={cl.labeled}>
         Код из приложения или код восстановления
         <input className={cl.control} autoComplete='one-time-code' value={code} onChange={(e) => setCode(e.target.value)} />
       </label>
       <FormError>{error?.message}</FormError>
-      <EditorActions onSave={save} onCancel={onCancel} saveLabel='Выключить' disabled={(hasPassword && !pass) || !code.trim()} loading={loading} />
+      <EditorActions onSave={save} onCancel={onCancel} saveLabel='Выключить' disabled={!pass || !code.trim()} loading={loading} />
     </div>
   )
 }
 
 const NewCodesForm = ({ onCancel, onDone }: { onCancel: () => void; onDone: (codes: string[]) => void }) => {
-  const { hasPassword } = useHasPassword()
   const [pass, setPass] = useState('')
   const [regenerate, { loading, error }] = useMutation(TOTP_RECOVERY_CODES)
   const save = async () => {
@@ -194,14 +189,12 @@ const NewCodesForm = ({ onCancel, onDone }: { onCancel: () => void; onDone: (cod
   return (
     <div className={cl.stack}>
       <span>Старые коды восстановления перестанут работать.</span>
-      {hasPassword && (
-        <label className={cl.labeled}>
-          Пароль
-          <input className={cl.control} type='password' value={pass} onChange={(e) => setPass(e.target.value)} />
-        </label>
-      )}
+      <label className={cl.labeled}>
+        Пароль
+        <input className={cl.control} type='password' value={pass} onChange={(e) => setPass(e.target.value)} />
+      </label>
       <FormError>{error?.message}</FormError>
-      <EditorActions onSave={save} onCancel={onCancel} saveLabel='Получить новые коды' disabled={hasPassword && !pass} loading={loading} />
+      <EditorActions onSave={save} onCancel={onCancel} saveLabel='Получить новые коды' disabled={!pass} loading={loading} />
     </div>
   )
 }

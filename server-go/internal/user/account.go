@@ -2,7 +2,6 @@ package user
 
 import (
 	"context"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -102,10 +101,10 @@ const DeletionGrace = 7 * 24 * time.Hour
 // DeletedLogin — имя, под которым удалённый пользователь виден в чужих диалогах и комментариях.
 const DeletedLogin = "Удалённый пользователь"
 
-// DeleteConfirmWord — подтверждение удаления аккаунта без пароля (вход только через соцсеть).
-const DeleteConfirmWord = "удалить"
+// errNoPassword — у аккаунта из соцсети ещё нет пароля, а действие требует его.
+var errNoPassword = apperr.New("Сначала задайте пароль в настройках безопасности")
 
-// DeleteAccount — заявка на удаление своего аккаунта (с паролем; без пароля — словом DeleteConfirmWord). Все сеансы завершаются,
+// DeleteAccount — заявка на удаление своего аккаунта (только с паролем). Все сеансы завершаются,
 // страница сразу скрыта; через DeletionGrace данные стираются (PurgeDue). Возвращает время удаления.
 func (s *Service) DeleteAccount(ctx context.Context, pass string) (time.Time, error) {
 	sess, err := s.Current(ctx)
@@ -121,13 +120,12 @@ func (s *Service) DeleteAccount(ctx context.Context, pass string) (time.Time, er
 		return time.Time{}, err
 	}
 	if stored == "" {
-		// Аккаунт из соцсети без пароля: подтверждение — слово «удалить»
-		if !strings.EqualFold(strings.TrimSpace(pass), DeleteConfirmWord) {
-			return time.Time{}, apperr.New("Введите слово «" + DeleteConfirmWord + "»")
-		}
-	} else if pass == "" {
+		return time.Time{}, errNoPassword
+	}
+	if pass == "" {
 		return time.Time{}, apperr.New("Введите пароль")
-	} else if !s.pw.Verify(pass, stored) {
+	}
+	if !s.pw.Verify(pass, stored) {
 		return time.Time{}, apperr.New("Пароль указан неверно")
 	}
 	now := time.Now().UTC()

@@ -8,7 +8,6 @@ import { toTimestamp } from '@/shared/lib/time'
 import { Btn } from '@/shared/ui/btn'
 import { FormError } from '@/shared/ui/notice'
 
-import { useHasPassword } from './linked'
 import { SectionCard, SettingRow } from './row'
 import { formatActivity, formatDeletionDay, formatMoment, sessionTitle } from './sessions-format'
 import cl from './sessions.module.css'
@@ -137,9 +136,8 @@ export const SessionsCard = () => {
   )
 }
 
-/** «Удаление аккаунта»: предупреждение, пароль (без пароля — слово «удалить») и 7 дней на передумать. */
+/** «Удаление аккаунта»: предупреждение, пароль и 7 дней на передумать. */
 export const DeleteAccountCard = () => {
-  const { hasPassword } = useHasPassword()
   const [open, setOpen] = useState(false)
   const [pass, setPass] = useState('')
   const [deleteAccount, { loading, error }] = useMutation(DELETE_ACCOUNT)
@@ -206,19 +204,19 @@ export const DeleteAccountCard = () => {
             </ul>
           </div>
           <label className={base.labeled}>
-            {hasPassword ? 'Пароль от аккаунта' : 'Для подтверждения введите слово «удалить»'}
+            Пароль от аккаунта
             <input
               className={base.control}
-              type={hasPassword ? 'password' : 'text'}
+              type='password'
               autoFocus
               value={pass}
               onChange={(e) => setPass(e.target.value)}
-              autoComplete={hasPassword ? 'current-password' : 'off'}
+              autoComplete='current-password'
             />
           </label>
           <FormError>{error?.message}</FormError>
           <div className={base.editorActions}>
-            <Btn variant='danger' onClick={submit} disabled={(hasPassword ? !pass : pass.trim().toLowerCase() !== 'удалить') || loading}>
+            <Btn variant='danger' onClick={submit} disabled={!pass || loading}>
               {loading ? 'Удаление…' : 'Удалить аккаунт'}
             </Btn>
             <Btn

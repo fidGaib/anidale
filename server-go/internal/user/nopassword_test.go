@@ -6,7 +6,7 @@ import (
 	"anidale/internal/testenv"
 )
 
-// Аккаунт из соцсети без пароля: первый пароль задаётся без текущего, удаление — словом «удалить».
+// Аккаунт из соцсети без пароля: удалить нельзя, пока не задан пароль; первый пароль задаётся без текущего.
 func TestAccountWithoutPassword(t *testing.T) {
 	s, _ := newService(t)
 	id, email := registered(t, s)
@@ -15,7 +15,7 @@ func TestAccountWithoutPassword(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := s.DeleteAccount(at(t, pc), ""); message(err) != "Введите слово «удалить»" {
+	if _, err := s.DeleteAccount(at(t, pc), "удалить"); message(err) != "Сначала задайте пароль в настройках безопасности" {
 		t.Errorf("удаление без подтверждения: %v", err)
 	}
 	ctx, _ := device(t, uaChrome, "93.184.216.34", pc)
@@ -31,16 +31,5 @@ func TestAccountWithoutPassword(t *testing.T) {
 	_ = auth
 	if _, err := s.ChangePassword(ctx, "", strongPass, strongPass); err == nil {
 		t.Error("пароль сменён без текущего")
-	}
-
-	// Ещё один аккаунт без пароля удаляется словом
-	id2, email2 := registered(t, s)
-	pc2 := signIn(t, s, email2, uaChrome, "93.184.216.34")
-	if _, err := testenv.DB(t).Exec(t.Context(), `UPDATE "User" SET pass = '' WHERE id = $1`, id2); err != nil {
-		t.Fatal(err)
-	}
-	dctx, _ := device(t, uaChrome, "93.184.216.34", pc2)
-	if _, err := s.DeleteAccount(dctx, " Удалить "); err != nil {
-		t.Fatalf("удаление словом: %v", err)
 	}
 }
