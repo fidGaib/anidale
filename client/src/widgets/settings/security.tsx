@@ -11,7 +11,7 @@ import { PasswordMeter } from '@/shared/ui/password-meter'
 import { ExportDataRow } from './export-data'
 import { EditorActions, SectionCard, SettingRow } from './row'
 import { DeleteAccountCard, SessionsCard } from './sessions'
-import { LinkedAccountsRows } from './linked'
+import { LinkedAccountsRows, useHasPassword } from './linked'
 import { TotpRow } from './totp'
 import sessions from './sessions.module.css'
 import cl from './ui.module.css'
@@ -20,19 +20,23 @@ import cl from './ui.module.css'
 export const SecuritySection = () => {
   const [editing, setEditing] = useState(false)
   const [done, setDone] = useState(false)
+  const { hasPassword, refetch } = useHasPassword()
   return (
     <div className={sessions.cards}>
       <SectionCard title='Безопасность' note='Пароль и вход в аккаунт.'>
         <SettingRow
           label='Пароль'
-          value='••••••••'
+          value={hasPassword ? '••••••••' : 'Не задан'}
           hint={
             done ? (
-              <span className={cl.success}>Пароль изменён. Остальные сессии завершены.</span>
-            ) : (
+              <span className={cl.success}>Пароль сохранён. Остальные сессии завершены.</span>
+            ) : hasPassword ? (
               'При смене пароля все остальные сессии завершатся, текущая останется.'
+            ) : (
+              'Вы входите через соцсеть. Задайте пароль, чтобы входить и по почте.'
             )
           }
+          editLabel={hasPassword ? 'Изменить' : 'Задать'}
           open={editing}
           onEdit={() => {
             setDone(false)
@@ -40,10 +44,12 @@ export const SecuritySection = () => {
           }}
         >
           <PasswordForm
+            hasPassword={hasPassword}
             onCancel={() => setEditing(false)}
             onDone={() => {
               setEditing(false)
               setDone(true)
+              void refetch()
             }}
           />
         </SettingRow>
@@ -65,13 +71,22 @@ export const SecuritySection = () => {
   )
 }
 
-const PasswordForm = ({ onCancel, onDone }: { onCancel: () => void; onDone: () => void }) => {
+const PasswordForm = ({
+  hasPassword,
+  onCancel,
+  onDone,
+}: {
+  /** false — первый пароль у аккаунта из соцсети: текущего нет */
+  hasPassword: boolean
+  onCancel: () => void
+  onDone: () => void
+}) => {
   const me = useRefreshStore((state) => state.refreshData)
   const [oldPass, setOldPass] = useState('')
   const [pass, setPass] = useState('')
   const [pass2, setPass2] = useState('')
   const [changePassword, { loading, error }] = useMutation(CHANGE_PASSWORD)
-  const canSubmit = Boolean(oldPass) && isPasswordReady(pass, [me.login, me.email]) && pass2 === pass
+  const canSubmit = (!hasPassword || Boolean(oldPass)) && isPasswordReady(pass, [me.login, me.email]) && pass2 === pass
 
   const save = async () => {
     try {
@@ -84,22 +99,25 @@ const PasswordForm = ({ onCancel, onDone }: { onCancel: () => void; onDone: () =
 
   return (
     <div className={cl.stack}>
-      <label className={cl.labeled}>
-        Текущий пароль
-        <input
-          className={cl.control}
-          type='password'
-          autoFocus
-          value={oldPass}
-          onChange={(e) => setOldPass(e.target.value)}
-          autoComplete='current-password'
-        />
-      </label>
+      {hasPassword && (
+        <label className={cl.labeled}>
+          Текущий пароль
+          <input
+            className={cl.control}
+            type='password'
+            autoFocus
+            value={oldPass}
+            onChange={(e) => setOldPass(e.target.value)}
+            autoComplete='current-password'
+          />
+        </label>
+      )}
       <label className={cl.labeled}>
         Новый пароль
         <input
           className={cl.control}
           type='password'
+          autoFocus={!hasPassword}
           value={pass}
           onChange={(e) => setPass(e.target.value)}
           autoComplete='new-password'
@@ -120,7 +138,7 @@ const PasswordForm = ({ onCancel, onDone }: { onCancel: () => void; onDone: () =
       <EditorActions
         onSave={save}
         onCancel={onCancel}
-        saveLabel='Сменить пароль'
+        saveLabel={hasPassword ? 'Сменить пароль' : 'Задать пароль'}
         disabled={!canSubmit}
         loading={loading}
       />

@@ -282,7 +282,7 @@ func (s *Service) RegenerateRecoveryCodes(ctx context.Context, pass string) ([]s
 	return codes, err
 }
 
-// checkPassword — верный ли пароль у пользователя id (с лимитом попыток).
+// checkPassword — верный ли пароль у пользователя id (с лимитом попыток); без пароля — пропускает.
 func (s *Service) checkPassword(ctx context.Context, id int, pass string) error {
 	if err := s.limiter.Throttle(ctx, "password", ratelimit.Login, id); err != nil {
 		return err
@@ -290,6 +290,10 @@ func (s *Service) checkPassword(ctx context.Context, id int, pass string) error 
 	var hash string
 	if err := s.db.QueryRow(ctx, `SELECT pass FROM "User" WHERE id = $1`, id).Scan(&hash); err != nil {
 		return err
+	}
+	// Аккаунт из соцсети без пароля: проверять нечего, хватает сеанса (и кода 2FA, где он нужен)
+	if hash == "" {
+		return nil
 	}
 	if !s.pw.Verify(pass, hash) {
 		return apperr.New("Неверный пароль")

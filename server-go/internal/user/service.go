@@ -738,7 +738,8 @@ func (s *Service) ResetPassword(ctx context.Context, token, pass, pass2 string) 
 	return err == nil, err
 }
 
-// ChangePassword — смена пароля из настроек: остальные устройства выходят, текущее получает новую сессию.
+// ChangePassword — смена пароля из настроек (или первый пароль у аккаунта из соцсети, тогда oldPass не нужен):
+// остальные устройства выходят, текущее получает новую сессию.
 func (s *Service) ChangePassword(ctx context.Context, oldPass, pass, pass2 string) (bool, error) {
 	sess, err := s.Current(ctx)
 	if err != nil {
@@ -747,17 +748,19 @@ func (s *Service) ChangePassword(ctx context.Context, oldPass, pass, pass2 strin
 	if err := s.limiter.Throttle(ctx, "passwordChange", ratelimit.PasswordChange, sess.ID); err != nil {
 		return false, err
 	}
-	if oldPass == "" || pass == "" || pass2 == "" {
+	stored, err := s.q.PasswordHash(ctx, sess.ID)
+	if err != nil {
+		return false, err
+	}
+	// Аккаунт из соцсети без пароля: пароль задаётся впервые, текущего нет
+	hasPassword := stored != ""
+	if (hasPassword && oldPass == "") || pass == "" || pass2 == "" {
 		return false, apperr.New("У вас пустые поля")
 	}
 	if pass != pass2 {
 		return false, apperr.New("Пароли не совпадают")
 	}
-	stored, err := s.q.PasswordHash(ctx, sess.ID)
-	if err != nil {
-		return false, err
-	}
-	if !s.pw.Verify(oldPass, stored) {
+	if hasPassword && !s.pw.Verify(oldPass, stored) {
 		return false, apperr.New("Текущий пароль указан неверно")
 	}
 	if s.pw.Verify(pass, stored) {

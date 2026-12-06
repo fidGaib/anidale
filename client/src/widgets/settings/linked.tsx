@@ -79,3 +79,9 @@ export const LinkedAccountsRows = () => {
     </>
   )
 }
+
+/** Есть ли у аккаунта пароль: аккаунт из ВКонтакте или Telegram может быть без него. Пока неизвестно — считаем, что есть. */
+export const useHasPassword = () => {
+  const { data, refetch } = useQuery(LOGIN_METHODS, { fetchPolicy: 'cache-and-network' })
+  return { hasPassword: data?.loginMethods.hasPassword ?? true, refetch }
+}
