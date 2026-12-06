@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom'
 import { ThemeProvider } from 'styled-components'
 
 import { BottomNav } from '@/features/header/bottom-nav'
+import { ScrollTopButton } from '@/features/header/scroll-top-button'
 import { CreateSheet } from '@/features/header/create-sheet'
 import { MessagesBridge } from '@/features/messages/bridge'
 import { useMusicStore } from '@/features/music/module'
@@ -65,6 +66,7 @@ import { useDarkModeStore } from '@/shared/lib/theme'
 import { darkTheme, lightTheme } from '../themes'
 import { client } from '@/shared/api/apollo-client'
 import { ErrorBoundary } from './error-boundary'
+import { ScrollToTop } from './scroll-to-top'
 import { SocketProvider } from './socket-context'
 
 export const withRouter = (Component: () => React.ReactElement) =>
@@ -76,6 +78,7 @@ export const withRouter = (Component: () => React.ReactElement) =>
         <ErrorBoundary>
           <SocketProvider>
             <BrowserRouter>
+              <ScrollToTop />
               <ThemeProvider theme={theme === 'light' ? lightTheme : darkTheme}>
                 <GlobalStyles />
                 <Header />
@@ -90,6 +93,7 @@ export const withRouter = (Component: () => React.ReactElement) =>
                   </Suspense>
                 )}
                 <BottomNav />
+                <ScrollTopButton />
                 <CreateSheet />
                 <MessagesBridge />
                 <NotificationsBridge />

@@ -1,0 +1,54 @@
+/* «Наверх»: справа от нижнего меню, на одной высоте с ним */
+.button.button {
+  position: fixed;
+  left: calc(50% + min(230px, 50vw - 12px) + 12px);
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  padding: 0;
+  border: 1px solid rgba(128, 128, 128, 0.22);
+  border-radius: 50%;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.18);
+  color: var(--color-text-main);
+  cursor: pointer;
+  backdrop-filter: blur(14px);
+  transition:
+    transform 0.25s ease,
+    opacity 0.2s ease,
+    filter 0.15s ease;
+}
+
+.button:hover {
+  filter: brightness(1.08);
+}
+
+.button:active {
+  transform: scale(0.94);
+}
+
+.button[data-hidden] {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(30px);
+}
+
+/* Узкий экран: рядом с меню места нет — справа над ним (выше кнопки «Создать») */
+@media (max-width: 640px) {
+  .button.button {
+    left: auto;
+    right: 12px;
+    bottom: calc(140px + env(safe-area-inset-bottom));
+    width: 48px;
+    height: 48px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button {
+    transition: none;
+  }
+}
