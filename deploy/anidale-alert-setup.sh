@@ -33,7 +33,7 @@ EOF
 done
 [ -n "$chat" ] || { echo "Сообщение боту не пришло за минуту. Напишите @$bot и запустите скрипт ещё раз."; exit 1; }
 
-install -d -m 700 /etc/anidale
+install -d -m 750 -o root -g anidale /etc/anidale  # приложение читает отсюда fcm.json
 umask 077
 printf 'TELEGRAM_BOT_TOKEN=%s\nTELEGRAM_CHAT_ID=%s\n' "$token" "$chat" > "$env"
 chmod 600 "$env"

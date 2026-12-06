@@ -175,7 +175,8 @@ services() {
   install -m 755 "$APP/deploy/anidale-health.sh" /usr/local/bin/anidale-health.sh
   install -m 755 "$APP/deploy/anidale-alert-setup.sh" /usr/local/bin/anidale-alert-setup
   cp "$APP/deploy/anidale-alert@.service" "$APP/deploy/anidale-health.service" "$APP/deploy/anidale-health.timer" /etc/systemd/system/
-  install -d -m 700 /etc/anidale
+  # 750 root:anidale: приложение читает отсюда fcm.json; alert.env сам по себе закрыт (600, root)
+  install -d -m 750 -o root -g anidale /etc/anidale
   systemctl daemon-reload
   systemctl enable --now anidale-health.timer
 }
