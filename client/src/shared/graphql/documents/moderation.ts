@@ -21,6 +21,7 @@ export const MODERATION_REPORTS = graphql(`
       reportsCount
       lastReportAt
       authorBanned
+      aiNote
     }
   }
 `)

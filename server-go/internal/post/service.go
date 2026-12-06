@@ -545,7 +545,7 @@ func (s *Service) Report(ctx context.Context, id int, reason string) (bool, erro
 	if a.Owner == sess.ID {
 		return false, apperr.New("Нельзя пожаловаться на свой пост")
 	}
-	err = s.q.UpsertReport(ctx, postdb.UpsertReportParams{UserId: sess.ID, PostId: id, Reason: reason})
+	err = s.q.UpsertReport(ctx, postdb.UpsertReportParams{UserId: &sess.ID, PostId: id, Reason: reason})
 	return err == nil, err
 }
 

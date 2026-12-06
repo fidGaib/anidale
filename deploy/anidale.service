@@ -17,6 +17,8 @@ User=anidale
 Group=anidale
 WorkingDirectory=/srv/anidale/server-go
 EnvironmentFile=/srv/anidale/server-go/.env
+# Ключи внешних сервисов (GigaChat, бот администратора) — anidale-keys-setup; файла может не быть
+EnvironmentFile=-/etc/anidale/app.env
 Environment=APP_ENV=production
 Environment=STORAGE_DIR=/srv/anidale/storage
 ExecStart=/srv/anidale/server-go/bin/anidale

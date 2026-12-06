@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"anidale/graph"
+	"anidale/internal/aimod"
 	"anidale/internal/anime"
 	"anidale/internal/article"
 	"anidale/internal/clientlog"
@@ -34,6 +35,7 @@ import (
 	"anidale/internal/photo"
 	"anidale/internal/platform/db"
 	"anidale/internal/platform/filehash"
+	"anidale/internal/platform/gigachat"
 	"anidale/internal/platform/httpx"
 	"anidale/internal/platform/mail"
 	"anidale/internal/platform/media"
@@ -41,6 +43,7 @@ import (
 	"anidale/internal/platform/redisx"
 	"anidale/internal/platform/seal"
 	"anidale/internal/platform/storage"
+	"anidale/internal/platform/telegram"
 	"anidale/internal/poll"
 	"anidale/internal/post"
 	"anidale/internal/privacy"
@@ -159,6 +162,19 @@ func run() error {
 	// Нарезка в HLS (лестница качеств AV1) — только с TRANSCODE=on: без неё оригиналы сразу уходят в бакет
 	transcoder.SetPassthrough(os.Getenv("TRANSCODE") != "on")
 	go transcoder.Run(ctx)
+	// ИИ (GigaChat): без ключа — выключен, очередь ИИ-проверок просто очищается
+	ai, err := gigachat.New(cfg.GigaChat)
+	if err != nil {
+		log.Warn("GigaChat выключен", "err", err)
+		ai = nil
+	}
+	var classifier aimod.Classifier
+	if ai.Enabled() {
+		classifier = aimod.NewGigaChat(ai)
+		log.Info("ИИ-модерация включена")
+	}
+	adminBot := telegram.New(cfg.TelegramBotToken, cfg.TelegramChatID)
+	go aimod.New(pool, classifier, adminBot, cfg.ClientURL, log).Run(ctx)
 	communities := community.NewAccess(pool)
 	// События в реальном времени: между процессами — через Redis
 	hub := realtime.NewHub(rdb, log)

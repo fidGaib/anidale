@@ -1142,6 +1142,7 @@ export const REPORTED_POSTS = graphql(`
   query REPORTED_POSTS($limit: Int, $offset: Int) {
     reportedPosts(limit: $limit, offset: $offset) {
       reportsCount
+      aiNote
       lastReportAt
       reasons {
         reason

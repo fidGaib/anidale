@@ -10,6 +10,13 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AiCheck struct {
+	TargetType string
+	TargetId   int
+	QueuedAt   time.Time
+	Attempts   int
+}
+
 type AnimeEpisode struct {
 	ID           int
 	ReleaseId    int
@@ -424,10 +431,12 @@ type PostReport struct {
 	ID         int
 	Reason     string
 	Date       time.Time
-	UserId     int
+	UserId     *int
 	PostId     int
 	ResolvedAt *time.Time
 	Resolution string
+	Source     string
+	Note       string
 }
 
 type PostTag struct {
@@ -461,12 +470,14 @@ type Report struct {
 	TargetType string
 	TargetId   int
 	AuthorId   *int
-	UserId     int
+	UserId     *int
 	Reason     string
 	Excerpt    string
 	Date       time.Time
 	ResolvedAt *time.Time
 	Resolution *string
+	Source     string
+	Note       string
 }
 
 type SavedPhoto struct {

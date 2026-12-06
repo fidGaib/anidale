@@ -119,6 +119,8 @@ type ReportedPost {
   reasons: [PostReportReason!]!
   reportsCount: Int!
   lastReportAt: Date!
+  "Объяснение ИИ-модерации, если среди жалоб есть жалоба ИИ"
+  aiNote: String!
 }
 
 extend type Query {

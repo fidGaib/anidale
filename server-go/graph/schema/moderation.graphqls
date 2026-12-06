@@ -20,6 +20,8 @@ type ModerationTarget {
   reportsCount: Int!
   lastReportAt: Date!
   authorBanned: Boolean!
+  "Объяснение ИИ-модерации, если жалобу создал ИИ; пусто — только люди"
+  aiNote: String!
 }
 
 "Заблокированный пользователь"

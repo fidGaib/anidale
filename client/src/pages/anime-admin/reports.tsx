@@ -58,7 +58,7 @@ const PostReports = ({ onBan }: { onBan: (u: BanTarget) => void }) => {
       {loading && items.length === 0 && <Empty>Загружаем жалобы…</Empty>}
       {!loading && items.length === 0 && <Empty>Открытых жалоб нет</Empty>}
       <div className={cl.rows}>
-        {items.map(({ post, reasons, reportsCount, lastReportAt }) => {
+        {items.map(({ post, reasons, reportsCount, lastReportAt, aiNote }) => {
           const image = post.images?.[0]
           const author = post.community ? post.community.name : post.user?.login
           return (
@@ -77,6 +77,7 @@ const PostReports = ({ onBan }: { onBan: (u: BanTarget) => void }) => {
                   {reportsCount} жалоб(ы), последняя {formatDateTime(toTimestamp(lastReportAt))}:{' '}
                   {reasonsText(reasons)}
                 </small>
+                {aiNote && <small className={cl.aiNote}>ИИ: {aiNote}</small>}
                 <Link className={cl.reportLink} to={`/feed?post=${post.id}`}>
                   Открыть пост
                 </Link>
@@ -98,7 +99,7 @@ const PostReports = ({ onBan }: { onBan: (u: BanTarget) => void }) => {
           )
         })}
       </div>
-      <p className={cl.hint}>«Оставить» закрывает жалобы на пост; новые жалобы на него появятся здесь снова.</p>
+      <p className={cl.hint}>Жалобы с пометкой «ИИ» создала проверка GigaChat — решение всё равно за вами. «Оставить» закрывает жалобы на пост; новые жалобы на него появятся здесь снова.</p>
     </section>
   )
 }
@@ -149,6 +150,7 @@ const OtherReports = ({ onBan }: { onBan: (u: BanTarget) => void }) => {
                   {t.reportsCount} жалоб(ы), последняя {formatDateTime(toTimestamp(t.lastReportAt))}:{' '}
                   {reasonsText(t.reasons)}
                 </small>
+                {t.aiNote && <small className={cl.aiNote}>ИИ: {t.aiNote}</small>}
                 {link && (
                   <Link className={cl.reportLink} to={link}>
                     {t.type === 'community' ? 'Открыть сообщество' : 'Открыть профиль'}

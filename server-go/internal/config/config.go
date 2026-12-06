@@ -4,6 +4,7 @@
 package config
 
 import (
+	"anidale/internal/platform/gigachat"
 	platformstorage "anidale/internal/platform/storage"
 	"fmt"
 	"net/url"
@@ -65,6 +66,12 @@ type Config struct {
 	// FCMCredentials — путь к файлу сервисного аккаунта Firebase (JSON) для push-уведомлений
 	// в приложение. Пусто — push выключен.
 	FCMCredentials string
+
+	// GigaChat — ключ авторизации GigaChat (Сбер) для ИИ-модерации и «Похожего». Пусто — выключено.
+	GigaChat gigachat.Config
+	// TelegramBotToken и TelegramChatID — бот уведомлений администратору (тот же, что о сбоях).
+	TelegramBotToken string
+	TelegramChatID   string
 }
 
 type SMTP struct {
@@ -140,6 +147,14 @@ func Load() (*Config, error) {
 		// Закрытый бакет для вложений сообщений (зашифрованных)
 		PrivateBucket: env("S3_PRIVATE_BUCKET", ""),
 	}
+	cfg.GigaChat = gigachat.Config{
+		AuthKey: os.Getenv("GIGACHAT_AUTH_KEY"),
+		Scope:   env("GIGACHAT_SCOPE", ""),
+		CAFile:  env("GIGACHAT_CA_FILE", ""),
+		Model:   env("GIGACHAT_MODEL", ""),
+	}
+	cfg.TelegramBotToken = os.Getenv("TELEGRAM_BOT_TOKEN")
+	cfg.TelegramChatID = env("TELEGRAM_CHAT_ID", "")
 	cfg.MessageKey = os.Getenv("MESSAGE_KEY")
 	for _, k := range strings.Split(os.Getenv("MESSAGE_KEYS_OLD"), ",") {
 		if k = strings.TrimSpace(k); k != "" {

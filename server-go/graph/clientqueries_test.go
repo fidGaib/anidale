@@ -26,6 +26,7 @@ import (
 	"anidale/internal/community"
 	"anidale/internal/friend"
 	"anidale/internal/message"
+	"anidale/internal/moderation"
 	"anidale/internal/music"
 	"anidale/internal/photo"
 	"anidale/internal/platform/filehash"
@@ -128,6 +129,7 @@ func newApp(t *testing.T) *app {
 		Stories:  story.NewService(pool, d.Users, d.Access, d.Hub, d.Files, images, d.Limiter, log),
 		Polls:    polls,
 	}
+	r.Moderation = moderation.New(pool, d.Users, posts, animeService, messages, d.Limiter, log)
 	h := httpx.WithRequest(false, false)(NewHandler(r, false, log))
 	return &app{t: t, handler: h, log: logs, r: r,
 		schema: generated.NewExecutableSchema(generated.Config{Resolvers: r}).Schema()}

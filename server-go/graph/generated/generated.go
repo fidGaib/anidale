@@ -384,6 +384,7 @@ type ComplexityRoot struct {
 	}
 
 	ModerationTarget struct {
+		AINote       func(childComplexity int) int
 		AuthorBanned func(childComplexity int) int
 		AuthorID     func(childComplexity int) int
 		AuthorLogin  func(childComplexity int) int
@@ -752,6 +753,7 @@ type ComplexityRoot struct {
 	}
 
 	ReportedPost struct {
+		AINote       func(childComplexity int) int
 		LastReportAt func(childComplexity int) int
 		Post         func(childComplexity int) int
 		Reasons      func(childComplexity int) int
@@ -2487,6 +2489,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.ModerationReason.Reason(childComplexity), true
 
+	case "ModerationTarget.aiNote":
+		if e.ComplexityRoot.ModerationTarget.AINote == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ModerationTarget.AINote(childComplexity), true
 	case "ModerationTarget.authorBanned":
 		if e.ComplexityRoot.ModerationTarget.AuthorBanned == nil {
 			break
@@ -5208,6 +5216,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.ReplyPreview.Text(childComplexity), true
 
+	case "ReportedPost.aiNote":
+		if e.ComplexityRoot.ReportedPost.AINote == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ReportedPost.AINote(childComplexity), true
 	case "ReportedPost.lastReportAt":
 		if e.ComplexityRoot.ReportedPost.LastReportAt == nil {
 			break
@@ -6653,6 +6667,8 @@ type ModerationTarget {
   reportsCount: Int!
   lastReportAt: Date!
   authorBanned: Boolean!
+  "Объяснение ИИ-модерации, если жалобу создал ИИ; пусто — только люди"
+  aiNote: String!
 }
 
 "Заблокированный пользователь"
@@ -6986,6 +7002,8 @@ type ReportedPost {
   reasons: [PostReportReason!]!
   reportsCount: Int!
   lastReportAt: Date!
+  "Объяснение ИИ-модерации, если среди жалоб есть жалоба ИИ"
+  aiNote: String!
 }
 
 extend type Query {
@@ -8004,6 +8022,8 @@ func (ec *executionContext) childFields_ModerationTarget(ctx context.Context, fi
 		return ec.fieldContext_ModerationTarget_lastReportAt(ctx, field)
 	case "authorBanned":
 		return ec.fieldContext_ModerationTarget_authorBanned(ctx, field)
+	case "aiNote":
+		return ec.fieldContext_ModerationTarget_aiNote(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type ModerationTarget", field.Name)
 }
@@ -8346,6 +8366,8 @@ func (ec *executionContext) childFields_ReportedPost(ctx context.Context, field 
 		return ec.fieldContext_ReportedPost_reportsCount(ctx, field)
 	case "lastReportAt":
 		return ec.fieldContext_ReportedPost_lastReportAt(ctx, field)
+	case "aiNote":
+		return ec.fieldContext_ReportedPost_aiNote(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type ReportedPost", field.Name)
 }
@@ -18218,6 +18240,29 @@ func (ec *executionContext) _ModerationTarget_authorBanned(ctx context.Context, 
 }
 func (ec *executionContext) fieldContext_ModerationTarget_authorBanned(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("ModerationTarget", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _ModerationTarget_aiNote(ctx context.Context, field graphql.CollectedField, obj *moderation.Target) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ModerationTarget_aiNote(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AINote, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ModerationTarget_aiNote(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ModerationTarget", field, false, false, "String")
 }
 
 func (ec *executionContext) _Music_id(ctx context.Context, field graphql.CollectedField, obj *content.Music) (ret graphql.Marshaler) {
@@ -29048,6 +29093,29 @@ func (ec *executionContext) fieldContext_ReportedPost_lastReportAt(_ context.Con
 	return graphql.NewScalarFieldContext("ReportedPost", field, false, false, "Date")
 }
 
+func (ec *executionContext) _ReportedPost_aiNote(ctx context.Context, field graphql.CollectedField, obj *post.ReportedPost) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ReportedPost_aiNote(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AINote, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ReportedPost_aiNote(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ReportedPost", field, false, false, "String")
+}
+
 func (ec *executionContext) _RepostSource_id(ctx context.Context, field graphql.CollectedField, obj *post.RepostSource) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -35849,6 +35917,11 @@ func (ec *executionContext) _ModerationTarget(ctx context.Context, sel ast.Selec
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "aiNote":
+			out.Values[i] = ec._ModerationTarget_aiNote(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -38228,6 +38301,11 @@ func (ec *executionContext) _ReportedPost(ctx context.Context, sel ast.Selection
 			}
 		case "lastReportAt":
 			out.Values[i] = ec._ReportedPost_lastReportAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "aiNote":
+			out.Values[i] = ec._ReportedPost_aiNote(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}

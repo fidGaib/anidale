@@ -1819,7 +1819,7 @@ ON CONFLICT ("userId", "postId") DO UPDATE SET reason = EXCLUDED.reason
 `
 
 type UpsertReportParams struct {
-	UserId int
+	UserId *int
 	PostId int
 	Reason string
 }

@@ -24,6 +24,8 @@ type ReportedPost struct {
 	Reasons      []ReportCount
 	ReportsCount int
 	LastReportAt time.Time
+	// AINote — объяснение ИИ-модерации, если пост отметил ИИ
+	AINote string
 }
 
 func (s *Service) requireAdmin(ctx context.Context) (int, error) {
@@ -93,13 +95,31 @@ func (s *Service) ReportedPosts(ctx context.Context, limit, offset int) ([]Repor
 		reasons[id] = append(reasons[id], rc)
 	}
 	reasonRows.Close()
+	notes := map[int]string{}
+	noteRows, err := s.db.Query(ctx, `
+		SELECT DISTINCT ON ("postId") "postId", note FROM "PostReport"
+		WHERE "resolvedAt" IS NULL AND source = 'ai' AND "postId" = ANY($1)
+		ORDER BY "postId", date DESC`, ids)
+	if err != nil {
+		return nil, err
+	}
+	for noteRows.Next() {
+		var id int
+		var note string
+		if err := noteRows.Scan(&id, &note); err != nil {
+			noteRows.Close()
+			return nil, err
+		}
+		notes[id] = note
+	}
+	noteRows.Close()
 	list := make([]ReportedPost, 0, len(heads))
 	for _, h := range heads {
 		p := byID[h.id]
 		if p == nil {
 			continue
 		}
-		list = append(list, ReportedPost{Post: p, Reasons: reasons[h.id], ReportsCount: h.count, LastReportAt: h.last})
+		list = append(list, ReportedPost{Post: p, Reasons: reasons[h.id], ReportsCount: h.count, LastReportAt: h.last, AINote: notes[h.id]})
 	}
 	return list, nil
 }

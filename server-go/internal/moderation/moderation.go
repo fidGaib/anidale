@@ -153,6 +153,8 @@ type Target struct {
 	LastReportAt time.Time
 	// AuthorBanned — автор уже заблокирован
 	AuthorBanned bool
+	// AINote — объяснение ИИ-модерации (жалоба от ИИ)
+	AINote string
 }
 
 func (s *Service) requireAdmin(ctx context.Context) error {
@@ -175,7 +177,8 @@ func (s *Service) Reports(ctx context.Context, limit, offset int) ([]Target, err
 		SELECT r."targetType", r."targetId", COALESCE(max(r."authorId"), 0), COALESCE(max(u.login), ''),
 		       (array_agg(r.excerpt ORDER BY r.date DESC))[1], count(*)::int, max(r.date),
 		       COALESCE(bool_or(u."bannedAt" IS NOT NULL AND (u."bannedUntil" IS NULL OR u."bannedUntil" > (now() AT TIME ZONE 'utc'))), false),
-		       array_agg(r.reason)
+		       array_agg(r.reason),
+		       COALESCE((array_agg(r.note) FILTER (WHERE r.source = 'ai'))[1], '')
 		FROM "Report" r LEFT JOIN "User" u ON u.id = r."authorId"
 		WHERE r."resolvedAt" IS NULL
 		GROUP BY r."targetType", r."targetId"
@@ -188,7 +191,7 @@ func (s *Service) Reports(ctx context.Context, limit, offset int) ([]Target, err
 		var t Target
 		var reasons []string
 		if err := r.Scan(&t.Type, &t.ID, &t.AuthorID, &t.AuthorLogin, &t.Excerpt, &t.ReportsCount, &t.LastReportAt,
-			&t.AuthorBanned, &reasons); err != nil {
+			&t.AuthorBanned, &reasons, &t.AINote); err != nil {
 			return t, err
 		}
 		t.Reasons = countReasons(reasons)
