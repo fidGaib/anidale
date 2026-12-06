@@ -214,6 +214,8 @@ private fun siteTypography(): androidx.compose.material3.Typography {
 
 @Serializable private data object MusicRoute
 
+@Serializable private data class UserMusicRoute(val userId: Int)
+
 @Serializable private data object AnimeHomeRoute
 
 @Serializable private data class VideoFeedRoute(val clips: Boolean)
@@ -307,7 +309,7 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
     storyGroup?.let { g ->
         StoryViewer(me, stories, g, onAdd = { storyGroup = null; addStory = true }, onProfile = { nav.navigate(ProfileRoute(it)) }, onClose = { storyGroup = null })
     }
-    if (addStory) AddStoryDialog(stories) { addStory = false }
+    if (addStory) AddStoryDialog(me, stories) { addStory = false }
     val openNotification: (AppNotification) -> Unit = { n ->
         when {
             n.type == "episode" && n.releaseId != null -> nav.navigate(ReleaseRoute(n.releaseId))
@@ -337,8 +339,15 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
             "anime" -> nav.navigate(AnimeHomeRoute)
             "clips" -> nav.navigate(VideoFeedRoute(true))
             "videos-feed" -> nav.navigate(VideoFeedRoute(false))
-            // Релиз аниме по id: «release:123» (блок «Аниме» в профиле)
-            else -> route.removePrefix("release:").toIntOrNull()?.takeIf { route.startsWith("release:") }?.let { nav.navigate(ReleaseRoute(it)) }
+            // С id: «release:123» — релиз аниме, «music:5» — музыка человека (блок медиа в профиле)
+            else -> {
+                val id = route.substringAfter(':').toIntOrNull()
+                when {
+                    id == null -> Unit
+                    route.startsWith("release:") -> nav.navigate(ReleaseRoute(id))
+                    route.startsWith("music:") -> nav.navigate(UserMusicRoute(id))
+                }
+            }
         }
     }
     var createSheet by remember { mutableStateOf(false) }
@@ -448,6 +457,7 @@ private fun SignedIn(me: Me, onLogout: () -> Unit) {
             )
         }
         composable<MusicRoute> { MusicScreen(me, onBack = { nav.popBackStack() }) }
+        composable<UserMusicRoute> { entry -> UserMusicScreen(entry.toRoute<UserMusicRoute>().userId, onBack = { nav.popBackStack() }) }
         composable<AnimeHomeRoute> {
             AnimeScreen(
                 me,

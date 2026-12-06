@@ -899,7 +899,7 @@ private fun CommunityStories(me: Me, c: CommunityFull) {
     LaunchedEffect(id) { load() }
     LaunchedEffect(add) { if (!add) load() }
     open?.let { start -> PhotoViewer(stories.map { imageUrl(it.high.ifBlank { it.medium }) }, start) { open = null } }
-    if (add) AddStoryDialog(vm, communityId = id) { add = false }
+    if (add) AddStoryDialog(me, vm, communityId = id) { add = false }
     if (stories.isEmpty() && !c.canPublish) return
     Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (c.canPublish) {

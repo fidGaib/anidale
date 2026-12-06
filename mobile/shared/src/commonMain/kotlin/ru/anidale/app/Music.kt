@@ -6,6 +6,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -583,5 +584,62 @@ private fun FullPlayer(p: PlayerState) {
             }
         }
         if (p.queue.size > 1) Text("${p.index + 1} из ${p.queue.size}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+    }
+}
+
+/** Музыка другого человека целиком («Показать всё» во вкладке «Музыка» профиля): слушать и добавлять к себе. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun UserMusicScreen(userId: Int, onBack: () -> Unit) {
+    var tracks by remember(userId) { mutableStateOf<List<Track>?>(null) }
+    var error by remember(userId) { mutableStateOf<String?>(null) }
+    val player by MusicPlayer.state.collectAsStateWithLifecycle()
+    val snack = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(userId) {
+        val r = apollo.query(MyMusicQuery(userId, MUSIC_PAGE, 1)).execute()
+        tracks = r.data?.getMusic?.map { it.trackFields.toTrack() }
+        error = if (tracks == null) r.errorText() ?: "Не загрузилось" else null
+    }
+    Scaffold(
+        snackbarHost = { SnackbarHost(snack) },
+        topBar = {
+            TopAppBar(
+                navigationIcon = { IconButton(onClick = onBack) { BackArrow() } },
+                title = { Text("Музыка", fontWeight = FontWeight.Bold) },
+            )
+        },
+    ) { padding ->
+        val list = tracks
+        when {
+            list == null && error == null -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            list == null -> Hint(error.orEmpty())
+            list.isEmpty() -> Box(Modifier.padding(padding)) { Hint("Пока нет музыки") }
+            else -> LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 96.dp)) {
+                items(list.size) { i ->
+                    val t = list[i]
+                    val current = player.current?.file == t.file
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .background(if (current) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else Color.Transparent)
+                            .clickable { MusicPlayer.play(list, i) }
+                            .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TrackCover(t, 44.dp, current && player.playing)
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text(t.title.ifBlank { "Без названия" }, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (t.artist.isNotBlank()) Text(t.artist, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        IconButton(onClick = {
+                            scope.launch {
+                                val r = apollo.mutation(AddMusicMutation(t.id)).execute()
+                                snack.showSnackbar(if (r.data?.addMusic != null) "Добавлено в вашу музыку" else r.errorText() ?: "Не получилось")
+                            }
+                        }) { LineIcon(LineIcons.Plus) }
+                    }
+                }
+            }
+        }
     }
 }

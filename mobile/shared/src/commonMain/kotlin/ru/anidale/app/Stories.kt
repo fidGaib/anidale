@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.apollographql.apollo.api.Upload
 import ru.anidale.app.graphql.CreateStoryMutation
 import ru.anidale.app.graphql.DeleteStoryMutation
 import ru.anidale.app.graphql.StoriesQuery
@@ -91,6 +92,16 @@ class StoriesViewModel : ViewModel() {
                 done()
             }
         }
+    }
+
+    /** Готовая картинка из редактора; возвращает текст ошибки или null. */
+    suspend fun publish(image: Upload, communityId: Int? = null): String? {
+        _state.update { it.copy(uploading = true, error = null) }
+        val r = runCatching { apollo.mutation(CreateStoryMutation(image, Optional.Absent, Optional.presentIfNotNull(communityId))).execute() }.getOrNull()
+        val error = if (r?.data == null) r?.errorText() ?: "Не загрузилось" else null
+        _state.update { it.copy(uploading = false, error = error) }
+        if (error == null) load()
+        return error
     }
 
     fun delete(story: StoryFields) {
@@ -276,35 +287,9 @@ fun StoryViewer(me: Me, vm: StoriesViewModel, startGroup: Int, onAdd: () -> Unit
     }
 }
 
-/** Новая история: картинка из галереи и подпись. */
+/** Новая история — редактор во весь экран, как на сайте. */
 @Composable
-fun AddStoryDialog(vm: StoriesViewModel, communityId: Int? = null, onClose: () -> Unit) {
+fun AddStoryDialog(me: Me, vm: StoriesViewModel, communityId: Int? = null, onClose: () -> Unit) {
     val s by vm.state.collectAsStateWithLifecycle()
-    var image by remember { mutableStateOf<PickedMedia?>(null) }
-    var text by remember { mutableStateOf("") }
-    val pick = rememberMediaPicker { image = it.firstOrNull { p -> !p.isVideo } }
-    LaunchedEffect(Unit) { pick() }
-    AlertDialog(
-        onDismissRequest = { if (!s.uploading) onClose() },
-        title = { Text("Новая история") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                val img = image
-                if (img != null) {
-                    AsyncImage(img.preview, null, Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
-                } else {
-                    OutlinedButton(onClick = pick) { Text("Выбрать фото") }
-                }
-                SiteField(text, { text = it.take(200) }, placeholder = { Text("Подпись (необязательно)") }, maxLines = 3)
-                Text("История видна 24 часа", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                s.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = image != null && !s.uploading, onClick = { image?.let { vm.create(it, text, communityId, onClose) } }) {
-                if (s.uploading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Опубликовать")
-            }
-        },
-        dismissButton = { TextButton(enabled = !s.uploading, onClick = onClose) { Text("Отмена") } },
-    )
+    StoryEditor(me, publishing = s.uploading, onClose = onClose) { upload -> vm.publish(upload, communityId) }
 }

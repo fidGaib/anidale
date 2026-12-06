@@ -164,6 +164,15 @@ class ProfileViewModel(private val userId: Int) : ViewModel() {
         }
     }
 
+    /** Миниатюра из редактора — новым аватаром. Возвращает текст ошибки или null. */
+    suspend fun uploadAvatar(file: com.apollographql.apollo.api.Upload): String? {
+        _state.update { it.copy(busy = true, error = null) }
+        val r = apollo.mutation(UpdateProfileMutation(Optional.present(UpdateUser(avatar = Optional.present(file))))).execute()
+        val path = r.data?.updateUser?.avatar
+        _state.update { s -> if (path == null) s.copy(busy = false) else s.copy(busy = false, info = s.info?.copy(avatar = path)) }
+        return if (path == null) r.errorText() ?: "Не удалось сохранить фото" else null
+    }
+
     /** Новый аватар или обложка (своя страница). */
     fun upload(file: PickedMedia, cover: Boolean) {
         _state.update { it.copy(busy = true, error = null) }
@@ -207,9 +216,11 @@ fun ProfileScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     val mine = userId == me.id
     var picking by remember { mutableStateOf<Boolean?>(null) } // true — обложка, false — аватар
+    var avatarFile by remember { mutableStateOf<PickedMedia?>(null) }
     val pick = rememberMediaPicker { picked ->
         val cover = picking ?: return@rememberMediaPicker
-        picked.firstOrNull { !it.isVideo }?.let { vm.upload(it, cover) }
+        // Обложка уходит как есть, аватар — сначала в редактор миниатюры (как на сайте)
+        picked.firstOrNull { !it.isVideo }?.let { if (cover) vm.upload(it, true) else avatarFile = it }
         picking = null
     }
 
@@ -264,6 +275,11 @@ fun ProfileScreen(
             confirmButton = { androidx.compose.material3.TextButton(onClick = { askRemoveAvatar = false; vm.removeAvatar() }) { Text("Удалить", color = MaterialTheme.colorScheme.error) } },
             dismissButton = { androidx.compose.material3.TextButton(onClick = { askRemoveAvatar = false }) { Text("Отмена") } },
         )
+    }
+    avatarFile?.let { file ->
+        AvatarEditor(file, busy = state.busy, onCancel = { avatarFile = null }) { upload ->
+            vm.uploadAvatar(upload).also { if (it == null) avatarFile = null }
+        }
     }
     if (avatarMenu) {
         androidx.compose.material3.ModalBottomSheet(onDismissRequest = { avatarMenu = false }) {
@@ -726,8 +742,7 @@ private fun MediaPreview(userId: Int, mine: Boolean) {
                     Box(m.clickable { open.route("release:${c.id}") }) { Poster(c.poster, c.title, Modifier.fillMaxSize()) }
                 }
             }
-            // Чужую музыку целиком приложение пока не показывает — для неё кнопки нет
-            if (tab != "music" || mine) Text(
+            Text(
                 "Показать всё",
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.SemiBold,
@@ -737,7 +752,7 @@ private fun MediaPreview(userId: Int, mine: Boolean) {
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))
                     .clickable {
                         when (tab) {
-                            "music" -> open.route("music")
+                            "music" -> open.route(if (mine) "music" else "music:$userId")
                             "photos" -> open.photos(userId)
                             "videos" -> open.videos(userId)
                             else -> open.animeLists(userId)

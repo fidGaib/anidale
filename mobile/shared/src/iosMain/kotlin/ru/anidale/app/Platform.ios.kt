@@ -111,3 +111,8 @@ actual suspend fun deleteUploadedAnimeVideo(path: String) = Unit
 
 @Composable
 actual fun SystemBarsTheme(dark: Boolean) = Unit
+
+// Выбор фото на iOS пока не подключён — редакторам аватара и историй открывать нечего
+actual suspend fun loadPickedImage(media: PickedMedia, maxSide: Int): androidx.compose.ui.graphics.ImageBitmap? = null
+
+actual fun encodeJpeg(image: androidx.compose.ui.graphics.ImageBitmap, quality: Int): ByteArray? = null
