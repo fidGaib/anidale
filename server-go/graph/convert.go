@@ -149,3 +149,11 @@ func uploadReader(u *graphql.Upload) io.Reader {
 	}
 	return u.File
 }
+
+// intOr — значение необязательного аргумента или def.
+func intOr(v *int, def int) int {
+	if v == nil {
+		return def
+	}
+	return *v
+}

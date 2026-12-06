@@ -9,6 +9,7 @@ import (
 	"anidale/internal/community"
 	"anidale/internal/friend"
 	"anidale/internal/message"
+	"anidale/internal/moderation"
 	"anidale/internal/music"
 	"anidale/internal/notify"
 	"anidale/internal/photo"
@@ -40,4 +41,5 @@ type Resolver struct {
 	Polls         *poll.Service
 	Push          *push.Service
 	ClientLog     *clientlog.Service
+	Moderation    *moderation.Service
 }

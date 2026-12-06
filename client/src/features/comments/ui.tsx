@@ -37,6 +37,8 @@ interface ReplyTarget {
  */
 export const PostComments = ({ postId, postOwnerId }: { postId: number; postOwnerId: number }) => {
   const myId = useRefreshStore((s) => s.refreshData.id)
+  // Администратор удаляет любой комментарий (модерация)
+  const isAdmin = useRefreshStore((s) => Boolean(s.refreshData.isAdmin))
   const { socket, isConnected } = useSocket()
   const [comments, setComments] = useState<CommentItem[]>([])
   const [hasMore, setHasMore] = useState(false)
@@ -210,7 +212,8 @@ export const PostComments = ({ postId, postOwnerId }: { postId: number; postOwne
       canReply={!!myId}
       canEdit={!!myId && comment.user?.id === myId}
       // Удалить можно свой комментарий или любой под своим постом
-      canRemove={!!myId && (comment.user?.id === myId || postOwnerId === myId)}
+      canRemove={!!myId && (comment.user?.id === myId || postOwnerId === myId || isAdmin)}
+      canReport={!!myId && !!comment.user && comment.user.id !== myId}
       onReply={() => startReply(root, comment)}
       onSave={(value) => save(comment.id, value)}
       onRemove={() => void remove(comment.id)}

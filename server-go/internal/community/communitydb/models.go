@@ -456,6 +456,19 @@ type RateLimit struct {
 	ResetAt time.Time
 }
 
+type Report struct {
+	ID         int
+	TargetType string
+	TargetId   int
+	AuthorId   *int
+	UserId     int
+	Reason     string
+	Excerpt    string
+	Date       time.Time
+	ResolvedAt *time.Time
+	Resolution *string
+}
+
 type SavedPhoto struct {
 	ID          int
 	Date        time.Time
@@ -531,6 +544,9 @@ type User struct {
 	PrivacyConsentVersion string
 	DeletionRequestedAt   *time.Time
 	DeletedAt             *time.Time
+	BannedAt              *time.Time
+	BannedUntil           *time.Time
+	BanReason             *string
 }
 
 type UserBlock struct {

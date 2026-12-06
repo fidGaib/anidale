@@ -3,8 +3,10 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import { CommunityAvatar, communityImageUrl, membersLabel } from '@/entities/community'
+import { useRefreshStore } from '@/entities/session'
 import { ProfileMusicList } from '@/features/music'
 import { PostDialog } from '@/features/profile'
+import { ReportDialog } from '@/features/report'
 import { VideoUploadDialog } from '@/features/video-upload'
 import { COMMUNITY, JOIN_COMMUNITY, LEAVE_COMMUNITY, REMOVE_COMMUNITY } from '@/shared/graphql/documents/communities'
 import { formatDateTime, toTimestamp } from '@/shared/lib/time'
@@ -48,6 +50,8 @@ export const CommunityPage = () => {
   const [membersOpen, setMembersOpen] = useState(false)
   const [notice, setNotice] = useState('')
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
+  const [reporting, setReporting] = useState(false)
+  const myId = useRefreshStore((s) => s.refreshData.id)
   const [createMenu, setCreateMenu] = useState<{ x: number; y: number } | null>(null)
   // Меняется после добавления видео: вкладка «Видео» загружается заново
   const [videosKey, setVideosKey] = useState(0)
@@ -88,6 +92,12 @@ export const CommunityPage = () => {
       label: 'Скопировать ссылку',
       svg: '/icons/copy.svg',
       onClick: () => void navigator.clipboard?.writeText(window.location.href).catch(() => undefined),
+    },
+    {
+      label: 'Пожаловаться',
+      svg: '/icons/report.svg',
+      hidden: !myId || community.isOwner,
+      onClick: () => setReporting(true),
     },
     {
       label: 'Удалить сообщество',
@@ -301,6 +311,9 @@ export const CommunityPage = () => {
       </div>
 
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menuItems} onClose={() => setMenu(null)} />}
+      {reporting && (
+        <ReportDialog title='Пожаловаться на сообщество' target={{ type: 'community', id }} onClose={() => setReporting(false)} />
+      )}
       {createMenu && (
         <ContextMenu x={createMenu.x} y={createMenu.y} items={createItems} onClose={() => setCreateMenu(null)} />
       )}

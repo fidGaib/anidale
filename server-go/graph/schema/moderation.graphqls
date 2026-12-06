@@ -1,0 +1,52 @@
+# ---------- Жалобы на пользователей, комментарии, сообщения, сообщества и блокировки ----------
+
+"Сколько жалоб с этой причиной: spam, abuse, adult, violence или other"
+type ModerationReason {
+  reason: String!
+  count: Int!
+}
+
+"Объект с открытыми жалобами (кроме постов — у них reportedPosts)"
+type ModerationTarget {
+  "user, comment, episodeComment, message или community"
+  type: String!
+  id: Int!
+  "На кого жалоба; 0 — автора уже нет"
+  authorId: Int!
+  authorLogin: String!
+  "Что видел жалующийся (текст обрезан)"
+  excerpt: String!
+  reasons: [ModerationReason!]!
+  reportsCount: Int!
+  lastReportAt: Date!
+  authorBanned: Boolean!
+}
+
+"Заблокированный пользователь"
+type BannedUser {
+  id: Int!
+  login: String!
+  avatar: String!
+  bannedAt: Date!
+  "Пусто — навсегда"
+  bannedUntil: Date
+  reason: String!
+}
+
+extend type Query {
+  "Объекты с открытыми жалобами (администратор)"
+  moderationReports(limit: Int, offset: Int): [ModerationTarget!]!
+  "Действующие блокировки (администратор)"
+  bannedUsers: [BannedUser!]!
+}
+
+extend type Mutation {
+  "Пожаловаться: targetType — user, comment, episodeComment, message или community"
+  report(targetType: String!, targetId: Int!, reason: String!): Boolean!
+  "Решение по жалобам (администратор): dismiss, remove (только комментарии) или ban (после banUser)"
+  resolveReports(targetType: String!, targetId: Int!, action: String!): Boolean!
+  "Заблокировать пользователя на days дней, 0 — навсегда (администратор)"
+  banUser(userId: Int!, days: Int!, reason: String!): Boolean!
+  "Снять блокировку (администратор)"
+  unbanUser(userId: Int!): Boolean!
+}

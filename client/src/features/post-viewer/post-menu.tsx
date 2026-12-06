@@ -3,12 +3,13 @@ import { useNavigate } from 'react-router-dom'
 
 import { useRefreshStore } from '@/entities/session'
 import { MentionTextarea } from '@/features/mentions'
+import { ReportDialog } from '@/features/report'
 import { copyText } from '@/shared/lib/clipboard'
 import ButtonUI from '@/shared/ui/button'
 import { Dialog } from '@/shared/ui/dialog'
 import Dropdown from '@/shared/ui/dropdown'
 
-import { REPORT_REASONS, postActions } from './post-actions'
+import { postActions } from './post-actions'
 import { postLink } from './post-link'
 import cl from './ui.module.css'
 
@@ -59,50 +60,6 @@ const EditDialog = ({ post, onClose }: { post: MenuPost; onClose: () => void }) 
           Отмена
         </ButtonUI>
       </div>
-    </Dialog>
-  )
-}
-
-const ReportDialog = ({ post, onClose }: { post: MenuPost; onClose: () => void }) => {
-  const [reason, setReason] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [sent, setSent] = useState(false)
-  const send = async () => {
-    setBusy(true)
-    const result = await postActions.report(post.id, reason)
-    setBusy(false)
-    if (result.ok) setSent(true)
-    else setError(result.error)
-  }
-  return (
-    <Dialog title='Пожаловаться на пост' onClose={onClose}>
-      {sent ? (
-        <>
-          <p className={cl.dialogHint}>Спасибо, жалоба отправлена.</p>
-          <div className={cl.dialogButtons}>
-            <ButtonUI onClick={onClose}>Закрыть</ButtonUI>
-          </div>
-        </>
-      ) : (
-        <>
-          {REPORT_REASONS.map((r) => (
-            <label key={r.key} className={cl.reason}>
-              <input type='radio' name='report' checked={reason === r.key} onChange={() => setReason(r.key)} />
-              {r.title}
-            </label>
-          ))}
-          {error && <p className={cl.dialogError}>{error}</p>}
-          <div className={cl.dialogButtons}>
-            <ButtonUI disabled={!reason || busy} onClick={() => void send()}>
-              Отправить
-            </ButtonUI>
-            <ButtonUI disabled={busy} onClick={onClose}>
-              Отмена
-            </ButtonUI>
-          </div>
-        </>
-      )}
     </Dialog>
   )
 }
@@ -189,7 +146,9 @@ export const PostMenu = ({ post, onRemoved }: { post: MenuPost; onRemoved?: () =
       </Dropdown>
       {error && <p className={cl.menuError}>{error}</p>}
       {dialog === 'edit' && <EditDialog post={post} onClose={close} />}
-      {dialog === 'report' && <ReportDialog post={post} onClose={close} />}
+      {dialog === 'report' && (
+        <ReportDialog title='Пожаловаться на пост' send={(reason) => postActions.report(post.id, reason)} onClose={close} />
+      )}
     </>
   )
 }

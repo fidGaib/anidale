@@ -67,11 +67,3 @@ export const postActions = {
       publish({ id, removed: true })
     }),
 }
-
-export const REPORT_REASONS: { key: string; title: string }[] = [
-  { key: 'spam', title: 'Спам' },
-  { key: 'abuse', title: 'Оскорбление' },
-  { key: 'adult', title: 'Материал для взрослых' },
-  { key: 'violence', title: 'Насилие' },
-  { key: 'other', title: 'Другое' },
-]

@@ -57,6 +57,73 @@ func (q *Queries) AvatarUsedByOthers(ctx context.Context, arg AvatarUsedByOthers
 	return exists, err
 }
 
+const banOf = `-- name: BanOf :one
+
+SELECT "bannedAt", "bannedUntil", "banReason", role FROM "User" WHERE id = $1
+`
+
+type BanOfRow struct {
+	BannedAt    *time.Time
+	BannedUntil *time.Time
+	BanReason   *string
+	Role        string
+}
+
+// ---------- Блокировка аккаунта ----------
+func (q *Queries) BanOf(ctx context.Context, id int) (BanOfRow, error) {
+	row := q.db.QueryRow(ctx, banOf, id)
+	var i BanOfRow
+	err := row.Scan(
+		&i.BannedAt,
+		&i.BannedUntil,
+		&i.BanReason,
+		&i.Role,
+	)
+	return i, err
+}
+
+const bannedUsers = `-- name: BannedUsers :many
+SELECT id, login, avatar, "bannedAt", "bannedUntil", "banReason" FROM "User"
+WHERE "bannedAt" IS NOT NULL AND ("bannedUntil" IS NULL OR "bannedUntil" > (now() AT TIME ZONE 'utc'))
+ORDER BY "bannedAt" DESC LIMIT 200
+`
+
+type BannedUsersRow struct {
+	ID          int
+	Login       string
+	Avatar      string
+	BannedAt    *time.Time
+	BannedUntil *time.Time
+	BanReason   *string
+}
+
+func (q *Queries) BannedUsers(ctx context.Context) ([]BannedUsersRow, error) {
+	rows, err := q.db.Query(ctx, bannedUsers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BannedUsersRow{}
+	for rows.Next() {
+		var i BannedUsersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Login,
+			&i.Avatar,
+			&i.BannedAt,
+			&i.BannedUntil,
+			&i.BanReason,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const cancelDeletion = `-- name: CancelDeletion :execrows
 UPDATE "User" SET "deletionRequestedAt" = NULL WHERE id = $1 AND "deletedAt" IS NULL AND "deletionRequestedAt" IS NOT NULL
 `
@@ -64,6 +131,18 @@ UPDATE "User" SET "deletionRequestedAt" = NULL WHERE id = $1 AND "deletedAt" IS 
 // Вход в течение срока восстановления отменяет удаление.
 func (q *Queries) CancelDeletion(ctx context.Context, id int) (int64, error) {
 	result, err := q.db.Exec(ctx, cancelDeletion, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const clearBan = `-- name: ClearBan :execrows
+UPDATE "User" SET "bannedAt" = NULL, "bannedUntil" = NULL, "banReason" = NULL WHERE id = $1 AND "bannedAt" IS NOT NULL
+`
+
+func (q *Queries) ClearBan(ctx context.Context, id int) (int64, error) {
+	result, err := q.db.Exec(ctx, clearBan, id)
 	if err != nil {
 		return 0, err
 	}
@@ -774,6 +853,7 @@ const sessionByToken = `-- name: SessionByToken :one
 SELECT u.id, u.login, u.avatar, u.email, u."isActivated", u.role, t.id AS token_id, t."lastUsedAt", t.ip
 FROM "Token" t JOIN "User" u ON u.id = t."userId"
 WHERE t."refreshToken" = $1 AND u."deletionRequestedAt" IS NULL
+  AND (u."bannedAt" IS NULL OR (u."bannedUntil" IS NOT NULL AND u."bannedUntil" <= (now() AT TIME ZONE 'utc')))
 LIMIT 1
 `
 
@@ -805,6 +885,25 @@ func (q *Queries) SessionByToken(ctx context.Context, refreshtoken string) (Sess
 		&i.Ip,
 	)
 	return i, err
+}
+
+const setBan = `-- name: SetBan :execrows
+UPDATE "User" SET "bannedAt" = (now() AT TIME ZONE 'utc'), "bannedUntil" = $1, "banReason" = $2
+WHERE id = $3 AND role <> 'admin' AND "deletedAt" IS NULL
+`
+
+type SetBanParams struct {
+	Until  *time.Time
+	Reason *string
+	ID     int
+}
+
+func (q *Queries) SetBan(ctx context.Context, arg SetBanParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setBan, arg.Until, arg.Reason, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const setLastSeen = `-- name: SetLastSeen :exec

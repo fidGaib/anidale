@@ -28,6 +28,7 @@ import (
 	"anidale/internal/fileaccess"
 	"anidale/internal/friend"
 	"anidale/internal/message"
+	"anidale/internal/moderation"
 	"anidale/internal/music"
 	"anidale/internal/notify"
 	"anidale/internal/photo"
@@ -254,6 +255,7 @@ func run() error {
 		Privacy:       privacyService,
 		Push:          pusher,
 		ClientLog:     clientlog.New(limiter, log),
+		Moderation:    moderation.New(pool, users, posts, animeService, messages, limiter, log),
 	}
 
 	// Пост, релиз, серия и статья по ссылке: содержимое отрисовывает сервис render (Rust, Dioxus), сервер

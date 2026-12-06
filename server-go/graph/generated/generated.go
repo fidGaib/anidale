@@ -11,12 +11,14 @@ import (
 	"anidale/internal/content"
 	"anidale/internal/friend"
 	"anidale/internal/message"
+	"anidale/internal/moderation"
 	"anidale/internal/notify"
 	"anidale/internal/photo"
 	"anidale/internal/poll"
 	"anidale/internal/post"
 	"anidale/internal/privacy"
 	"anidale/internal/story"
+	"anidale/internal/user"
 	"bytes"
 	"context"
 	"errors"
@@ -208,6 +210,15 @@ type ComplexityRoot struct {
 		Title   func(childComplexity int) int
 	}
 
+	BannedUser struct {
+		Avatar      func(childComplexity int) int
+		BannedAt    func(childComplexity int) int
+		BannedUntil func(childComplexity int) int
+		ID          func(childComplexity int) int
+		Login       func(childComplexity int) int
+		Reason      func(childComplexity int) int
+	}
+
 	Comment struct {
 		Date         func(childComplexity int) int
 		Deleted      func(childComplexity int) int
@@ -367,6 +378,23 @@ type ComplexityRoot struct {
 		UserID func(childComplexity int) int
 	}
 
+	ModerationReason struct {
+		Count  func(childComplexity int) int
+		Reason func(childComplexity int) int
+	}
+
+	ModerationTarget struct {
+		AuthorBanned func(childComplexity int) int
+		AuthorID     func(childComplexity int) int
+		AuthorLogin  func(childComplexity int) int
+		Excerpt      func(childComplexity int) int
+		ID           func(childComplexity int) int
+		LastReportAt func(childComplexity int) int
+		Reasons      func(childComplexity int) int
+		ReportsCount func(childComplexity int) int
+		Type         func(childComplexity int) int
+	}
+
 	Music struct {
 		Artist func(childComplexity int) int
 		Date   func(childComplexity int) int
@@ -385,6 +413,7 @@ type ComplexityRoot struct {
 		AddMusic                  func(childComplexity int, id int) int
 		ArchivePost               func(childComplexity int, id int, archived bool) int
 		BanCommunityMember        func(childComplexity int, id int, userID int, reason *string) int
+		BanUser                   func(childComplexity int, userID int, days int, reason string) int
 		BlockUser                 func(childComplexity int, userID int) int
 		BookmarkPost              func(childComplexity int, id int, bookmarked bool) int
 		ChangePassword            func(childComplexity int, oldPass string, pass string, pass2 string) int
@@ -439,6 +468,7 @@ type ComplexityRoot struct {
 		RemovePhoto               func(childComplexity int, id int) int
 		RemovePost                func(childComplexity int, id int) int
 		RemoveVideo               func(childComplexity int, id int) int
+		Report                    func(childComplexity int, targetType string, targetID int, reason string) int
 		ReportClientError         func(childComplexity int, message string, stack *string, url *string) int
 		ReportPost                func(childComplexity int, id int, reason string) int
 		RepostPost                func(childComplexity int, id int, comment *string) int
@@ -447,6 +477,7 @@ type ComplexityRoot struct {
 		ResetPassword             func(childComplexity int, token string, pass string, pass2 string) int
 		ResolveCommunityRequest   func(childComplexity int, id int, userID int, accept bool) int
 		ResolvePostReports        func(childComplexity int, postID int, remove bool) int
+		ResolveReports            func(childComplexity int, targetType string, targetID int, action string) int
 		RetractPollVote           func(childComplexity int, pollID int) int
 		ReviewSuggestedPost       func(childComplexity int, postID int, approve bool) int
 		SaveAnimeEpisode          func(childComplexity int, input model.AnimeEpisodeInput) int
@@ -469,6 +500,7 @@ type ComplexityRoot struct {
 		Subscribe                 func(childComplexity int, userID int) int
 		SyncWatchParty            func(childComplexity int, code string, episodeID int, position float64, paused bool) int
 		UnbanCommunityMember      func(childComplexity int, id int, userID int) int
+		UnbanUser                 func(childComplexity int, userID int) int
 		UnblockUser               func(childComplexity int, userID int) int
 		UnregisterPushToken       func(childComplexity int, token string) int
 		Unsubscribe               func(childComplexity int, userID int) int
@@ -634,6 +666,7 @@ type ComplexityRoot struct {
 		AnimeRelease             func(childComplexity int, id int) int
 		AnimeSchedule            func(childComplexity int, from time.Time, to time.Time) int
 		AnimeWatchProgress       func(childComplexity int, releaseID int) int
+		BannedUsers              func(childComplexity int) int
 		GetAllMusic              func(childComplexity int, limit int, page int) int
 		GetAllVideos             func(childComplexity int, limit *int, offset *int) int
 		GetArticle               func(childComplexity int, id int) int
@@ -683,6 +716,7 @@ type ComplexityRoot struct {
 		GetVideos                func(childComplexity int, id int, limit *int, offset *int) int
 		Logout                   func(childComplexity int) int
 		MentionSuggestions       func(childComplexity int, search string, limit *int) int
+		ModerationReports        func(childComplexity int, limit *int, offset *int) int
 		MyMusicFiles             func(childComplexity int) int
 		NotificationSettings     func(childComplexity int) int
 		OpenReportsCount         func(childComplexity int) int
@@ -913,6 +947,10 @@ type MutationResolver interface {
 	SetConversationSettings(ctx context.Context, userID int, muted *bool, archived *bool, pinned *bool) (bool, error)
 	ForwardMessages(ctx context.Context, ids []int, to []int) ([]message.Message, error)
 	PinMessage(ctx context.Context, id int, pinned bool) (bool, error)
+	Report(ctx context.Context, targetType string, targetID int, reason string) (bool, error)
+	ResolveReports(ctx context.Context, targetType string, targetID int, action string) (bool, error)
+	BanUser(ctx context.Context, userID int, days int, reason string) (bool, error)
+	UnbanUser(ctx context.Context, userID int) (bool, error)
 	CreateMusic(ctx context.Context, music model.CreateMusic) (*content.Music, error)
 	AddMusic(ctx context.Context, id int) (*content.Music, error)
 	RemoveMusic(ctx context.Context, id int) (bool, error)
@@ -1007,6 +1045,8 @@ type QueryResolver interface {
 	SearchMessages(ctx context.Context, userID int, query string, beforeID *int, limit int) ([]message.Message, error)
 	GetPresence(ctx context.Context, userID int) (*message.Presence, error)
 	GetPeerRead(ctx context.Context, userID int) (int, error)
+	ModerationReports(ctx context.Context, limit *int, offset *int) ([]moderation.Target, error)
+	BannedUsers(ctx context.Context) ([]user.BannedUser, error)
 	GetMusic(ctx context.Context, id int, limit int, page int) ([]content.Music, error)
 	GetAllMusic(ctx context.Context, limit int, page int) ([]content.Music, error)
 	GetCommunityMusic(ctx context.Context, id int, limit int, page int) ([]content.Music, error)
@@ -1732,6 +1772,43 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.ArticleCard.Title(childComplexity), true
 
+	case "BannedUser.avatar":
+		if e.ComplexityRoot.BannedUser.Avatar == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BannedUser.Avatar(childComplexity), true
+	case "BannedUser.bannedAt":
+		if e.ComplexityRoot.BannedUser.BannedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BannedUser.BannedAt(childComplexity), true
+	case "BannedUser.bannedUntil":
+		if e.ComplexityRoot.BannedUser.BannedUntil == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BannedUser.BannedUntil(childComplexity), true
+	case "BannedUser.id":
+		if e.ComplexityRoot.BannedUser.ID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BannedUser.ID(childComplexity), true
+	case "BannedUser.login":
+		if e.ComplexityRoot.BannedUser.Login == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BannedUser.Login(childComplexity), true
+	case "BannedUser.reason":
+		if e.ComplexityRoot.BannedUser.Reason == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BannedUser.Reason(childComplexity), true
+
 	case "Comment.date":
 		if e.ComplexityRoot.Comment.Date == nil {
 			break
@@ -2397,6 +2474,74 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.MessageReaction.UserID(childComplexity), true
 
+	case "ModerationReason.count":
+		if e.ComplexityRoot.ModerationReason.Count == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ModerationReason.Count(childComplexity), true
+	case "ModerationReason.reason":
+		if e.ComplexityRoot.ModerationReason.Reason == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ModerationReason.Reason(childComplexity), true
+
+	case "ModerationTarget.authorBanned":
+		if e.ComplexityRoot.ModerationTarget.AuthorBanned == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ModerationTarget.AuthorBanned(childComplexity), true
+	case "ModerationTarget.authorId":
+		if e.ComplexityRoot.ModerationTarget.AuthorID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ModerationTarget.AuthorID(childComplexity), true
+	case "ModerationTarget.authorLogin":
+		if e.ComplexityRoot.ModerationTarget.AuthorLogin == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ModerationTarget.AuthorLogin(childComplexity), true
+	case "ModerationTarget.excerpt":
+		if e.ComplexityRoot.ModerationTarget.Excerpt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ModerationTarget.Excerpt(childComplexity), true
+	case "ModerationTarget.id":
+		if e.ComplexityRoot.ModerationTarget.ID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ModerationTarget.ID(childComplexity), true
+	case "ModerationTarget.lastReportAt":
+		if e.ComplexityRoot.ModerationTarget.LastReportAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ModerationTarget.LastReportAt(childComplexity), true
+	case "ModerationTarget.reasons":
+		if e.ComplexityRoot.ModerationTarget.Reasons == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ModerationTarget.Reasons(childComplexity), true
+	case "ModerationTarget.reportsCount":
+		if e.ComplexityRoot.ModerationTarget.ReportsCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ModerationTarget.ReportsCount(childComplexity), true
+	case "ModerationTarget.type":
+		if e.ComplexityRoot.ModerationTarget.Type == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ModerationTarget.Type(childComplexity), true
+
 	case "Music.artist":
 		if e.ComplexityRoot.Music.Artist == nil {
 			break
@@ -2512,6 +2657,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.BanCommunityMember(childComplexity, args["id"].(int), args["userId"].(int), args["reason"].(*string)), true
+	case "Mutation.banUser":
+		if e.ComplexityRoot.Mutation.BanUser == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_banUser_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.BanUser(childComplexity, args["userId"].(int), args["days"].(int), args["reason"].(string)), true
 	case "Mutation.blockUser":
 		if e.ComplexityRoot.Mutation.BlockUser == nil {
 			break
@@ -3091,6 +3247,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.RemoveVideo(childComplexity, args["id"].(int)), true
+	case "Mutation.report":
+		if e.ComplexityRoot.Mutation.Report == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_report_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.Report(childComplexity, args["targetType"].(string), args["targetId"].(int), args["reason"].(string)), true
 	case "Mutation.reportClientError":
 		if e.ComplexityRoot.Mutation.ReportClientError == nil {
 			break
@@ -3174,6 +3341,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.ResolvePostReports(childComplexity, args["postId"].(int), args["remove"].(bool)), true
+	case "Mutation.resolveReports":
+		if e.ComplexityRoot.Mutation.ResolveReports == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_resolveReports_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.ResolveReports(childComplexity, args["targetType"].(string), args["targetId"].(int), args["action"].(string)), true
 	case "Mutation.retractPollVote":
 		if e.ComplexityRoot.Mutation.RetractPollVote == nil {
 			break
@@ -3416,6 +3594,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.UnbanCommunityMember(childComplexity, args["id"].(int), args["userId"].(int)), true
+	case "Mutation.unbanUser":
+		if e.ComplexityRoot.Mutation.UnbanUser == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_unbanUser_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.UnbanUser(childComplexity, args["userId"].(int)), true
 	case "Mutation.unblockUser":
 		if e.ComplexityRoot.Mutation.UnblockUser == nil {
 			break
@@ -4283,6 +4472,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.AnimeWatchProgress(childComplexity, args["releaseId"].(int)), true
+	case "Query.bannedUsers":
+		if e.ComplexityRoot.Query.BannedUsers == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.BannedUsers(childComplexity), true
 	case "Query.getAllMusic":
 		if e.ComplexityRoot.Query.GetAllMusic == nil {
 			break
@@ -4803,6 +4998,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.MentionSuggestions(childComplexity, args["search"].(string), args["limit"].(*int)), true
+	case "Query.moderationReports":
+		if e.ComplexityRoot.Query.ModerationReports == nil {
+			break
+		}
+
+		args, err := ec.field_Query_moderationReports_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.ModerationReports(childComplexity, args["limit"].(*int), args["offset"].(*int)), true
 	case "Query.myMusicFiles":
 		if e.ComplexityRoot.Query.MyMusicFiles == nil {
 			break
@@ -6425,6 +6631,59 @@ type MessageAttachment {
   height: Int!
 }
 `, BuiltIn: false},
+	{Name: "../schema/moderation.graphqls", Input: `# ---------- Жалобы на пользователей, комментарии, сообщения, сообщества и блокировки ----------
+
+"Сколько жалоб с этой причиной: spam, abuse, adult, violence или other"
+type ModerationReason {
+  reason: String!
+  count: Int!
+}
+
+"Объект с открытыми жалобами (кроме постов — у них reportedPosts)"
+type ModerationTarget {
+  "user, comment, episodeComment, message или community"
+  type: String!
+  id: Int!
+  "На кого жалоба; 0 — автора уже нет"
+  authorId: Int!
+  authorLogin: String!
+  "Что видел жалующийся (текст обрезан)"
+  excerpt: String!
+  reasons: [ModerationReason!]!
+  reportsCount: Int!
+  lastReportAt: Date!
+  authorBanned: Boolean!
+}
+
+"Заблокированный пользователь"
+type BannedUser {
+  id: Int!
+  login: String!
+  avatar: String!
+  bannedAt: Date!
+  "Пусто — навсегда"
+  bannedUntil: Date
+  reason: String!
+}
+
+extend type Query {
+  "Объекты с открытыми жалобами (администратор)"
+  moderationReports(limit: Int, offset: Int): [ModerationTarget!]!
+  "Действующие блокировки (администратор)"
+  bannedUsers: [BannedUser!]!
+}
+
+extend type Mutation {
+  "Пожаловаться: targetType — user, comment, episodeComment, message или community"
+  report(targetType: String!, targetId: Int!, reason: String!): Boolean!
+  "Решение по жалобам (администратор): dismiss, remove (только комментарии) или ban (после banUser)"
+  resolveReports(targetType: String!, targetId: Int!, action: String!): Boolean!
+  "Заблокировать пользователя на days дней, 0 — навсегда (администратор)"
+  banUser(userId: Int!, days: Int!, reason: String!): Boolean!
+  "Снять блокировку (администратор)"
+  unbanUser(userId: Int!): Boolean!
+}
+`, BuiltIn: false},
 	{Name: "../schema/music.graphqls", Input: `extend type Query {
   getMusic(id: Int!, limit: Int!, page: Int!): [Music!]
   getAllMusic(limit: Int!, page: Int!): [Music!]
@@ -7379,6 +7638,24 @@ func (ec *executionContext) childFields_ArticleCard(ctx context.Context, field g
 	return nil, fmt.Errorf("no field named %q was found under type ArticleCard", field.Name)
 }
 
+func (ec *executionContext) childFields_BannedUser(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "id":
+		return ec.fieldContext_BannedUser_id(ctx, field)
+	case "login":
+		return ec.fieldContext_BannedUser_login(ctx, field)
+	case "avatar":
+		return ec.fieldContext_BannedUser_avatar(ctx, field)
+	case "bannedAt":
+		return ec.fieldContext_BannedUser_bannedAt(ctx, field)
+	case "bannedUntil":
+		return ec.fieldContext_BannedUser_bannedUntil(ctx, field)
+	case "reason":
+		return ec.fieldContext_BannedUser_reason(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type BannedUser", field.Name)
+}
+
 func (ec *executionContext) childFields_Comment(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "id":
@@ -7695,6 +7972,40 @@ func (ec *executionContext) childFields_MessageReaction(ctx context.Context, fie
 		return ec.fieldContext_MessageReaction_emoji(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type MessageReaction", field.Name)
+}
+
+func (ec *executionContext) childFields_ModerationReason(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "reason":
+		return ec.fieldContext_ModerationReason_reason(ctx, field)
+	case "count":
+		return ec.fieldContext_ModerationReason_count(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type ModerationReason", field.Name)
+}
+
+func (ec *executionContext) childFields_ModerationTarget(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "type":
+		return ec.fieldContext_ModerationTarget_type(ctx, field)
+	case "id":
+		return ec.fieldContext_ModerationTarget_id(ctx, field)
+	case "authorId":
+		return ec.fieldContext_ModerationTarget_authorId(ctx, field)
+	case "authorLogin":
+		return ec.fieldContext_ModerationTarget_authorLogin(ctx, field)
+	case "excerpt":
+		return ec.fieldContext_ModerationTarget_excerpt(ctx, field)
+	case "reasons":
+		return ec.fieldContext_ModerationTarget_reasons(ctx, field)
+	case "reportsCount":
+		return ec.fieldContext_ModerationTarget_reportsCount(ctx, field)
+	case "lastReportAt":
+		return ec.fieldContext_ModerationTarget_lastReportAt(ctx, field)
+	case "authorBanned":
+		return ec.fieldContext_ModerationTarget_authorBanned(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type ModerationTarget", field.Name)
 }
 
 func (ec *executionContext) childFields_Music(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -8547,6 +8858,36 @@ func (ec *executionContext) field_Mutation_banCommunityMember_args(ctx context.C
 	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "reason",
 		func(ctx context.Context, v any) (*string, error) {
 			return ec.unmarshalOString2ᚖstring(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["reason"] = arg2
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_banUser_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "userId",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["userId"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "days",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["days"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "reason",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -9537,6 +9878,36 @@ func (ec *executionContext) field_Mutation_reportPost_args(ctx context.Context, 
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_report_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "targetType",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["targetType"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "targetId",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["targetId"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "reason",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["reason"] = arg2
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_repostPost_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -9652,6 +10023,36 @@ func (ec *executionContext) field_Mutation_resolvePostReports_args(ctx context.C
 		return nil, err
 	}
 	args["remove"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_resolveReports_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "targetType",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["targetType"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "targetId",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["targetId"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "action",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["action"] = arg2
 	return args, nil
 }
 
@@ -10168,6 +10569,20 @@ func (ec *executionContext) field_Mutation_unbanCommunityMember_args(ctx context
 		return nil, err
 	}
 	args["userId"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_unbanUser_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "userId",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["userId"] = arg0
 	return args, nil
 }
 
@@ -11782,6 +12197,28 @@ func (ec *executionContext) field_Query_mentionSuggestions_args(ctx context.Cont
 		return nil, err
 	}
 	args["limit"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_moderationReports_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "limit",
+		func(ctx context.Context, v any) (*int, error) {
+			return ec.unmarshalOInt2ᚖint(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["limit"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "offset",
+		func(ctx context.Context, v any) (*int, error) {
+			return ec.unmarshalOInt2ᚖint(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["offset"] = arg1
 	return args, nil
 }
 
@@ -14737,6 +15174,144 @@ func (ec *executionContext) fieldContext_ArticleCard_excerpt(_ context.Context, 
 	return graphql.NewScalarFieldContext("ArticleCard", field, false, false, "String")
 }
 
+func (ec *executionContext) _BannedUser_id(ctx context.Context, field graphql.CollectedField, obj *user.BannedUser) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BannedUser_id(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_BannedUser_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("BannedUser", field, false, false, "Int")
+}
+
+func (ec *executionContext) _BannedUser_login(ctx context.Context, field graphql.CollectedField, obj *user.BannedUser) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BannedUser_login(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Login, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_BannedUser_login(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("BannedUser", field, false, false, "String")
+}
+
+func (ec *executionContext) _BannedUser_avatar(ctx context.Context, field graphql.CollectedField, obj *user.BannedUser) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BannedUser_avatar(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Avatar, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_BannedUser_avatar(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("BannedUser", field, false, false, "String")
+}
+
+func (ec *executionContext) _BannedUser_bannedAt(ctx context.Context, field graphql.CollectedField, obj *user.BannedUser) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BannedUser_bannedAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.BannedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNDate2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_BannedUser_bannedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("BannedUser", field, false, false, "Date")
+}
+
+func (ec *executionContext) _BannedUser_bannedUntil(ctx context.Context, field graphql.CollectedField, obj *user.BannedUser) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BannedUser_bannedUntil(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.BannedUntil, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalODate2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_BannedUser_bannedUntil(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("BannedUser", field, false, false, "Date")
+}
+
+func (ec *executionContext) _BannedUser_reason(ctx context.Context, field graphql.CollectedField, obj *user.BannedUser) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BannedUser_reason(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Reason, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_BannedUser_reason(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("BannedUser", field, false, false, "String")
+}
+
 func (ec *executionContext) _Comment_id(ctx context.Context, field graphql.CollectedField, obj *post.Comment) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -17383,6 +17958,268 @@ func (ec *executionContext) fieldContext_MessageReaction_emoji(_ context.Context
 	return graphql.NewScalarFieldContext("MessageReaction", field, false, false, "String")
 }
 
+func (ec *executionContext) _ModerationReason_reason(ctx context.Context, field graphql.CollectedField, obj *moderation.ReportReason) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ModerationReason_reason(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Reason, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ModerationReason_reason(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ModerationReason", field, false, false, "String")
+}
+
+func (ec *executionContext) _ModerationReason_count(ctx context.Context, field graphql.CollectedField, obj *moderation.ReportReason) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ModerationReason_count(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Count, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ModerationReason_count(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ModerationReason", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ModerationTarget_type(ctx context.Context, field graphql.CollectedField, obj *moderation.Target) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ModerationTarget_type(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Type, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ModerationTarget_type(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ModerationTarget", field, false, false, "String")
+}
+
+func (ec *executionContext) _ModerationTarget_id(ctx context.Context, field graphql.CollectedField, obj *moderation.Target) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ModerationTarget_id(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ModerationTarget_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ModerationTarget", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ModerationTarget_authorId(ctx context.Context, field graphql.CollectedField, obj *moderation.Target) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ModerationTarget_authorId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AuthorID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ModerationTarget_authorId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ModerationTarget", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ModerationTarget_authorLogin(ctx context.Context, field graphql.CollectedField, obj *moderation.Target) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ModerationTarget_authorLogin(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AuthorLogin, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ModerationTarget_authorLogin(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ModerationTarget", field, false, false, "String")
+}
+
+func (ec *executionContext) _ModerationTarget_excerpt(ctx context.Context, field graphql.CollectedField, obj *moderation.Target) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ModerationTarget_excerpt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Excerpt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ModerationTarget_excerpt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ModerationTarget", field, false, false, "String")
+}
+
+func (ec *executionContext) _ModerationTarget_reasons(ctx context.Context, field graphql.CollectedField, obj *moderation.Target) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ModerationTarget_reasons(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Reasons, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []moderation.ReportReason) graphql.Marshaler {
+			return ec.marshalNModerationReason2ᚕanidaleᚋinternalᚋmoderationᚐReportReasonᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ModerationTarget_reasons(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ModerationTarget",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ModerationReason(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ModerationTarget_reportsCount(ctx context.Context, field graphql.CollectedField, obj *moderation.Target) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ModerationTarget_reportsCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ReportsCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ModerationTarget_reportsCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ModerationTarget", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ModerationTarget_lastReportAt(ctx context.Context, field graphql.CollectedField, obj *moderation.Target) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ModerationTarget_lastReportAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.LastReportAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNDate2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ModerationTarget_lastReportAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ModerationTarget", field, false, false, "Date")
+}
+
+func (ec *executionContext) _ModerationTarget_authorBanned(ctx context.Context, field graphql.CollectedField, obj *moderation.Target) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ModerationTarget_authorBanned(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AuthorBanned, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ModerationTarget_authorBanned(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ModerationTarget", field, false, false, "Boolean")
+}
+
 func (ec *executionContext) _Music_id(ctx context.Context, field graphql.CollectedField, obj *content.Music) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -19858,6 +20695,182 @@ func (ec *executionContext) fieldContext_Mutation_pinMessage(ctx context.Context
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Mutation_pinMessage_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_report(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_report(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().Report(ctx, fc.Args["targetType"].(string), fc.Args["targetId"].(int), fc.Args["reason"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_report(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_report_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_resolveReports(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_resolveReports(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().ResolveReports(ctx, fc.Args["targetType"].(string), fc.Args["targetId"].(int), fc.Args["action"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_resolveReports(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_resolveReports_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_banUser(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_banUser(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().BanUser(ctx, fc.Args["userId"].(int), fc.Args["days"].(int), fc.Args["reason"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_banUser(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_banUser_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_unbanUser(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_unbanUser(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().UnbanUser(ctx, fc.Args["userId"].(int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_unbanUser(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_unbanUser_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -26097,6 +27110,82 @@ func (ec *executionContext) fieldContext_Query_getPeerRead(ctx context.Context, 
 	if fc.Args, err = ec.field_Query_getPeerRead_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_moderationReports(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_moderationReports(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().ModerationReports(ctx, fc.Args["limit"].(*int), fc.Args["offset"].(*int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []moderation.Target) graphql.Marshaler {
+			return ec.marshalNModerationTarget2ᚕanidaleᚋinternalᚋmoderationᚐTargetᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_moderationReports(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ModerationTarget(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_moderationReports_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_bannedUsers(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_bannedUsers(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().BannedUsers(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []user.BannedUser) graphql.Marshaler {
+			return ec.marshalNBannedUser2ᚕanidaleᚋinternalᚋuserᚐBannedUserᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_bannedUsers(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_BannedUser(ctx, field)
+		},
 	}
 	return fc, nil
 }
@@ -33592,6 +34681,64 @@ func (ec *executionContext) _ArticleCard(ctx context.Context, sel ast.SelectionS
 	return out
 }
 
+var bannedUserImplementors = []string{"BannedUser"}
+
+func (ec *executionContext) _BannedUser(ctx context.Context, sel ast.SelectionSet, obj *user.BannedUser) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, bannedUserImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("BannedUser")
+		case "id":
+			out.Values[i] = ec._BannedUser_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "login":
+			out.Values[i] = ec._BannedUser_login(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "avatar":
+			out.Values[i] = ec._BannedUser_avatar(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "bannedAt":
+			out.Values[i] = ec._BannedUser_bannedAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "bannedUntil":
+			out.Values[i] = ec._BannedUser_bannedUntil(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "reason":
+			out.Values[i] = ec._BannedUser_reason(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var commentImplementors = []string{"Comment"}
 
 func (ec *executionContext) _Comment(ctx context.Context, sel ast.SelectionSet, obj *post.Comment) graphql.Marshaler {
@@ -34608,6 +35755,117 @@ func (ec *executionContext) _MessageReaction(ctx context.Context, sel ast.Select
 	return out
 }
 
+var moderationReasonImplementors = []string{"ModerationReason"}
+
+func (ec *executionContext) _ModerationReason(ctx context.Context, sel ast.SelectionSet, obj *moderation.ReportReason) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, moderationReasonImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ModerationReason")
+		case "reason":
+			out.Values[i] = ec._ModerationReason_reason(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "count":
+			out.Values[i] = ec._ModerationReason_count(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var moderationTargetImplementors = []string{"ModerationTarget"}
+
+func (ec *executionContext) _ModerationTarget(ctx context.Context, sel ast.SelectionSet, obj *moderation.Target) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, moderationTargetImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ModerationTarget")
+		case "type":
+			out.Values[i] = ec._ModerationTarget_type(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "id":
+			out.Values[i] = ec._ModerationTarget_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "authorId":
+			out.Values[i] = ec._ModerationTarget_authorId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "authorLogin":
+			out.Values[i] = ec._ModerationTarget_authorLogin(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "excerpt":
+			out.Values[i] = ec._ModerationTarget_excerpt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "reasons":
+			out.Values[i] = ec._ModerationTarget_reasons(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "reportsCount":
+			out.Values[i] = ec._ModerationTarget_reportsCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "lastReportAt":
+			out.Values[i] = ec._ModerationTarget_lastReportAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "authorBanned":
+			out.Values[i] = ec._ModerationTarget_authorBanned(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var musicImplementors = []string{"Music"}
 
 func (ec *executionContext) _Music(ctx context.Context, sel ast.SelectionSet, obj *content.Music) graphql.Marshaler {
@@ -35055,6 +36313,34 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 		case "pinMessage":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_pinMessage(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "report":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_report(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "resolveReports":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_resolveReports(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "banUser":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_banUser(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "unbanUser":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_unbanUser(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
@@ -36543,6 +37829,18 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				true, true,
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_getPeerRead(ctx, field)
+				})
+		case "moderationReports":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_moderationReports(ctx, field)
+				})
+		case "bannedUsers":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_bannedUsers(ctx, field)
 				})
 		case "getMusic":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
@@ -38374,6 +39672,26 @@ func (ec *executionContext) unmarshalNAnimeWatchProgressInput2anidaleᚋgraphᚋ
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
+func (ec *executionContext) marshalNBannedUser2anidaleᚋinternalᚋuserᚐBannedUser(ctx context.Context, sel ast.SelectionSet, v user.BannedUser) graphql.Marshaler {
+	return ec._BannedUser(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNBannedUser2ᚕanidaleᚋinternalᚋuserᚐBannedUserᚄ(ctx context.Context, sel ast.SelectionSet, v []user.BannedUser) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNBannedUser2anidaleᚋinternalᚋuserᚐBannedUser(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
 func (ec *executionContext) unmarshalNBoolean2bool(ctx context.Context, v any) (bool, error) {
 	res, err := graphql.UnmarshalBoolean(v)
 	return res, graphql.ErrorOnPath(ctx, err)
@@ -38843,6 +40161,46 @@ func (ec *executionContext) marshalNMessageReaction2ᚕanidaleᚋinternalᚋmess
 		fc := graphql.GetFieldContext(ctx)
 		fc.Result = &v[i]
 		return ec.marshalNMessageReaction2anidaleᚋinternalᚋmessageᚐReaction(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNModerationReason2anidaleᚋinternalᚋmoderationᚐReportReason(ctx context.Context, sel ast.SelectionSet, v moderation.ReportReason) graphql.Marshaler {
+	return ec._ModerationReason(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNModerationReason2ᚕanidaleᚋinternalᚋmoderationᚐReportReasonᚄ(ctx context.Context, sel ast.SelectionSet, v []moderation.ReportReason) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNModerationReason2anidaleᚋinternalᚋmoderationᚐReportReason(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNModerationTarget2anidaleᚋinternalᚋmoderationᚐTarget(ctx context.Context, sel ast.SelectionSet, v moderation.Target) graphql.Marshaler {
+	return ec._ModerationTarget(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNModerationTarget2ᚕanidaleᚋinternalᚋmoderationᚐTargetᚄ(ctx context.Context, sel ast.SelectionSet, v []moderation.Target) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNModerationTarget2anidaleᚋinternalᚋmoderationᚐTarget(ctx, sel, v[i])
 	})
 
 	for _, e := range ret {

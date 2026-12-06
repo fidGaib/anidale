@@ -8,6 +8,7 @@ import { PostDialog } from '@/features/profile'
 import type { WallKind } from '@/features/profile'
 import { CreateButton } from '@/features/header'
 import { usePollDraft } from '@/features/poll'
+import { BanDialog, ReportDialog } from '@/features/report'
 import { useStoriesStore } from '@/features/stories'
 import { AddStory } from '@/features/stories/add-story'
 import { VideoUploadDialog } from '@/features/video-upload'
@@ -128,6 +129,7 @@ export const ArtWork = () => {
 
   // Меню «⋯»: те же действия, что и кнопками, плюс копирование ссылки на профиль
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
+  const [dialog, setDialog] = useState<'report' | 'ban' | null>(null)
   const copyProfileLink = () => {
     void navigator.clipboard?.writeText(window.location.href).catch(() => undefined)
   }
@@ -165,6 +167,14 @@ export const ArtWork = () => {
                 svg: '/icons/unsubscribe_use.svg',
                 danger: true,
               },
+          { label: 'Пожаловаться', onClick: () => setDialog('report'), svg: '/icons/report.svg', hidden: !refreshData.id },
+          {
+            label: 'Заблокировать на сайте',
+            onClick: () => setDialog('ban'),
+            svg: '/icons/report.svg',
+            danger: true,
+            hidden: !refreshData.isAdmin,
+          },
         ]),
   ]
 
@@ -405,6 +415,10 @@ export const ArtWork = () => {
       {isOwn && composerOpen && <PostDialog onClose={() => setComposerOpen(false)} />}
       {isOwn && <AddStory openRef={newStoryRef} />}
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menuItems} onClose={() => setMenu(null)} />}
+      {dialog === 'report' && (
+        <ReportDialog title='Пожаловаться на профиль' target={{ type: 'user', id }} onClose={() => setDialog(null)} />
+      )}
+      {dialog === 'ban' && <BanDialog user={{ id, login: user.login ?? '' }} onClose={() => setDialog(null)} />}
     </>
   )
 }

@@ -3,7 +3,11 @@ package message
 import (
 	"context"
 	"time"
+
+	"anidale/internal/platform/apperr"
 )
+
+var errOwnReport = apperr.New("Нельзя пожаловаться на своё сообщение")
 
 // ExportMessage — одно сообщение в выгрузке данных пользователя.
 type ExportMessage struct {
@@ -86,4 +90,23 @@ func (s *Service) Export(ctx context.Context, userID int) ([]ExportConversation,
 		}
 	}
 	return out, nil
+}
+
+// ForReport — сообщение, на которое жалуется участник диалога: автор и расшифрованный текст.
+// Пожаловаться можно только на видимое себе сообщение собеседника; текст уходит администратору
+// вместе с жалобой — это и есть согласие жалующегося показать его.
+func (s *Service) ForReport(ctx context.Context, me, id int) (senderID int, text string, err error) {
+	row, err := s.visible(ctx, me, id)
+	if err != nil {
+		return 0, "", err
+	}
+	if row.SenderId == me {
+		return 0, "", errOwnReport
+	}
+	var plain string
+	var sealed []byte
+	if err := s.db.QueryRow(ctx, `SELECT text, "textSealed" FROM "Message" WHERE id = $1`, id).Scan(&plain, &sealed); err != nil {
+		return 0, "", err
+	}
+	return row.SenderId, s.open(sealed, plain, row.ConversationID), nil
 }

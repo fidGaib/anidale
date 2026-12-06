@@ -34,6 +34,12 @@ models:
   File:
     model: github.com/99designs/gqlgen/graphql.Upload
   # Каталог аниме: модели сервиса совпадают с типами схемы, резолверы ничего не переводят
+  ModerationReason:
+    model: anidale/internal/moderation.ReportReason
+  ModerationTarget:
+    model: anidale/internal/moderation.Target
+  BannedUser:
+    model: anidale/internal/user.BannedUser
   AnimeRelease:
     model: anidale/internal/anime.Release
   AnimeGenre:

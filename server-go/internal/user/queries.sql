@@ -4,6 +4,7 @@
 SELECT u.id, u.login, u.avatar, u.email, u."isActivated", u.role, t.id AS token_id, t."lastUsedAt", t.ip
 FROM "Token" t JOIN "User" u ON u.id = t."userId"
 WHERE t."refreshToken" = $1 AND u."deletionRequestedAt" IS NULL
+  AND (u."bannedAt" IS NULL OR (u."bannedUntil" IS NOT NULL AND u."bannedUntil" <= (now() AT TIME ZONE 'utc')))
 LIMIT 1;
 
 -- name: InsertToken :exec
@@ -213,3 +214,20 @@ SELECT EXISTS (SELECT 1 FROM "User" WHERE "backgroundImage" = sqlc.arg(cover)::t
 
 -- name: ProfileImages :one
 SELECT avatar, "backgroundImage" FROM "User" WHERE id = $1;
+
+-- ---------- Блокировка аккаунта ----------
+
+-- name: BanOf :one
+SELECT "bannedAt", "bannedUntil", "banReason", role FROM "User" WHERE id = $1;
+
+-- name: SetBan :execrows
+UPDATE "User" SET "bannedAt" = (now() AT TIME ZONE 'utc'), "bannedUntil" = sqlc.narg(until), "banReason" = sqlc.arg(reason)
+WHERE id = sqlc.arg(id) AND role <> 'admin' AND "deletedAt" IS NULL;
+
+-- name: ClearBan :execrows
+UPDATE "User" SET "bannedAt" = NULL, "bannedUntil" = NULL, "banReason" = NULL WHERE id = $1 AND "bannedAt" IS NOT NULL;
+
+-- name: BannedUsers :many
+SELECT id, login, avatar, "bannedAt", "bannedUntil", "banReason" FROM "User"
+WHERE "bannedAt" IS NOT NULL AND ("bannedUntil" IS NULL OR "bannedUntil" > (now() AT TIME ZONE 'utc'))
+ORDER BY "bannedAt" DESC LIMIT 200;

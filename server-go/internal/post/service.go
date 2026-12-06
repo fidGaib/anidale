@@ -1056,7 +1056,8 @@ func (s *Service) RemoveComment(ctx context.Context, id int) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if owners.UserId != sess.ID && owners.PostOwner != sess.ID {
+	// Удаляют автор комментария, автор записи и администратор (по жалобе)
+	if owners.UserId != sess.ID && owners.PostOwner != sess.ID && !sess.IsAdmin() {
 		return false, apperr.New("Нет доступа")
 	}
 	soft := false

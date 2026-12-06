@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { MentionTextarea } from '@/features/mentions'
+import { ReportDialog } from '@/features/report'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
 import { formatDateTime } from '@/shared/lib/time'
@@ -86,6 +87,7 @@ export const Comment = ({
   canReply,
   canEdit,
   canRemove,
+  canReport = false,
   onReply,
   onSave,
   onRemove,
@@ -94,6 +96,8 @@ export const Comment = ({
   canReply: boolean
   canEdit: boolean
   canRemove: boolean
+  /** Чужой комментарий: можно пожаловаться */
+  canReport?: boolean
   onReply: () => void
   onSave: (text: string) => Promise<boolean>
   onRemove: () => void
@@ -101,6 +105,7 @@ export const Comment = ({
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
   const [saving, setSaving] = useState(false)
+  const [reporting, setReporting] = useState(false)
   const isReply = comment.rootId != null
 
   if (comment.deleted || !comment.user) {
@@ -191,7 +196,19 @@ export const Comment = ({
               Удалить
             </button>
           )}
+          {canReport && !editing && (
+            <button type='button' className={cl.action} onClick={() => setReporting(true)}>
+              Пожаловаться
+            </button>
+          )}
         </div>
+        {reporting && (
+          <ReportDialog
+            title='Пожаловаться на комментарий'
+            target={{ type: 'comment', id: comment.id }}
+            onClose={() => setReporting(false)}
+          />
+        )}
       </div>
     </div>
   )

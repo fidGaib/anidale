@@ -291,6 +291,11 @@ func (s *Service) Login(ctx context.Context, email, pass string) (Auth, error) {
 	if !s.pw.Verify(pass, row.Pass) {
 		return Auth{}, apperr.New("Не верный пароль.")
 	}
+	if ban, err := s.banOf(ctx, row.ID); err != nil {
+		return Auth{}, err
+	} else if ban != nil {
+		return Auth{}, errBanned(*ban)
+	}
 	// Вход в течение срока восстановления отменяет удаление аккаунта
 	if row.DeletionRequestedAt != nil {
 		n, err := s.q.CancelDeletion(ctx, row.ID)

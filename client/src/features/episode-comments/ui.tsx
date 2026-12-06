@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 
 import { useRefreshStore } from '@/entities/session'
 import { plural } from '@/features/anime-list'
+import { ReportDialog } from '@/features/report'
 import { ADD_ANIME_EPISODE_COMMENT, ANIME_EPISODE_COMMENTS, DELETE_ANIME_EPISODE_COMMENT } from '@/shared/graphql/documents/anime'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
 import { formatDateTime, toTimestamp } from '@/shared/lib/time'
@@ -106,6 +107,7 @@ export const EpisodeComments = ({ episodeId, episodeNumber, total }: Props) => {
             key={comment.id}
             comment={comment}
             canDelete={comment.author.id === userId || isAdmin}
+            canReport={!!userId && comment.author.id !== userId}
             onDelete={async () => {
               await remove({ variables: { id: comment.id } })
               await refetch()
@@ -130,10 +132,12 @@ interface ItemProps {
     author: { id?: number | null; login?: string | null; avatar?: string | null }
   }
   canDelete: boolean
+  canReport: boolean
   onDelete: () => Promise<void>
 }
 
-const CommentItem = ({ comment, canDelete, onDelete }: ItemProps) => {
+const CommentItem = ({ comment, canDelete, canReport, onDelete }: ItemProps) => {
+  const [reporting, setReporting] = useState(false)
   const author = { id: comment.author.id ?? 0, login: comment.author.login ?? '', avatar: comment.author.avatar ?? '' }
   const avatar = useSrcAvatar(author.avatar, 480)
   return (
@@ -158,8 +162,20 @@ const CommentItem = ({ comment, canDelete, onDelete }: ItemProps) => {
               Удалить
             </button>
           )}
+          {canReport && (
+            <button type='button' className={cl.delete} onClick={() => setReporting(true)}>
+              Пожаловаться
+            </button>
+          )}
         </div>
         <p className={cl.text}>{comment.text}</p>
+        {reporting && (
+          <ReportDialog
+            title='Пожаловаться на комментарий'
+            target={{ type: 'episodeComment', id: comment.id }}
+            onClose={() => setReporting(false)}
+          />
+        )}
       </div>
     </li>
   )

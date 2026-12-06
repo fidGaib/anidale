@@ -96,5 +96,10 @@ func (r *queryResolver) ReportedPosts(ctx context.Context, limit *int, offset *i
 
 // OpenReportsCount is the resolver for the openReportsCount field.
 func (r *queryResolver) OpenReportsCount(ctx context.Context) (int, error) {
-	return r.Posts.OpenReportsCount(ctx)
+	posts, err := r.Posts.OpenReportsCount(ctx)
+	if err != nil {
+		return 0, err
+	}
+	other, err := r.Moderation.OpenCount(ctx)
+	return posts + other, err
 }

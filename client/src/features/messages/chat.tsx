@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } f
 import { Link, useNavigate } from 'react-router-dom'
 
 import { useRefreshStore } from '@/entities/session'
+import { ReportDialog } from '@/features/report'
 import { assetUrl } from '@/shared/config'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import { useSocket } from '@/shared/hooks/useSocket'
@@ -78,6 +79,7 @@ export const Chat = ({ userId }: { userId: number }) => {
     return () => clearInterval(t)
   }, [])
   const closeMenu = useCallback(() => setMenu(null), [])
+  const [reportId, setReportId] = useState<number | null>(null)
   const isPinned = (id: number) => pinnedList.some((m) => m.id === id)
 
   const menuItems: ContextMenuItem[] = menu
@@ -101,6 +103,12 @@ export const Chat = ({ userId }: { userId: number }) => {
           label: isPinned(menu.message.id) ? 'Открепить' : 'Закрепить',
           onClick: () => void pinMessage(menu.message.id, !isPinned(menu.message.id)),
           svg: isPinned(menu.message.id) ? '/icons/unpin.svg' : '/icons/pin.svg',
+        },
+        {
+          label: 'Пожаловаться',
+          hidden: menu.message.senderId === myId,
+          onClick: () => setReportId(menu.message.id),
+          svg: '/icons/report.svg',
         },
         {
           label: 'Удалить у меня',
@@ -251,6 +259,13 @@ export const Chat = ({ userId }: { userId: number }) => {
   return (
     <div className={cl.chatBox}>
       {modal}
+      {reportId != null && (
+        <ReportDialog
+          title='Пожаловаться на сообщение'
+          target={{ type: 'message', id: reportId }}
+          onClose={() => setReportId(null)}
+        />
+      )}
       {menu && (
         <ContextMenu
           x={menu.x}
