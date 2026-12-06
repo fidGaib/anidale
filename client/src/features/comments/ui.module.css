@@ -5,28 +5,99 @@
 
 .form {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: 8px;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
+}
+
+/* Поле как в мессенджерах: скруглённая плашка, кнопка отправки внутри */
+.field {
+  display: flex;
+  align-items: flex-end;
+  flex: 1;
+  min-width: 0;
+  padding: 3px;
+  border: 1px solid transparent;
+  border-radius: 20px;
+  background: var(--input, rgba(128, 128, 128, 0.12));
+  transition: border-color 0.15s;
+}
+
+.field:focus-within {
+  border-color: rgba(128, 128, 128, 0.35);
 }
 
 .input {
   flex: 1;
+  min-width: 0;
   min-height: 34px;
   max-height: 120px;
-  padding: 7px 10px;
-  border: 1px solid var(--border, #d0d0d0);
-  border-radius: 10px;
-  background: var(--input, transparent);
+  padding: 7px 6px 7px 12px;
+  border: none;
+  background: transparent;
   color: var(--color-text-main);
   font-family: var(--font-text-main);
   font-size: var(--size-text-main);
-  resize: vertical;
+  line-height: 20px;
+  resize: none;
   outline: none;
 }
 
-.input:focus {
-  border-color: var(--accent);
+.input::placeholder {
+  color: var(--color-text-secondary, rgba(128, 128, 128, 0.9));
+}
+
+.send {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--accent);
+  cursor: pointer;
+  transition:
+    opacity 0.15s,
+    transform 0.15s;
+}
+
+.send:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.send:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+/* Пусто — кнопка приглушена, но остаётся на месте: поле не прыгает */
+.send:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* Иконка нарисована тёмной: на акцентной кнопке делаем её белой */
+.send img {
+  width: 17px;
+  height: 17px;
+  filter: brightness(0) invert(1);
+}
+
+.cancel {
+  flex-shrink: 0;
+  padding: 6px 4px;
+  border: none;
+  background: none;
+  color: var(--color-text-secondary, gray);
+  font-family: var(--font-text-main);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.cancel:hover {
+  color: var(--color-text-main);
 }
 
 .comment {

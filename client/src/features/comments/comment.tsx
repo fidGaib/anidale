@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { MentionTextarea } from '@/features/mentions'
 import { ReportDialog } from '@/features/report'
+import { assetUrl } from '@/shared/config'
 import ImageLoading from '@/shared/hooks/onLoadImage/onLoadImage'
 import { useSrcAvatar } from '@/shared/hooks/useSrcAvatar'
 import { formatDateTime } from '@/shared/lib/time'
-import { Btn } from '@/shared/ui/btn'
 import { RichText } from '@/shared/ui/rich-text'
 
 import { CommentItem } from './model'
@@ -42,37 +42,54 @@ export const CommentInput = ({
     el.focus()
     el.setSelectionRange(el.value.length, el.value.length)
   }, [autoFocus])
+  // Поле растёт вместе с текстом (до max-height в стилях), тянуть угол не нужно
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight}px`
+  }, [value])
+  const ready = !busy && Boolean(value.trim())
   return (
     <div className={cl.form}>
-      <MentionTextarea
-        ref={ref}
-        className={cl.input}
-        placeholder={placeholder}
-        value={value}
-        maxLength={MAX_LENGTH}
-        rows={1}
-        onChange={(e) => onChange(e.target.value)}
-        onValueChange={onChange}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && !e.shiftKey) {
-            e.preventDefault()
-            onSubmit()
-          }
-          if (e.key === 'Escape' && onCancel) {
-            // Escape закрывает только поле, а не окно записи
-            e.stopPropagation()
-            onCancel()
-          }
-        }}
-      />
+      <div className={cl.field}>
+        <MentionTextarea
+          ref={ref}
+          className={cl.input}
+          placeholder={placeholder}
+          value={value}
+          maxLength={MAX_LENGTH}
+          rows={1}
+          onChange={(e) => onChange(e.target.value)}
+          onValueChange={onChange}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault()
+              if (ready) onSubmit()
+            }
+            if (e.key === 'Escape' && onCancel) {
+              // Escape закрывает только поле, а не окно записи
+              e.stopPropagation()
+              onCancel()
+            }
+          }}
+        />
+        <button
+          type='button'
+          className={cl.send}
+          title={submitLabel}
+          aria-label={submitLabel}
+          disabled={!ready}
+          onClick={onSubmit}
+        >
+          <img src={assetUrl('/icons/send.svg')} alt='' />
+        </button>
+      </div>
       {onCancel && (
-        <Btn variant='ghost' onClick={onCancel}>
+        <button type='button' className={cl.cancel} onClick={onCancel}>
           Отмена
-        </Btn>
+        </button>
       )}
-      <Btn variant='primary' disabled={busy || !value.trim()} onClick={onSubmit}>
-        {submitLabel}
-      </Btn>
     </div>
   )
 }
