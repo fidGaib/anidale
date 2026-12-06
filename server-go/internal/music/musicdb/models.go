@@ -17,6 +17,18 @@ type AiCheck struct {
 	Attempts   int
 }
 
+type AnimeEmbedding struct {
+	ReleaseId       int
+	Vector          []byte
+	SourceUpdatedAt time.Time
+	CreatedAt       time.Time
+}
+
+type AnimeEmbeddingWanted struct {
+	ReleaseId int
+	WantedAt  time.Time
+}
+
 type AnimeEpisode struct {
 	ID           int
 	ReleaseId    int
@@ -84,6 +96,23 @@ type AnimeRelease struct {
 type AnimeReleaseGenre struct {
 	A int
 	B int
+}
+
+type AnimeReview struct {
+	ID        int
+	ReleaseId int
+	UserId    int
+	Score     int16
+	Text      string
+	Spoiler   bool
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type AnimeReviewLike struct {
+	ReviewId  int
+	UserId    int
+	CreatedAt time.Time
 }
 
 type AnimeScheduleEntry struct {
@@ -577,6 +606,14 @@ type UserBlock struct {
 	CreatedAt time.Time
 }
 
+type UserIdentity struct {
+	Provider   string
+	ProviderId string
+	UserId     int
+	Name       string
+	CreatedAt  time.Time
+}
+
 type UserPrivacy struct {
 	UserId     int
 	Profile    string
@@ -617,4 +654,10 @@ type WatchPartyMember struct {
 	Code     string
 	UserId   int
 	JoinedAt time.Time
+}
+
+type WebPushKey struct {
+	ID         int
+	PublicKey  string
+	PrivateKey string
 }

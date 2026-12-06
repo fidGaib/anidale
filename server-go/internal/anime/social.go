@@ -195,17 +195,6 @@ func (s *Service) notifyEpisode(ctx context.Context, actorID int, release animed
 	s.notifier.NotifyEpisode(context.WithoutCancel(ctx), actorID, release.ID, episode.ID, text, users)
 }
 
-// ---------- Похожие релизы ----------
-
-// Similar — релизы с общими жанрами, сначала из той же франшизы.
-func (s *Service) Similar(ctx context.Context, release *Release, limit int) ([]Release, error) {
-	rows, err := s.q.SimilarReleases(ctx, animedb.SimilarReleasesParams{ID: release.ID, Franchise: release.Franchise, Take: min(max(limit, 1), 24)})
-	if err != nil {
-		return nil, err
-	}
-	return s.cards(ctx, rows)
-}
-
 // ---------- Комментарии к серии ----------
 
 func commentFrom(id, episodeID int, text string, at time.Time, userID int, login, avatar string) EpisodeComment {

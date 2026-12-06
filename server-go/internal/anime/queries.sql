@@ -396,3 +396,6 @@ VALUES (sqlc.arg(release_id), sqlc.arg(title), sqlc.arg(url), sqlc.arg(position)
 -- name: SitemapReleases :many
 -- Опубликованные релизы для sitemap.xml (у файла предел — 50 000 адресов).
 SELECT "id", "updatedAt" FROM "AnimeRelease" WHERE "isPublished" ORDER BY "id" LIMIT 49000;
+
+-- name: PublishedReleasesByIDs :many
+SELECT * FROM "AnimeRelease" WHERE id = ANY(sqlc.arg(ids)::int[]) AND "isPublished";

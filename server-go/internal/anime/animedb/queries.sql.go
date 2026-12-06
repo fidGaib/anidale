@@ -1164,6 +1164,50 @@ func (q *Queries) PublishedGenres(ctx context.Context) ([]PublishedGenresRow, er
 	return items, nil
 }
 
+const publishedReleasesByIDs = `-- name: PublishedReleasesByIDs :many
+SELECT id, title, "originalTitle", description, year, season, type, "ageRating", status, poster, preview, franchise, "isPublished", "createdAt", "updatedAt", score, source, "sourceId", "sourceUrl" FROM "AnimeRelease" WHERE id = ANY($1::int[]) AND "isPublished"
+`
+
+func (q *Queries) PublishedReleasesByIDs(ctx context.Context, ids []int) ([]AnimeRelease, error) {
+	rows, err := q.db.Query(ctx, publishedReleasesByIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AnimeRelease{}
+	for rows.Next() {
+		var i AnimeRelease
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.OriginalTitle,
+			&i.Description,
+			&i.Year,
+			&i.Season,
+			&i.Type,
+			&i.AgeRating,
+			&i.Status,
+			&i.Poster,
+			&i.Preview,
+			&i.Franchise,
+			&i.IsPublished,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Score,
+			&i.Source,
+			&i.SourceId,
+			&i.SourceUrl,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const readyNeighbours = `-- name: ReadyNeighbours :many
 SELECT id, "releaseId", number, title, description, video, preview, duration, "publishedAt", "createdAt", transcode, "videoAv1", hls, "openingStart", "openingEnd", "endingStart", "endingEnd" FROM "AnimeEpisode"
 WHERE "releaseId" = $1 AND id <> $2 AND video <> '' AND transcode = 'done'

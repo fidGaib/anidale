@@ -173,6 +173,10 @@ func run() error {
 	if ai.Enabled() {
 		classifier = aimod.NewGigaChat(ai)
 		log.Info("ИИ-модерация включена")
+		// «Похожее» по смыслу описаний: ANIME_EMBED_DAILY — сколько релизов считать за сутки (расход токенов)
+		daily, _ := strconv.Atoi(os.Getenv("ANIME_EMBED_DAILY"))
+		animeService.SetEmbedder(ai, daily)
+		go animeService.RunEmbeddings(ctx)
 	}
 	// Вход через ВКонтакте и Telegram: без ключей кнопки не показываются
 	socialLogin := social.New(social.Config{VKClientID: cfg.VKClientID, TelegramBotToken: cfg.TelegramLoginBotToken,

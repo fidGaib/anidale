@@ -48,6 +48,11 @@ type Service struct {
 	hub Realtime
 	// playback — серии можно смотреть на сайте (ANIME_PLAYBACK); выключено — только «Где смотреть»
 	playback bool
+	// embedder — векторы текста для «Похожего» (GigaChat); nil — подбор без ИИ
+	embedder   Embedder
+	embedDaily int
+	embedNudge chan struct{}
+	index      *vectorIndex
 }
 
 // Nudger — очередь сжатия видео.
@@ -82,6 +87,8 @@ func NewService(pool *pgxpool.Pool, rdb *redis.Client, users *user.Service, stor
 		images:     client,
 		log:        log,
 		transcoder: noNudge{},
+		embedNudge: make(chan struct{}, 1),
+		index:      &vectorIndex{},
 	}
 }
 
