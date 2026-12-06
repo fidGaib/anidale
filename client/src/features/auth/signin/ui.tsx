@@ -1,9 +1,10 @@
 import { useMutation } from '@apollo/client'
 import { useState } from 'react'
 import { SubmitHandler, useForm } from 'react-hook-form'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 
 import { useRefreshStore } from '@/entities/session'
+import { SocialButtons } from '@/features/auth/social'
 import { LOGIN_TOTP, SIGNIN } from '@/shared/graphql/documents/auth'
 import { ButtonUI } from '@/shared/ui/button/ui'
 import Input from '@/shared/ui/input'
@@ -20,7 +21,10 @@ type LoggedIn = { id: number; login: string; avatar: string; email: string; isAc
 export const FormSignin = () => {
   const { register, handleSubmit } = useForm<InputValues>()
   const [login, { error }] = useMutation(SIGNIN)
-  const [ticket, setTicket] = useState('')
+  const params = new URLSearchParams(useLocation().search)
+  // После входа через соцсеть: нужен код 2FA или вход не удался
+  const [ticket, setTicket] = useState(params.get('totp') ?? '')
+  const socialError = params.get('social_error')
   const setRefreshData = useRefreshStore((state) => state.setRefreshData)
 
   const enter = (user: LoggedIn) => {
@@ -46,13 +50,14 @@ export const FormSignin = () => {
   return (
     <div className={cl.container}>
       <form className={cl.form} onSubmit={handleSubmit(onSubmit)}>
-        {error && <p>{error.message}</p>}
+        {(error || socialError) && <p>{error?.message ?? socialError}</p>}
         <Input {...register('email')} type='email' placeholder='E-mail...' required />
         <Input {...register('pass')} type='password' placeholder='Пароль...' required />
         <p className={cl.forgot}>
           <Link to='/forgot-password'>Забыли пароль?</Link>
         </p>
         <ButtonUI type='submit'>Войти</ButtonUI>
+        <SocialButtons />
         <p className={cl.redirect}>
           Нет аккаунта? - <Link to={'/signup'}>Регистрация</Link>
         </p>

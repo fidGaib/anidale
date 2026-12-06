@@ -7,6 +7,7 @@ const Signin = lazy(() => import('@/pages/auth/signin/'))
 const Signout = lazy(() => import('@/pages/auth/signout'))
 const Registration = lazy(() => import('@/pages/auth/signup/'))
 const VerifyEmail = lazy(() => import('@/pages/auth/verify-email'))
+const TelegramCallback = lazy(() => import('@/pages/auth/telegram'))
 const ForgotPassword = lazy(() => import('@/pages/auth/forgot-password'))
 const ResetPassword = lazy(() => import('@/pages/auth/reset-password'))
 const Settings = lazy(() => import('@/pages/settings'))
@@ -49,6 +50,7 @@ export const privateRoutes = [
   { path: '/article/:id/edit', element: ArticleEditor },
   { path: '/article/:id', element: Article },
   { path: '/verify-email', element: VerifyEmail },
+  { path: '/auth/telegram', element: TelegramCallback },
   { path: '/forgot-password', element: ForgotPassword },
   { path: '/reset-password', element: ResetPassword },
   { path: '/privacy', element: Privacy },
@@ -66,6 +68,7 @@ export const publicRoutes = [
   { path: '/signin', element: Signin },
   { path: '/signup', element: Registration },
   { path: '/verify-email', element: VerifyEmail },
+  { path: '/auth/telegram', element: TelegramCallback },
   { path: '/forgot-password', element: ForgotPassword },
   { path: '/reset-password', element: ResetPassword },
   { path: '/privacy', element: Privacy },

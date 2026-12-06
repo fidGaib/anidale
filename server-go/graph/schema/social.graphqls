@@ -1,0 +1,36 @@
+# ---------- Вход через ВКонтакте и Telegram ----------
+
+"Какие соцсети доступны для входа"
+type SocialConfig {
+  vk: Boolean!
+  "id бота для oauth.telegram.org; пусто — Telegram выключен"
+  telegramBotId: String!
+}
+
+type LinkedAccount {
+  "vk или telegram"
+  provider: String!
+  name: String!
+  linkedAt: Date!
+}
+
+type LoginMethods {
+  "Есть пароль (аккаунт из соцсети может быть без пароля)"
+  hasPassword: Boolean!
+  linked: [LinkedAccount!]!
+}
+
+extend type Query {
+  socialConfig: SocialConfig!
+  loginMethods: LoginMethods!
+}
+
+extend type Mutation {
+  """
+  Вход, регистрация (consent — согласие на обработку данных) или привязка (link) по данным
+  oauth.telegram.org (JSON из tgAuthResult). Включена 2FA — в ответе totpTicket.
+  """
+  telegramAuth(data: String!, link: Boolean!, consent: Boolean!): User
+  "Отвязать соцсеть; последний способ входа отвязать нельзя"
+  unlinkAccount(provider: String!): Boolean!
+}

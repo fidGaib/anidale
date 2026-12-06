@@ -65,6 +65,10 @@ func (p passwords) Hash(password string) (string, error) {
 
 // Verify понимает и Argon2id, и старые bcrypt-хеши (их заменяем при следующем входе).
 func (p passwords) Verify(password, stored string) bool {
+	// Аккаунт из соцсети без пароля: войти паролем нельзя
+	if stored == "" || password == "" {
+		return false
+	}
 	if !strings.HasPrefix(stored, "$argon2") {
 		return bcrypt.CompareHashAndPassword([]byte(stored), p.peppered(password)) == nil
 	}

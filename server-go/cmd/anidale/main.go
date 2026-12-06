@@ -51,6 +51,7 @@ import (
 	"anidale/internal/realtime"
 	"anidale/internal/search"
 	"anidale/internal/server"
+	"anidale/internal/social"
 	"anidale/internal/ssr"
 	"anidale/internal/story"
 	"anidale/internal/transcode"
@@ -173,6 +174,9 @@ func run() error {
 		classifier = aimod.NewGigaChat(ai)
 		log.Info("ИИ-модерация включена")
 	}
+	// Вход через ВКонтакте и Telegram: без ключей кнопки не показываются
+	socialLogin := social.New(social.Config{VKClientID: cfg.VKClientID, TelegramBotToken: cfg.TelegramLoginBotToken,
+		SiteURL: cfg.ClientURL}, users, log)
 	adminBot := telegram.New(cfg.TelegramBotToken, cfg.TelegramChatID)
 	go aimod.New(pool, classifier, adminBot, cfg.ClientURL, log).Run(ctx)
 	communities := community.NewAccess(pool)
@@ -273,6 +277,7 @@ func run() error {
 		Push:          pusher,
 		ClientLog:     clientlog.New(limiter, log),
 		Moderation:    moderation.New(pool, users, posts, animeService, messages, limiter, log),
+		Social:        socialLogin,
 	}
 
 	// Пост, релиз, серия и статья по ссылке: содержимое отрисовывает сервис render (Rust, Dioxus), сервер
@@ -297,7 +302,9 @@ func run() error {
 			Storage:     access.FileHandler(files),
 			Pages:       pages.Routes(),
 			API: map[string]http.Handler{
-				"GET /api/account/export": export.New(pool, users, messages, limiter, log).Handler(),
+				"GET /api/account/export":   export.New(pool, users, messages, limiter, log).Handler(),
+				"GET /api/auth/vk/start":    socialLogin.VKStart(),
+				"GET /api/auth/vk/callback": socialLogin.VKCallback(),
 			},
 			Started: time.Now(),
 		}),

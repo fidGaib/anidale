@@ -1,0 +1,48 @@
+.social {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.or {
+  color: var(--color-text-secondary, #888);
+  font-size: 13px;
+}
+
+.buttons {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 130px;
+  padding: 9px 16px;
+  border: none;
+  border-radius: 10px;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.vk {
+  background: #0077ff;
+}
+
+.telegram {
+  background: #229ed9;
+}
+
+.disabled,
+.button:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}

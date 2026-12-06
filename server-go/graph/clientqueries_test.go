@@ -35,6 +35,7 @@ import (
 	"anidale/internal/poll"
 	"anidale/internal/post"
 	"anidale/internal/privacy"
+	"anidale/internal/social"
 	"anidale/internal/story"
 	"anidale/internal/testenv"
 	"anidale/internal/testenv/testsvc"
@@ -129,6 +130,7 @@ func newApp(t *testing.T) *app {
 		Stories:  story.NewService(pool, d.Users, d.Access, d.Hub, d.Files, images, d.Limiter, log),
 		Polls:    polls,
 	}
+	r.Social = social.New(social.Config{VKClientID: "1", TelegramBotToken: "1:x", SiteURL: "http://localhost"}, d.Users, log)
 	r.Moderation = moderation.New(pool, d.Users, posts, animeService, messages, d.Limiter, log)
 	h := httpx.WithRequest(false, false)(NewHandler(r, false, log))
 	return &app{t: t, handler: h, log: logs, r: r,

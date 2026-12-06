@@ -42,6 +42,8 @@ models:
     model: anidale/internal/user.BannedUser
   TotpSetup:
     model: anidale/internal/user.TotpSetup
+  LinkedAccount:
+    model: anidale/internal/user.LinkedAccount
   AnimeRelease:
     model: anidale/internal/anime.Release
   AnimeGenre:

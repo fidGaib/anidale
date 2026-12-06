@@ -1,8 +1,9 @@
 import { useMutation } from '@apollo/client'
 import { SubmitHandler, useForm } from 'react-hook-form'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 
 import { useRefreshStore } from '@/entities/session'
+import { SocialButtons } from '@/features/auth/social'
 import { REGISTRATION } from '@/shared/graphql/documents/auth'
 import { isPasswordReady, PASSWORD_MIN } from '@/shared/lib/password'
 import { ButtonUI } from '@/shared/ui/button/ui'
@@ -31,6 +32,7 @@ export const FormSignup = () => {
   const email = watch('email') ?? ''
   const pass = watch('pass') ?? ''
   const consent = watch('consent') ?? false
+  const social = new URLSearchParams(useLocation().search).get('social')
   const canSubmit = isPasswordReady(pass, [email]) && consent
   const onSubmit: SubmitHandler<InputValues> = ({ email, pass, pass2, consent }) => {
     REG({ variables: { email, pass, pass2, consent }, fetchPolicy: 'network-only' })
@@ -83,6 +85,13 @@ export const FormSignup = () => {
         <ButtonUI type='submit' disabled={!canSubmit}>
           Регистрация
         </ButtonUI>
+        {social && (
+          <p>
+            Аккаунта {social === 'vk' ? 'ВКонтакте' : 'Telegram'} у нас ещё нет. Отметьте согласие выше и нажмите
+            кнопку ещё раз — аккаунт создастся без пароля.
+          </p>
+        )}
+        <SocialButtons consent={consent} disabled={!consent} />
         <p className={cl.redirect}>
           Есть аккаунт? - <Link to={'/signin'}>Войти</Link>
         </p>

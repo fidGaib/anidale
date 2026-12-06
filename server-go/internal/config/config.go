@@ -72,6 +72,11 @@ type Config struct {
 	// TelegramBotToken и TelegramChatID — бот уведомлений администратору (тот же, что о сбоях).
 	TelegramBotToken string
 	TelegramChatID   string
+
+	// VKClientID — приложение VK ID для входа через ВКонтакте; пусто — выключено.
+	VKClientID string
+	// TelegramLoginBotToken — бот для входа через Telegram (у бота /setdomain); пусто — выключено.
+	TelegramLoginBotToken string
 }
 
 type SMTP struct {
@@ -155,6 +160,8 @@ func Load() (*Config, error) {
 	}
 	cfg.TelegramBotToken = os.Getenv("TELEGRAM_BOT_TOKEN")
 	cfg.TelegramChatID = env("TELEGRAM_CHAT_ID", "")
+	cfg.VKClientID = env("VK_CLIENT_ID", "")
+	cfg.TelegramLoginBotToken = os.Getenv("TELEGRAM_LOGIN_BOT_TOKEN")
 	cfg.MessageKey = os.Getenv("MESSAGE_KEY")
 	for _, k := range strings.Split(os.Getenv("MESSAGE_KEYS_OLD"), ",") {
 		if k = strings.TrimSpace(k); k != "" {

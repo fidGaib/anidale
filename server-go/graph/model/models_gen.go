@@ -6,6 +6,7 @@ import (
 	"anidale/internal/community"
 	"anidale/internal/content"
 	"anidale/internal/post"
+	"anidale/internal/user"
 	"time"
 
 	"github.com/99designs/gqlgen/graphql"
@@ -144,6 +145,12 @@ type Login struct {
 	Pass  string `json:"pass"`
 }
 
+type LoginMethods struct {
+	// Есть пароль (аккаунт из соцсети может быть без пароля)
+	HasPassword bool                 `json:"hasPassword"`
+	Linked      []user.LinkedAccount `json:"linked"`
+}
+
 type Mutation struct {
 }
 
@@ -196,6 +203,13 @@ type SearchResult struct {
 	PostsTotal       int `json:"postsTotal"`
 	MusicTotal       int `json:"musicTotal"`
 	CommunitiesTotal int `json:"communitiesTotal"`
+}
+
+// Какие соцсети доступны для входа
+type SocialConfig struct {
+	Vk bool `json:"vk"`
+	// id бота для oauth.telegram.org; пусто — Telegram выключен
+	TelegramBotID string `json:"telegramBotId"`
 }
 
 type TotpStatus struct {

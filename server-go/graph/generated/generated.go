@@ -340,6 +340,17 @@ type ComplexityRoot struct {
 		LikesCount func(childComplexity int) int
 	}
 
+	LinkedAccount struct {
+		LinkedAt func(childComplexity int) int
+		Name     func(childComplexity int) int
+		Provider func(childComplexity int) int
+	}
+
+	LoginMethods struct {
+		HasPassword func(childComplexity int) int
+		Linked      func(childComplexity int) int
+	}
+
 	Mention struct {
 		Login func(childComplexity int) int
 		User  func(childComplexity int) int
@@ -501,6 +512,7 @@ type ComplexityRoot struct {
 		SetNotificationSetting    func(childComplexity int, typeArg string, enabled bool) int
 		Subscribe                 func(childComplexity int, userID int) int
 		SyncWatchParty            func(childComplexity int, code string, episodeID int, position float64, paused bool) int
+		TelegramAuth              func(childComplexity int, data string, link bool, consent bool) int
 		TotpDisable               func(childComplexity int, pass string, code string) int
 		TotpEnable                func(childComplexity int, code string) int
 		TotpRecoveryCodes         func(childComplexity int, pass string) int
@@ -508,6 +520,7 @@ type ComplexityRoot struct {
 		UnbanCommunityMember      func(childComplexity int, id int, userID int) int
 		UnbanUser                 func(childComplexity int, userID int) int
 		UnblockUser               func(childComplexity int, userID int) int
+		UnlinkAccount             func(childComplexity int, provider string) int
 		UnregisterPushToken       func(childComplexity int, token string) int
 		Unsubscribe               func(childComplexity int, userID int) int
 		UpdateCommunity           func(childComplexity int, id int, name *string, description *string, status *string, website *string, isClosed *bool, avatar *graphql.Upload, cover *graphql.Upload, removeCover *bool) int
@@ -720,6 +733,7 @@ type ComplexityRoot struct {
 		GetUserCommunities       func(childComplexity int, userID int, limit int) int
 		GetUsers                 func(childComplexity int, limit *int, offset *int, search *string) int
 		GetVideos                func(childComplexity int, id int, limit *int, offset *int) int
+		LoginMethods             func(childComplexity int) int
 		Logout                   func(childComplexity int) int
 		MentionSuggestions       func(childComplexity int, search string, limit *int) int
 		ModerationReports        func(childComplexity int, limit *int, offset *int) int
@@ -733,6 +747,7 @@ type ComplexityRoot struct {
 		Search                   func(childComplexity int, query string, typeArg *string, limit int, page int) int
 		SearchMessages           func(childComplexity int, userID int, query string, beforeID *int, limit int) int
 		Sessions                 func(childComplexity int) int
+		SocialConfig             func(childComplexity int) int
 		StoryViewers             func(childComplexity int, id int) int
 		TotpStatus               func(childComplexity int) int
 		UnreadNotificationsCount func(childComplexity int) int
@@ -786,6 +801,11 @@ type ComplexityRoot struct {
 		PostsTotal       func(childComplexity int) int
 		Users            func(childComplexity int) int
 		UsersTotal       func(childComplexity int) int
+	}
+
+	SocialConfig struct {
+		TelegramBotID func(childComplexity int) int
+		Vk            func(childComplexity int) int
 	}
 
 	Story struct {
@@ -1000,6 +1020,8 @@ type MutationResolver interface {
 	AddComment(ctx context.Context, postID int, text string, replyTo *int) (*post.Comment, error)
 	EditComment(ctx context.Context, id int, text string) (*post.Comment, error)
 	RemoveComment(ctx context.Context, id int) (bool, error)
+	TelegramAuth(ctx context.Context, data string, link bool, consent bool) (*model.User, error)
+	UnlinkAccount(ctx context.Context, provider string) (bool, error)
 	CreateStory(ctx context.Context, image graphql.Upload, text *string, communityID *int) (*story.Story, error)
 	ViewStory(ctx context.Context, id int) (bool, error)
 	DeleteStory(ctx context.Context, id int) (bool, error)
@@ -1094,6 +1116,8 @@ type QueryResolver interface {
 	GetComments(ctx context.Context, postID int, limit int, page int) ([]post.Comment, error)
 	GetCommentReplies(ctx context.Context, commentID int, limit int, page int) ([]post.Comment, error)
 	Search(ctx context.Context, query string, typeArg *string, limit int, page int) (*model.SearchResult, error)
+	SocialConfig(ctx context.Context) (*model.SocialConfig, error)
+	LoginMethods(ctx context.Context) (*model.LoginMethods, error)
 	GetStories(ctx context.Context) ([]story.Group, error)
 	GetCommunityStories(ctx context.Context, id int) ([]story.Story, error)
 	StoryViewers(ctx context.Context, id int) ([]story.Viewer, error)
@@ -2338,6 +2362,38 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.LikeState.LikesCount(childComplexity), true
+
+	case "LinkedAccount.linkedAt":
+		if e.ComplexityRoot.LinkedAccount.LinkedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.LinkedAccount.LinkedAt(childComplexity), true
+	case "LinkedAccount.name":
+		if e.ComplexityRoot.LinkedAccount.Name == nil {
+			break
+		}
+
+		return e.ComplexityRoot.LinkedAccount.Name(childComplexity), true
+	case "LinkedAccount.provider":
+		if e.ComplexityRoot.LinkedAccount.Provider == nil {
+			break
+		}
+
+		return e.ComplexityRoot.LinkedAccount.Provider(childComplexity), true
+
+	case "LoginMethods.hasPassword":
+		if e.ComplexityRoot.LoginMethods.HasPassword == nil {
+			break
+		}
+
+		return e.ComplexityRoot.LoginMethods.HasPassword(childComplexity), true
+	case "LoginMethods.linked":
+		if e.ComplexityRoot.LoginMethods.Linked == nil {
+			break
+		}
+
+		return e.ComplexityRoot.LoginMethods.Linked(childComplexity), true
 
 	case "Mention.login":
 		if e.ComplexityRoot.Mention.Login == nil {
@@ -3625,6 +3681,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.SyncWatchParty(childComplexity, args["code"].(string), args["episodeId"].(int), args["position"].(float64), args["paused"].(bool)), true
+	case "Mutation.telegramAuth":
+		if e.ComplexityRoot.Mutation.TelegramAuth == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_telegramAuth_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.TelegramAuth(childComplexity, args["data"].(string), args["link"].(bool), args["consent"].(bool)), true
 	case "Mutation.totpDisable":
 		if e.ComplexityRoot.Mutation.TotpDisable == nil {
 			break
@@ -3697,6 +3764,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.UnblockUser(childComplexity, args["userId"].(int)), true
+	case "Mutation.unlinkAccount":
+		if e.ComplexityRoot.Mutation.UnlinkAccount == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_unlinkAccount_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.UnlinkAccount(childComplexity, args["provider"].(string)), true
 	case "Mutation.unregisterPushToken":
 		if e.ComplexityRoot.Mutation.UnregisterPushToken == nil {
 			break
@@ -5062,6 +5140,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.Query.GetVideos(childComplexity, args["id"].(int), args["limit"].(*int), args["offset"].(*int)), true
 
+	case "Query.loginMethods":
+		if e.ComplexityRoot.Query.LoginMethods == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.LoginMethods(childComplexity), true
 	case "Query.logout":
 		if e.ComplexityRoot.Query.Logout == nil {
 			break
@@ -5175,6 +5259,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.Sessions(childComplexity), true
+	case "Query.socialConfig":
+		if e.ComplexityRoot.Query.SocialConfig == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.SocialConfig(childComplexity), true
 	case "Query.storyViewers":
 		if e.ComplexityRoot.Query.StoryViewers == nil {
 			break
@@ -5423,6 +5513,19 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.SearchResult.UsersTotal(childComplexity), true
+
+	case "SocialConfig.telegramBotId":
+		if e.ComplexityRoot.SocialConfig.TelegramBotID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SocialConfig.TelegramBotID(childComplexity), true
+	case "SocialConfig.vk":
+		if e.ComplexityRoot.SocialConfig.Vk == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SocialConfig.Vk(childComplexity), true
 
 	case "Story.date":
 		if e.ComplexityRoot.Story.Date == nil {
@@ -7242,6 +7345,43 @@ type SearchResult {
   communitiesTotal: Int!
 }
 `, BuiltIn: false},
+	{Name: "../schema/social.graphqls", Input: `# ---------- Вход через ВКонтакте и Telegram ----------
+
+"Какие соцсети доступны для входа"
+type SocialConfig {
+  vk: Boolean!
+  "id бота для oauth.telegram.org; пусто — Telegram выключен"
+  telegramBotId: String!
+}
+
+type LinkedAccount {
+  "vk или telegram"
+  provider: String!
+  name: String!
+  linkedAt: Date!
+}
+
+type LoginMethods {
+  "Есть пароль (аккаунт из соцсети может быть без пароля)"
+  hasPassword: Boolean!
+  linked: [LinkedAccount!]!
+}
+
+extend type Query {
+  socialConfig: SocialConfig!
+  loginMethods: LoginMethods!
+}
+
+extend type Mutation {
+  """
+  Вход, регистрация (consent — согласие на обработку данных) или привязка (link) по данным
+  oauth.telegram.org (JSON из tgAuthResult). Включена 2FA — в ответе totpTicket.
+  """
+  telegramAuth(data: String!, link: Boolean!, consent: Boolean!): User
+  "Отвязать соцсеть; последний способ входа отвязать нельзя"
+  unlinkAccount(provider: String!): Boolean!
+}
+`, BuiltIn: false},
 	{Name: "../schema/story.graphqls", Input: `extend type Query {
   "Активные истории (до 24 часов), сгруппированные по людям: свои, затем непросмотренные, затем просмотренные"
   getStories: [StoryGroup!]!
@@ -8065,6 +8205,28 @@ func (ec *executionContext) childFields_LikeState(ctx context.Context, field gra
 	return nil, fmt.Errorf("no field named %q was found under type LikeState", field.Name)
 }
 
+func (ec *executionContext) childFields_LinkedAccount(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "provider":
+		return ec.fieldContext_LinkedAccount_provider(ctx, field)
+	case "name":
+		return ec.fieldContext_LinkedAccount_name(ctx, field)
+	case "linkedAt":
+		return ec.fieldContext_LinkedAccount_linkedAt(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type LinkedAccount", field.Name)
+}
+
+func (ec *executionContext) childFields_LoginMethods(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "hasPassword":
+		return ec.fieldContext_LoginMethods_hasPassword(ctx, field)
+	case "linked":
+		return ec.fieldContext_LoginMethods_linked(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type LoginMethods", field.Name)
+}
+
 func (ec *executionContext) childFields_Mention(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "login":
@@ -8563,6 +8725,16 @@ func (ec *executionContext) childFields_SearchResult(ctx context.Context, field 
 		return ec.fieldContext_SearchResult_communitiesTotal(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type SearchResult", field.Name)
+}
+
+func (ec *executionContext) childFields_SocialConfig(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "vk":
+		return ec.fieldContext_SocialConfig_vk(ctx, field)
+	case "telegramBotId":
+		return ec.fieldContext_SocialConfig_telegramBotId(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type SocialConfig", field.Name)
 }
 
 func (ec *executionContext) childFields_Story(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -10765,6 +10937,36 @@ func (ec *executionContext) field_Mutation_syncWatchParty_args(ctx context.Conte
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_telegramAuth_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "data",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["data"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "link",
+		func(ctx context.Context, v any) (bool, error) {
+			return ec.unmarshalNBoolean2bool(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["link"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "consent",
+		func(ctx context.Context, v any) (bool, error) {
+			return ec.unmarshalNBoolean2bool(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["consent"] = arg2
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_totpDisable_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -10862,6 +11064,20 @@ func (ec *executionContext) field_Mutation_unblockUser_args(ctx context.Context,
 		return nil, err
 	}
 	args["userId"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_unlinkAccount_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "provider",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["provider"] = arg0
 	return args, nil
 }
 
@@ -17589,6 +17805,130 @@ func (ec *executionContext) fieldContext_LikeState_likesCount(_ context.Context,
 	return graphql.NewScalarFieldContext("LikeState", field, false, false, "Int")
 }
 
+func (ec *executionContext) _LinkedAccount_provider(ctx context.Context, field graphql.CollectedField, obj *user.LinkedAccount) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_LinkedAccount_provider(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Provider, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_LinkedAccount_provider(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("LinkedAccount", field, false, false, "String")
+}
+
+func (ec *executionContext) _LinkedAccount_name(ctx context.Context, field graphql.CollectedField, obj *user.LinkedAccount) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_LinkedAccount_name(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Name, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_LinkedAccount_name(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("LinkedAccount", field, false, false, "String")
+}
+
+func (ec *executionContext) _LinkedAccount_linkedAt(ctx context.Context, field graphql.CollectedField, obj *user.LinkedAccount) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_LinkedAccount_linkedAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.LinkedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNDate2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_LinkedAccount_linkedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("LinkedAccount", field, false, false, "Date")
+}
+
+func (ec *executionContext) _LoginMethods_hasPassword(ctx context.Context, field graphql.CollectedField, obj *model.LoginMethods) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_LoginMethods_hasPassword(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.HasPassword, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_LoginMethods_hasPassword(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("LoginMethods", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _LoginMethods_linked(ctx context.Context, field graphql.CollectedField, obj *model.LoginMethods) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_LoginMethods_linked(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Linked, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []user.LinkedAccount) graphql.Marshaler {
+			return ec.marshalNLinkedAccount2ᚕanidaleᚋinternalᚋuserᚐLinkedAccountᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_LoginMethods_linked(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "LoginMethods",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_LinkedAccount(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Mention_login(ctx context.Context, field graphql.CollectedField, obj *post.Mention) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -22458,6 +22798,94 @@ func (ec *executionContext) fieldContext_Mutation_removeComment(ctx context.Cont
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Mutation_removeComment_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_telegramAuth(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_telegramAuth(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().TelegramAuth(ctx, fc.Args["data"].(string), fc.Args["link"].(bool), fc.Args["consent"].(bool))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.User) graphql.Marshaler {
+			return ec.marshalOUser2ᚖanidaleᚋgraphᚋmodelᚐUser(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_telegramAuth(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_User(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_telegramAuth_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_unlinkAccount(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_unlinkAccount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().UnlinkAccount(ctx, fc.Args["provider"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_unlinkAccount(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_unlinkAccount_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -28611,6 +29039,70 @@ func (ec *executionContext) fieldContext_Query_search(ctx context.Context, field
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_socialConfig(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_socialConfig(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().SocialConfig(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.SocialConfig) graphql.Marshaler {
+			return ec.marshalNSocialConfig2ᚖanidaleᚋgraphᚋmodelᚐSocialConfig(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_socialConfig(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_SocialConfig(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_loginMethods(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_loginMethods(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().LoginMethods(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.LoginMethods) graphql.Marshaler {
+			return ec.marshalNLoginMethods2ᚖanidaleᚋgraphᚋmodelᚐLoginMethods(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_loginMethods(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_LoginMethods(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query_getStories(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -30046,6 +30538,52 @@ func (ec *executionContext) _SearchResult_communitiesTotal(ctx context.Context, 
 }
 func (ec *executionContext) fieldContext_SearchResult_communitiesTotal(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("SearchResult", field, false, false, "Int")
+}
+
+func (ec *executionContext) _SocialConfig_vk(ctx context.Context, field graphql.CollectedField, obj *model.SocialConfig) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SocialConfig_vk(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Vk, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SocialConfig_vk(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SocialConfig", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _SocialConfig_telegramBotId(ctx context.Context, field graphql.CollectedField, obj *model.SocialConfig) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SocialConfig_telegramBotId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.TelegramBotID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SocialConfig_telegramBotId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SocialConfig", field, false, false, "String")
 }
 
 func (ec *executionContext) _Story_id(ctx context.Context, field graphql.CollectedField, obj *story.Story) (ret graphql.Marshaler) {
@@ -36179,6 +36717,87 @@ func (ec *executionContext) _LikeState(ctx context.Context, sel ast.SelectionSet
 	return out
 }
 
+var linkedAccountImplementors = []string{"LinkedAccount"}
+
+func (ec *executionContext) _LinkedAccount(ctx context.Context, sel ast.SelectionSet, obj *user.LinkedAccount) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, linkedAccountImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("LinkedAccount")
+		case "provider":
+			out.Values[i] = ec._LinkedAccount_provider(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "name":
+			out.Values[i] = ec._LinkedAccount_name(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "linkedAt":
+			out.Values[i] = ec._LinkedAccount_linkedAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var loginMethodsImplementors = []string{"LoginMethods"}
+
+func (ec *executionContext) _LoginMethods(ctx context.Context, sel ast.SelectionSet, obj *model.LoginMethods) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, loginMethodsImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("LoginMethods")
+		case "hasPassword":
+			out.Values[i] = ec._LoginMethods_hasPassword(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "linked":
+			out.Values[i] = ec._LoginMethods_linked(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var mentionImplementors = []string{"Mention"}
 
 func (ec *executionContext) _Mention(ctx context.Context, sel ast.SelectionSet, obj *post.Mention) graphql.Marshaler {
@@ -37222,6 +37841,20 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 		case "removeComment":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_removeComment(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "telegramAuth":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_telegramAuth(ctx, field)
+			})
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "unlinkAccount":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_unlinkAccount(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
@@ -38686,6 +39319,18 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_search(ctx, field)
 				})
+		case "socialConfig":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_socialConfig(ctx, field)
+				})
+		case "loginMethods":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_loginMethods(ctx, field)
+				})
 		case "getStories":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
 				true, true,
@@ -39081,6 +39726,44 @@ func (ec *executionContext) _SearchResult(ctx context.Context, sel ast.Selection
 			}
 		case "communitiesTotal":
 			out.Values[i] = ec._SearchResult_communitiesTotal(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var socialConfigImplementors = []string{"SocialConfig"}
+
+func (ec *executionContext) _SocialConfig(ctx context.Context, sel ast.SelectionSet, obj *model.SocialConfig) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, socialConfigImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("SocialConfig")
+		case "vk":
+			out.Values[i] = ec._SocialConfig_vk(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "telegramBotId":
+			out.Values[i] = ec._SocialConfig_telegramBotId(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -40877,9 +41560,37 @@ func (ec *executionContext) marshalNLikeState2ᚖanidaleᚋinternalᚋpostᚐLik
 	return ec._LikeState(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalNLinkedAccount2anidaleᚋinternalᚋuserᚐLinkedAccount(ctx context.Context, sel ast.SelectionSet, v user.LinkedAccount) graphql.Marshaler {
+	return ec._LinkedAccount(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNLinkedAccount2ᚕanidaleᚋinternalᚋuserᚐLinkedAccountᚄ(ctx context.Context, sel ast.SelectionSet, v []user.LinkedAccount) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNLinkedAccount2anidaleᚋinternalᚋuserᚐLinkedAccount(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
 func (ec *executionContext) unmarshalNLogin2anidaleᚋgraphᚋmodelᚐLogin(ctx context.Context, v any) (model.Login, error) {
 	res, err := ec.unmarshalInputLogin(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNLoginMethods2ᚖanidaleᚋgraphᚋmodelᚐLoginMethods(ctx context.Context, sel ast.SelectionSet, v *model.LoginMethods) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "LoginMethods!")
+		return graphql.Null
+	}
+	return ec._LoginMethods(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNMention2anidaleᚋinternalᚋpostᚐMention(ctx context.Context, sel ast.SelectionSet, v post.Mention) graphql.Marshaler {
@@ -41290,6 +42001,14 @@ func (ec *executionContext) marshalNSearchResult2ᚖanidaleᚋgraphᚋmodelᚐSe
 		return graphql.Null
 	}
 	return ec._SearchResult(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNSocialConfig2ᚖanidaleᚋgraphᚋmodelᚐSocialConfig(ctx context.Context, sel ast.SelectionSet, v *model.SocialConfig) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "SocialConfig!")
+		return graphql.Null
+	}
+	return ec._SocialConfig(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNStory2anidaleᚋinternalᚋstoryᚐStory(ctx context.Context, sel ast.SelectionSet, v story.Story) graphql.Marshaler {

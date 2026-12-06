@@ -64,6 +64,10 @@ func layout(title, text, link, button string) string {
 }
 
 func (m *Mailer) send(ctx context.Context, to, subject, body, link string) error {
+	// Служебный адрес аккаунта из соцсети без почты: писать некуда
+	if strings.HasSuffix(strings.ToLower(to), ".invalid") {
+		return nil
+	}
 	if m.cfg.Host == "" {
 		m.log.Info("SMTP не настроен, письмо не отправлено", "to", to, "subject", subject, "link", link)
 		return nil

@@ -2,7 +2,8 @@
 # Ключи внешних сервисов приложения → /etc/anidale/app.env (640 root:anidale, подключён к anidale.service).
 # Запуск: ssh -t root@сервер anidale-keys-setup
 #
-# Сейчас: GigaChat (ИИ-модерация, «Похожее»). Ключ авторизации — developers.sber.ru → GigaChat API →
+# Сейчас: GigaChat (ИИ-модерация, «Похожее»), вход через ВКонтакте (ID приложения VK ID)
+# и через Telegram (токен бота для входа, у бота /setdomain anidale.ru). Ключ авторизации — developers.sber.ru → GigaChat API →
 # «Получить ключ» (Authorization key). Ключ вводится скрыто и не выводится на экран.
 # Бот администратора для сообщений ИИ-модерации берётся из /etc/anidale/alert.env (anidale-alert-setup).
 # Пустой ввод оставляет прежнее значение.
@@ -39,6 +40,25 @@ if [ -n "$input" ]; then
   echo "Ключ GigaChat подходит."
 fi
 
+vk=$(get VK_CLIENT_ID)
+read -rp "ID приложения VK ID (id.vk.com → Приложения; Enter — ${vk:-пропустить}): " input
+input=$(printf '%s' "$input" | tr -d '[:space:]')
+if [ -n "$input" ]; then
+  [[ "$input" =~ ^[0-9]+$ ]] || { echo "ID приложения — число"; exit 1; }
+  vk=$input
+fi
+
+login_bot=$(get TELEGRAM_LOGIN_BOT_TOKEN)
+read -rsp "Токен бота для входа через Telegram (Enter — ${login_bot:+оставить прежний}${login_bot:-пропустить}): " input; echo
+input=$(printf '%s' "$input" | tr -d '[:space:]')
+if [ -n "$input" ]; then
+  [[ "$input" =~ ^[0-9]+:[A-Za-z0-9_-]{30,}$ ]] || { echo "Это не похоже на токен (вид: 123456789:AA...)"; exit 1; }
+  me=$(curl -s --max-time 15 "https://api.telegram.org/bot${input}/getMe")
+  grep -q '"ok":true' <<<"$me" || { echo "Telegram не принял токен"; exit 1; }
+  echo "Бот для входа: @$(python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["username"])' <<<"$me") — не забудьте /setdomain anidale.ru у @BotFather"
+  login_bot=$input
+fi
+
 bot=""; chat=""
 if [ -f $dir/alert.env ]; then
   bot=$(grep -E '^TELEGRAM_BOT_TOKEN=' $dir/alert.env | cut -d= -f2- || true)
@@ -51,6 +71,8 @@ umask 027
   echo "# Создано anidale-keys-setup $(date -I). Не редактируйте вручную — запустите скрипт ещё раз."
   if [ -n "$key" ]; then printf 'GIGACHAT_AUTH_KEY=%s\nGIGACHAT_CA_FILE=%s\n' "$key" "$ca"; fi
   if [ -n "$bot" ]; then printf 'TELEGRAM_BOT_TOKEN=%s\nTELEGRAM_CHAT_ID=%s\n' "$bot" "$chat"; fi
+  if [ -n "$vk" ]; then printf 'VK_CLIENT_ID=%s\n' "$vk"; fi
+  if [ -n "$login_bot" ]; then printf 'TELEGRAM_LOGIN_BOT_TOKEN=%s\n' "$login_bot"; fi
 } > "$env.new"
 chown root:anidale "$env.new"; chmod 640 "$env.new"; mv "$env.new" "$env"
 echo "Сохранено в $env"

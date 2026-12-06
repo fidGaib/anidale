@@ -10,6 +10,7 @@ import (
 	"anidale/internal/friend"
 	"anidale/internal/message"
 	"anidale/internal/moderation"
+	"anidale/internal/social"
 	"anidale/internal/music"
 	"anidale/internal/notify"
 	"anidale/internal/photo"
@@ -42,4 +43,5 @@ type Resolver struct {
 	Push          *push.Service
 	ClientLog     *clientlog.Service
 	Moderation    *moderation.Service
+	Social        *social.Service
 }
