@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(go install *)",
+      "Bash(cargo install *)",
+      "Bash(govulncheck *)",
+      "Bash(cargo audit *)",
+      "PowerShell(go install *)",
+      "PowerShell(cargo install *)",
+      "PowerShell(govulncheck *)",
+      "PowerShell(cargo audit *)"
+    ]
+  }
+}
