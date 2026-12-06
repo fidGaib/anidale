@@ -13,6 +13,8 @@ import { RichText } from '@/shared/ui/rich-text'
 import { LONG_PRESS_MS, albumTileStyle, replyLabel } from './helpers'
 import { CheckIcon } from './icons'
 import { Attachment, ChatMessage, Reaction, useMessagesStore } from './module'
+import { PostCard } from './post-card'
+import { findPostLink } from './post-link'
 import cl from './ui.module.css'
 
 /** Аудио из сообщения в виде трека для общего плеера. Отрицательный id не пересекается с id треков из раздела музыки. */
@@ -116,10 +118,16 @@ export const MessageBubble = ({
   const pressTimer = useRef<number | undefined>(undefined)
   const cancelPress = () => window.clearTimeout(pressTimer.current)
   const hasReactions = message.reactions.length > 0
+  // Ссылка на пост рисуется карточкой; если кроме ссылки ничего нет, сам текст не показываем
+  const postLink = findPostLink(message.text)
+  const postOnly = !!postLink?.only
+  const text = postOnly ? '' : message.text
   // Где стоит время. С текстом — в конце последней строки (невидимая копия в тексте держит ему место);
   // сообщение заканчивается фото — плашкой поверх картинки; иначе — отдельной строкой (с реакциями)
   const stampMode =
-    message.text && !hasReactions
+    postOnly && !hasReactions
+      ? 'post'
+      : text && !postLink && !hasReactions
       ? 'inline'
       : !message.text && !hasReactions && others.length === 0 && images.length > 0
       ? 'media'
@@ -149,6 +157,7 @@ export const MessageBubble = ({
   const stampClass = {
     inline: cl.stampFloat,
     media: cl.stampOnMedia,
+    post: cl.stampOnMedia,
     row: cl.stampInRow,
     block: '',
   }[stampMode]
@@ -175,7 +184,9 @@ export const MessageBubble = ({
       {selecting && <input type='checkbox' className={cl.selectBox} checked={selected} readOnly />}
       {avatar !== undefined && <span className={cl.rowAvatar}>{avatar}</span>}
       <div
-        className={`${cl.bubble} ${mine ? cl.bubbleMine : ''} ${mediaCard ? cl.bubbleMedia : ''}`}
+        className={`${cl.bubble} ${mine ? cl.bubbleMine : ''} ${mediaCard ? cl.bubbleMedia : ''} ${
+          postOnly && !message.replyToId && !message.forwardedFrom ? cl.bubblePost : ''
+        }`}
         onContextMenu={(e) => {
           e.preventDefault()
           if (!selecting) onMenu(e.clientX, e.clientY)
@@ -264,9 +275,9 @@ export const MessageBubble = ({
             </a>
           ),
         )}
-        {message.text && (
+        {text && (
           <div className={cl.text}>
-            <RichText text={message.text} />
+            <RichText text={text} />
             {stampMode === 'inline' && (
               <span className={cl.stampSpacer} aria-hidden='true'>
                 {stampBody}
@@ -274,6 +285,7 @@ export const MessageBubble = ({
             )}
           </div>
         )}
+        {postLink && <PostCard postId={postLink.postId} stamp={stampMode === 'post' ? stamp : undefined} />}
         {message.reactions.length > 0 && (
           <div className={cl.reactions}>
             {groupReactions(message.reactions, myId).map((g) => (
@@ -292,7 +304,7 @@ export const MessageBubble = ({
             {stamp}
           </div>
         )}
-        {stampMode !== 'row' && stamp}
+        {stampMode !== 'row' && stampMode !== 'post' && stamp}
       </div>
     </div>
   )
