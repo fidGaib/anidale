@@ -11,6 +11,7 @@ import { PasswordMeter } from '@/shared/ui/password-meter'
 import { ExportDataRow } from './export-data'
 import { EditorActions, SectionCard, SettingRow } from './row'
 import { DeleteAccountCard, SessionsCard } from './sessions'
+import { TotpRow } from './totp'
 import sessions from './sessions.module.css'
 import cl from './ui.module.css'
 
@@ -45,6 +46,7 @@ export const SecuritySection = () => {
             }}
           />
         </SettingRow>
+        <TotpRow />
         <div className={cl.row}>
           <div className={cl.rowLabel}>Текущая сессия</div>
           <div className={cl.rowValue}>

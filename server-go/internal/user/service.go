@@ -23,6 +23,7 @@ import (
 	"anidale/internal/platform/mail"
 	"anidale/internal/platform/media"
 	"anidale/internal/platform/ratelimit"
+	"anidale/internal/platform/seal"
 	"anidale/internal/platform/storage"
 	searchindex "anidale/internal/search"
 	"anidale/internal/user/userdb"
@@ -65,6 +66,18 @@ type Auth struct {
 	Profile
 	AccessToken  string
 	RefreshToken string
+	// TotpTicket — пароль верный, но включена 2FA: вход завершает LoginTotp(билет, код).
+	TotpTicket string
+}
+
+// loginRow — то, что нужно для начала сеанса после проверки пароля (и кода 2FA).
+type loginRow struct {
+	ID                  int
+	Avatar, Email       string
+	Login               string
+	IsActivated         bool
+	CreatedAt           time.Time
+	DeletionRequestedAt *time.Time
 }
 
 // Update — изменения профиля. nil — поле не трогаем.
@@ -119,6 +132,8 @@ type Service struct {
 	tok     tokens
 	images  *media.Client
 	files   *storage.Root
+	// sealer — шифрование секретов 2FA; nil — 2FA недоступна
+	sealer *seal.Keys
 }
 
 // SetImages подключает сервис media и хранилище: аватар и обложка профиля.
@@ -296,6 +311,28 @@ func (s *Service) Login(ctx context.Context, email, pass string) (Auth, error) {
 	} else if ban != nil {
 		return Auth{}, errBanned(*ban)
 	}
+	// Старые bcrypt-хеши незаметно заменяем на Argon2id
+	if s.pw.NeedsRehash(row.Pass) {
+		if hash, err := s.pw.Hash(pass); err == nil {
+			_ = s.q.SetPassword(ctx, userdb.SetPasswordParams{ID: row.ID, Pass: hash})
+		}
+	}
+	// Успешный пароль: счётчик этой почты начинается заново
+	s.limiter.Reset(ctx, "login", req.IP()+":"+normalized)
+	if row.TotpEnabled {
+		return Auth{Profile: Profile{ID: row.ID, Login: row.Login, Avatar: row.Avatar}, TotpTicket: s.ticket(row.ID, time.Now())}, nil
+	}
+	return s.finishLogin(ctx, loginRow{ID: row.ID, Avatar: row.Avatar, Email: row.Email, Login: row.Login,
+		IsActivated: row.IsActivated, CreatedAt: row.CreatedAt, DeletionRequestedAt: row.DeletionRequestedAt})
+}
+
+// finishLogin — начать сеанс: отмена удаления аккаунта, токены, куки.
+func (s *Service) finishLogin(ctx context.Context, row loginRow) (Auth, error) {
+	if ban, err := s.banOf(ctx, row.ID); err != nil {
+		return Auth{}, err
+	} else if ban != nil {
+		return Auth{}, errBanned(*ban)
+	}
 	// Вход в течение срока восстановления отменяет удаление аккаунта
 	if row.DeletionRequestedAt != nil {
 		n, err := s.q.CancelDeletion(ctx, row.ID)
@@ -310,19 +347,11 @@ func (s *Service) Login(ctx context.Context, email, pass string) (Auth, error) {
 	}
 	auth := Auth{Profile: Profile{ID: row.ID, Avatar: row.Avatar, Email: row.Email, Login: row.Login,
 		IsActivated: row.IsActivated, CreatedAt: row.CreatedAt}}
-	// Старые bcrypt-хеши незаметно заменяем на Argon2id
-	if s.pw.NeedsRehash(row.Pass) {
-		if hash, err := s.pw.Hash(pass); err == nil {
-			_ = s.q.SetPassword(ctx, userdb.SetPasswordParams{ID: auth.ID, Pass: hash})
-		}
-	}
 	pair, err := s.startSession(ctx, s.q, auth.ID, auth.Login, auth.Avatar)
 	if err != nil {
 		return Auth{}, err
 	}
 	auth.AccessToken, auth.RefreshToken = pair.Access, pair.Refresh
-	// Успешный вход: счётчик этой почты начинается заново
-	s.limiter.Reset(ctx, "login", req.IP()+":"+normalized)
 	return auth, nil
 }
 

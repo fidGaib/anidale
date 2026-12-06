@@ -40,6 +40,8 @@ models:
     model: anidale/internal/moderation.Target
   BannedUser:
     model: anidale/internal/user.BannedUser
+  TotpSetup:
+    model: anidale/internal/user.TotpSetup
   AnimeRelease:
     model: anidale/internal/anime.Release
   AnimeGenre:

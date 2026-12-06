@@ -198,6 +198,12 @@ type SearchResult struct {
 	CommunitiesTotal int `json:"communitiesTotal"`
 }
 
+type TotpStatus struct {
+	Enabled bool `json:"enabled"`
+	// Сколько неиспользованных кодов восстановления
+	RecoveryLeft int `json:"recoveryLeft"`
+}
+
 type UpdateUser struct {
 	Email           *string         `json:"email,omitempty"`
 	Login           *string         `json:"login,omitempty"`
@@ -232,6 +238,8 @@ type User struct {
 	BackgroundImage *string    `json:"backgroundImage,omitempty"`
 	// Страница удалена: вместо имени — «Удалённый пользователь», данных нет
 	IsDeleted bool `json:"isDeleted"`
+	// Задан — пароль верный, нужен код 2FA: завершить вход через loginTotp
+	TotpTicket *string `json:"totpTicket,omitempty"`
 }
 
 // Вход в аккаунт с одного устройства

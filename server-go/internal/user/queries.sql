@@ -43,8 +43,13 @@ VALUES ($1, $2, false, $3, $4, now(), sqlc.arg(consent_version))
 RETURNING id, "createdAt";
 
 -- name: CredentialsByEmail :one
-SELECT id, pass, avatar, email, login, "isActivated", "createdAt", "deletionRequestedAt"
+SELECT id, pass, avatar, email, login, "isActivated", "createdAt", "deletionRequestedAt",
+       ("totpEnabledAt" IS NOT NULL)::bool AS "totpEnabled"
 FROM "User" WHERE email = $1 AND "deletedAt" IS NULL;
+
+-- name: CredentialsByID :one
+SELECT id, avatar, email, login, "isActivated", "createdAt", "deletionRequestedAt"
+FROM "User" WHERE id = $1 AND "deletedAt" IS NULL;
 
 -- ---------- Удаление аккаунта ----------
 

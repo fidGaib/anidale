@@ -533,6 +533,13 @@ type Token struct {
 	LastUsedAt   time.Time
 }
 
+type TotpRecovery struct {
+	ID       int
+	UserId   int
+	CodeHash []byte
+	UsedAt   *time.Time
+}
+
 type User struct {
 	ID                    int
 	Email                 string
@@ -558,6 +565,10 @@ type User struct {
 	BannedAt              *time.Time
 	BannedUntil           *time.Time
 	BanReason             *string
+	TotpSecret            []byte
+	TotpPending           []byte
+	TotpEnabledAt         *time.Time
+	TotpLastStep          int64
 }
 
 type UserBlock struct {

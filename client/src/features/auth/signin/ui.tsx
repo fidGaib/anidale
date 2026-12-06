@@ -1,9 +1,10 @@
 import { useMutation } from '@apollo/client'
+import { useState } from 'react'
 import { SubmitHandler, useForm } from 'react-hook-form'
 import { Link } from 'react-router-dom'
 
 import { useRefreshStore } from '@/entities/session'
-import { SIGNIN } from '@/shared/graphql/documents/auth'
+import { LOGIN_TOTP, SIGNIN } from '@/shared/graphql/documents/auth'
 import { ButtonUI } from '@/shared/ui/button/ui'
 import Input from '@/shared/ui/input'
 
@@ -14,19 +15,33 @@ interface InputValues {
   pass: string
 }
 
+type LoggedIn = { id: number; login: string; avatar: string; email: string; isActivated: boolean }
+
 export const FormSignin = () => {
   const { register, handleSubmit } = useForm<InputValues>()
-  const [LOGIN, { data, error }] = useMutation(SIGNIN)
-
+  const [login, { error }] = useMutation(SIGNIN)
+  const [ticket, setTicket] = useState('')
   const setRefreshData = useRefreshStore((state) => state.setRefreshData)
-  const onSubmit: SubmitHandler<InputValues> = async (variables) => {
-    await LOGIN({ variables, fetchPolicy: 'network-only' })
+
+  const enter = (user: LoggedIn) => {
+    setRefreshData(user)
+    window.location.href = `/profile/${user.id}`
   }
 
-  if (data?.login) {
-    setRefreshData(data?.login)
-    window.location.href = `/profile/${data?.login.id}`
+  const onSubmit: SubmitHandler<InputValues> = async (variables) => {
+    try {
+      const { data } = await login({ variables, fetchPolicy: 'network-only' })
+      const user = data?.login
+      if (!user) return
+      // Включён двухфакторный вход: нужен код из приложения
+      if (user.totpTicket) setTicket(user.totpTicket)
+      else enter(user)
+    } catch {
+      // Текст ошибки — из состояния мутации
+    }
   }
+
+  if (ticket) return <TotpStep ticket={ticket} onDone={enter} onRestart={() => setTicket('')} />
 
   return (
     <div className={cl.container}>
@@ -40,6 +55,55 @@ export const FormSignin = () => {
         <ButtonUI type='submit'>Войти</ButtonUI>
         <p className={cl.redirect}>
           Нет аккаунта? - <Link to={'/signup'}>Регистрация</Link>
+        </p>
+      </form>
+    </div>
+  )
+}
+
+/** Второй шаг входа: код из приложения-аутентификатора или код восстановления. */
+const TotpStep = ({
+  ticket,
+  onDone,
+  onRestart,
+}: {
+  ticket: string
+  onDone: (user: LoggedIn) => void
+  onRestart: () => void
+}) => {
+  const [code, setCode] = useState('')
+  const [loginTotp, { loading, error }] = useMutation(LOGIN_TOTP)
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    try {
+      const { data } = await loginTotp({ variables: { ticket, code: code.trim() } })
+      if (data?.loginTotp) onDone(data.loginTotp)
+    } catch {
+      // Текст ошибки — из состояния мутации
+    }
+  }
+  return (
+    <div className={cl.container}>
+      <form className={cl.form} onSubmit={(e) => void submit(e)}>
+        <p>Введите 6-значный код из приложения-аутентификатора или один из кодов восстановления.</p>
+        {error && <p>{error.message}</p>}
+        <Input
+          autoFocus
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          inputMode='text'
+          autoComplete='one-time-code'
+          placeholder='Код...'
+          maxLength={14}
+          required
+        />
+        <ButtonUI type='submit' disabled={loading || code.trim().length < 6}>
+          Подтвердить
+        </ButtonUI>
+        <p className={cl.redirect}>
+          <button type='button' className={cl.linkButton} onClick={onRestart}>
+            Войти заново
+          </button>
         </p>
       </form>
     </div>

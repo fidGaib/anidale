@@ -488,3 +488,32 @@
     padding: 14px;
   }
 }
+
+/* Двухфакторный вход */
+.inlineLink {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-accent, #a52a2a);
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+}
+
+.qr {
+  width: 180px;
+  height: 180px;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.codes {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(128, 128, 128, 0.12);
+  font-family: ui-monospace, monospace;
+  font-size: 14px;
+  line-height: 1.6;
+  user-select: all;
+}

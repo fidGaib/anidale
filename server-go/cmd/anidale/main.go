@@ -182,6 +182,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	users.SetSealer(keys) // секреты 2FA шифруются тем же мастер-ключом
 	messages := message.NewService(pool, users, hub, limiter, files, images, keys, log)
 	// Переписки, сохранённые до шифрования, дошифровываются в фоне
 	go func() {

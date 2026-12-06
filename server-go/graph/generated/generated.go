@@ -452,6 +452,7 @@ type ComplexityRoot struct {
 		LeaveCommunity            func(childComplexity int, id int) int
 		LeaveWatchParty           func(childComplexity int, code string) int
 		Login                     func(childComplexity int, user model.Login) int
+		LoginTotp                 func(childComplexity int, ticket string, code string) int
 		MarkNotificationsRead     func(childComplexity int) int
 		MarkRead                  func(childComplexity int, userID int) int
 		PinMessage                func(childComplexity int, id int, pinned bool) int
@@ -500,6 +501,10 @@ type ComplexityRoot struct {
 		SetNotificationSetting    func(childComplexity int, typeArg string, enabled bool) int
 		Subscribe                 func(childComplexity int, userID int) int
 		SyncWatchParty            func(childComplexity int, code string, episodeID int, position float64, paused bool) int
+		TotpDisable               func(childComplexity int, pass string, code string) int
+		TotpEnable                func(childComplexity int, code string) int
+		TotpRecoveryCodes         func(childComplexity int, pass string) int
+		TotpSetup                 func(childComplexity int) int
 		UnbanCommunityMember      func(childComplexity int, id int, userID int) int
 		UnbanUser                 func(childComplexity int, userID int) int
 		UnblockUser               func(childComplexity int, userID int) int
@@ -729,6 +734,7 @@ type ComplexityRoot struct {
 		SearchMessages           func(childComplexity int, userID int, query string, beforeID *int, limit int) int
 		Sessions                 func(childComplexity int) int
 		StoryViewers             func(childComplexity int, id int) int
+		TotpStatus               func(childComplexity int) int
 		UnreadNotificationsCount func(childComplexity int) int
 		VideoUpload              func(childComplexity int) int
 		VideosCount              func(childComplexity int, id int) int
@@ -805,6 +811,16 @@ type ComplexityRoot struct {
 		User func(childComplexity int) int
 	}
 
+	TotpSetup struct {
+		Secret func(childComplexity int) int
+		URI    func(childComplexity int) int
+	}
+
+	TotpStatus struct {
+		Enabled      func(childComplexity int) int
+		RecoveryLeft func(childComplexity int) int
+	}
+
 	User struct {
 		About           func(childComplexity int) int
 		AccessToken     func(childComplexity int) int
@@ -822,6 +838,7 @@ type ComplexityRoot struct {
 		Login           func(childComplexity int) int
 		RefreshToken    func(childComplexity int) int
 		Status          func(childComplexity int) int
+		TotpTicket      func(childComplexity int) int
 		Website         func(childComplexity int) int
 		Work            func(childComplexity int) int
 	}
@@ -986,6 +1003,11 @@ type MutationResolver interface {
 	CreateStory(ctx context.Context, image graphql.Upload, text *string, communityID *int) (*story.Story, error)
 	ViewStory(ctx context.Context, id int) (bool, error)
 	DeleteStory(ctx context.Context, id int) (bool, error)
+	LoginTotp(ctx context.Context, ticket string, code string) (*model.User, error)
+	TotpSetup(ctx context.Context) (*user.TotpSetup, error)
+	TotpEnable(ctx context.Context, code string) ([]string, error)
+	TotpDisable(ctx context.Context, pass string, code string) (bool, error)
+	TotpRecoveryCodes(ctx context.Context, pass string) ([]string, error)
 	Registration(ctx context.Context, user model.Registration) (*model.User, error)
 	Login(ctx context.Context, user model.Login) (*model.User, error)
 	UpdateUser(ctx context.Context, user *model.UpdateUser) (*model.TypeUpdateUser, error)
@@ -1075,6 +1097,7 @@ type QueryResolver interface {
 	GetStories(ctx context.Context) ([]story.Group, error)
 	GetCommunityStories(ctx context.Context, id int) ([]story.Story, error)
 	StoryViewers(ctx context.Context, id int) ([]story.Viewer, error)
+	TotpStatus(ctx context.Context) (*model.TotpStatus, error)
 	GetUser(ctx context.Context, id int) (*model.User, error)
 	GetUsers(ctx context.Context, limit *int, offset *int, search *string) ([]model.User, error)
 	Logout(ctx context.Context) (*bool, error)
@@ -3078,6 +3101,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.Login(childComplexity, args["user"].(model.Login)), true
+	case "Mutation.loginTotp":
+		if e.ComplexityRoot.Mutation.LoginTotp == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_loginTotp_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.LoginTotp(childComplexity, args["ticket"].(string), args["code"].(string)), true
 	case "Mutation.markNotificationsRead":
 		if e.ComplexityRoot.Mutation.MarkNotificationsRead == nil {
 			break
@@ -3591,6 +3625,45 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.SyncWatchParty(childComplexity, args["code"].(string), args["episodeId"].(int), args["position"].(float64), args["paused"].(bool)), true
+	case "Mutation.totpDisable":
+		if e.ComplexityRoot.Mutation.TotpDisable == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_totpDisable_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.TotpDisable(childComplexity, args["pass"].(string), args["code"].(string)), true
+	case "Mutation.totpEnable":
+		if e.ComplexityRoot.Mutation.TotpEnable == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_totpEnable_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.TotpEnable(childComplexity, args["code"].(string)), true
+	case "Mutation.totpRecoveryCodes":
+		if e.ComplexityRoot.Mutation.TotpRecoveryCodes == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_totpRecoveryCodes_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.TotpRecoveryCodes(childComplexity, args["pass"].(string)), true
+	case "Mutation.totpSetup":
+		if e.ComplexityRoot.Mutation.TotpSetup == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Mutation.TotpSetup(childComplexity), true
 	case "Mutation.unbanCommunityMember":
 		if e.ComplexityRoot.Mutation.UnbanCommunityMember == nil {
 			break
@@ -5113,6 +5186,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.StoryViewers(childComplexity, args["id"].(int)), true
+	case "Query.totpStatus":
+		if e.ComplexityRoot.Query.TotpStatus == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.TotpStatus(childComplexity), true
 	case "Query.unreadNotificationsCount":
 		if e.ComplexityRoot.Query.UnreadNotificationsCount == nil {
 			break
@@ -5432,6 +5511,32 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.StoryViewer.User(childComplexity), true
 
+	case "TotpSetup.secret":
+		if e.ComplexityRoot.TotpSetup.Secret == nil {
+			break
+		}
+
+		return e.ComplexityRoot.TotpSetup.Secret(childComplexity), true
+	case "TotpSetup.uri":
+		if e.ComplexityRoot.TotpSetup.URI == nil {
+			break
+		}
+
+		return e.ComplexityRoot.TotpSetup.URI(childComplexity), true
+
+	case "TotpStatus.enabled":
+		if e.ComplexityRoot.TotpStatus.Enabled == nil {
+			break
+		}
+
+		return e.ComplexityRoot.TotpStatus.Enabled(childComplexity), true
+	case "TotpStatus.recoveryLeft":
+		if e.ComplexityRoot.TotpStatus.RecoveryLeft == nil {
+			break
+		}
+
+		return e.ComplexityRoot.TotpStatus.RecoveryLeft(childComplexity), true
+
 	case "User.about":
 		if e.ComplexityRoot.User.About == nil {
 			break
@@ -5528,6 +5633,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.User.Status(childComplexity), true
+	case "User.totpTicket":
+		if e.ComplexityRoot.User.TotpTicket == nil {
+			break
+		}
+
+		return e.ComplexityRoot.User.TotpTicket(childComplexity), true
 	case "User.website":
 		if e.ComplexityRoot.User.Website == nil {
 			break
@@ -7169,6 +7280,44 @@ type Story {
   viewsCount: Int
 }
 `, BuiltIn: false},
+	{Name: "../schema/totp.graphqls", Input: `# ---------- Двухфакторный вход (TOTP) ----------
+
+"Новый секрет для приложения-аутентификатора"
+type TotpSetup {
+  "Секрет в base32 — ввести вручную, если QR не сканируется"
+  secret: String!
+  "otpauth:// — содержимое QR-кода"
+  uri: String!
+}
+
+type TotpStatus {
+  enabled: Boolean!
+  "Сколько неиспользованных кодов восстановления"
+  recoveryLeft: Int!
+}
+
+extend type User {
+  "Задан — пароль верный, нужен код 2FA: завершить вход через loginTotp"
+  totpTicket: String
+}
+
+extend type Query {
+  totpStatus: TotpStatus!
+}
+
+extend type Mutation {
+  "Второй шаг входа: билет из login и код из приложения (или код восстановления)"
+  loginTotp(ticket: String!, code: String!): User
+  "Начать подключение 2FA: секрет и QR"
+  totpSetup: TotpSetup!
+  "Подтвердить кодом и включить; ответ — 10 кодов восстановления (показываются один раз)"
+  totpEnable(code: String!): [String!]!
+  "Выключить: нужен пароль и код"
+  totpDisable(pass: String!, code: String!): Boolean!
+  "Новые коды восстановления (старые перестают действовать)"
+  totpRecoveryCodes(pass: String!): [String!]!
+}
+`, BuiltIn: false},
 	{Name: "../schema/user.graphqls", Input: `extend type Query {
   getUser(id: Int!): User
   getUsers(limit: Int, offset: Int, search: String): [User!]!
@@ -8462,6 +8611,26 @@ func (ec *executionContext) childFields_StoryViewer(ctx context.Context, field g
 	return nil, fmt.Errorf("no field named %q was found under type StoryViewer", field.Name)
 }
 
+func (ec *executionContext) childFields_TotpSetup(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "secret":
+		return ec.fieldContext_TotpSetup_secret(ctx, field)
+	case "uri":
+		return ec.fieldContext_TotpSetup_uri(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type TotpSetup", field.Name)
+}
+
+func (ec *executionContext) childFields_TotpStatus(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "enabled":
+		return ec.fieldContext_TotpStatus_enabled(ctx, field)
+	case "recoveryLeft":
+		return ec.fieldContext_TotpStatus_recoveryLeft(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type TotpStatus", field.Name)
+}
+
 func (ec *executionContext) childFields_User(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "id":
@@ -8500,6 +8669,8 @@ func (ec *executionContext) childFields_User(ctx context.Context, field graphql.
 		return ec.fieldContext_User_backgroundImage(ctx, field)
 	case "isDeleted":
 		return ec.fieldContext_User_isDeleted(ctx, field)
+	case "totpTicket":
+		return ec.fieldContext_User_totpTicket(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type User", field.Name)
 }
@@ -9592,6 +9763,28 @@ func (ec *executionContext) field_Mutation_leaveWatchParty_args(ctx context.Cont
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_loginTotp_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "ticket",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["ticket"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "code",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["code"] = arg1
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_login_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -10569,6 +10762,56 @@ func (ec *executionContext) field_Mutation_syncWatchParty_args(ctx context.Conte
 		return nil, err
 	}
 	args["paused"] = arg3
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_totpDisable_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "pass",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["pass"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "code",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["code"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_totpEnable_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "code",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["code"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_totpRecoveryCodes_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "pass",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["pass"] = arg0
 	return args, nil
 }
 
@@ -22353,6 +22596,214 @@ func (ec *executionContext) fieldContext_Mutation_deleteStory(ctx context.Contex
 	return fc, nil
 }
 
+func (ec *executionContext) _Mutation_loginTotp(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_loginTotp(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().LoginTotp(ctx, fc.Args["ticket"].(string), fc.Args["code"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.User) graphql.Marshaler {
+			return ec.marshalOUser2ᚖanidaleᚋgraphᚋmodelᚐUser(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_loginTotp(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_User(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_loginTotp_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_totpSetup(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_totpSetup(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Mutation().TotpSetup(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *user.TotpSetup) graphql.Marshaler {
+			return ec.marshalNTotpSetup2ᚖanidaleᚋinternalᚋuserᚐTotpSetup(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_totpSetup(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_TotpSetup(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_totpEnable(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_totpEnable(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().TotpEnable(ctx, fc.Args["code"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_totpEnable(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_totpEnable_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_totpDisable(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_totpDisable(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().TotpDisable(ctx, fc.Args["pass"].(string), fc.Args["code"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_totpDisable(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_totpDisable_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_totpRecoveryCodes(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_totpRecoveryCodes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().TotpRecoveryCodes(ctx, fc.Args["pass"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_totpRecoveryCodes(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_totpRecoveryCodes_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Mutation_registration(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -28280,6 +28731,38 @@ func (ec *executionContext) fieldContext_Query_storyViewers(ctx context.Context,
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_totpStatus(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_totpStatus(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().TotpStatus(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.TotpStatus) graphql.Marshaler {
+			return ec.marshalNTotpStatus2ᚖanidaleᚋgraphᚋmodelᚐTotpStatus(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_totpStatus(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_TotpStatus(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query_getUser(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -29914,6 +30397,98 @@ func (ec *executionContext) fieldContext_StoryViewer_date(_ context.Context, fie
 	return graphql.NewScalarFieldContext("StoryViewer", field, false, false, "Date")
 }
 
+func (ec *executionContext) _TotpSetup_secret(ctx context.Context, field graphql.CollectedField, obj *user.TotpSetup) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_TotpSetup_secret(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Secret, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_TotpSetup_secret(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("TotpSetup", field, false, false, "String")
+}
+
+func (ec *executionContext) _TotpSetup_uri(ctx context.Context, field graphql.CollectedField, obj *user.TotpSetup) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_TotpSetup_uri(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.URI, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_TotpSetup_uri(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("TotpSetup", field, false, false, "String")
+}
+
+func (ec *executionContext) _TotpStatus_enabled(ctx context.Context, field graphql.CollectedField, obj *model.TotpStatus) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_TotpStatus_enabled(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Enabled, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_TotpStatus_enabled(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("TotpStatus", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _TotpStatus_recoveryLeft(ctx context.Context, field graphql.CollectedField, obj *model.TotpStatus) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_TotpStatus_recoveryLeft(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RecoveryLeft, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_TotpStatus_recoveryLeft(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("TotpStatus", field, false, false, "Int")
+}
+
 func (ec *executionContext) _User_id(ctx context.Context, field graphql.CollectedField, obj *model.User) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -30335,6 +30910,29 @@ func (ec *executionContext) _User_isDeleted(ctx context.Context, field graphql.C
 }
 func (ec *executionContext) fieldContext_User_isDeleted(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("User", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _User_totpTicket(ctx context.Context, field graphql.CollectedField, obj *model.User) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_User_totpTicket(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.TotpTicket, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_User_totpTicket(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("User", field, false, false, "String")
 }
 
 func (ec *executionContext) _UserCommunities_total(ctx context.Context, field graphql.CollectedField, obj *community.UserCommunities) (ret graphql.Marshaler) {
@@ -36649,6 +37247,41 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "loginTotp":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_loginTotp(ctx, field)
+			})
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "totpSetup":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_totpSetup(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "totpEnable":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_totpEnable(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "totpDisable":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_totpDisable(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "totpRecoveryCodes":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_totpRecoveryCodes(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "registration":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_registration(ctx, field)
@@ -38071,6 +38704,12 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_storyViewers(ctx, field)
 				})
+		case "totpStatus":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_totpStatus(ctx, field)
+				})
 		case "getUser":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
 				true, false,
@@ -38616,6 +39255,82 @@ func (ec *executionContext) _StoryViewer(ctx context.Context, sel ast.SelectionS
 	return out
 }
 
+var totpSetupImplementors = []string{"TotpSetup"}
+
+func (ec *executionContext) _TotpSetup(ctx context.Context, sel ast.SelectionSet, obj *user.TotpSetup) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, totpSetupImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("TotpSetup")
+		case "secret":
+			out.Values[i] = ec._TotpSetup_secret(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "uri":
+			out.Values[i] = ec._TotpSetup_uri(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var totpStatusImplementors = []string{"TotpStatus"}
+
+func (ec *executionContext) _TotpStatus(ctx context.Context, sel ast.SelectionSet, obj *model.TotpStatus) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, totpStatusImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("TotpStatus")
+		case "enabled":
+			out.Values[i] = ec._TotpStatus_enabled(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "recoveryLeft":
+			out.Values[i] = ec._TotpStatus_recoveryLeft(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var userImplementors = []string{"User"}
 
 func (ec *executionContext) _User(ctx context.Context, sel ast.SelectionSet, obj *model.User) graphql.Marshaler {
@@ -38715,6 +39430,11 @@ func (ec *executionContext) _User(ctx context.Context, sel ast.SelectionSet, obj
 		case "isDeleted":
 			out.Values[i] = ec._User_isDeleted(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "totpTicket":
+			out.Values[i] = ec._User_totpTicket(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
 		default:
@@ -40681,6 +41401,22 @@ func (ec *executionContext) marshalNString2ᚕstringᚄ(ctx context.Context, sel
 	}
 
 	return ret
+}
+
+func (ec *executionContext) marshalNTotpSetup2ᚖanidaleᚋinternalᚋuserᚐTotpSetup(ctx context.Context, sel ast.SelectionSet, v *user.TotpSetup) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "TotpSetup!")
+		return graphql.Null
+	}
+	return ec._TotpSetup(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNTotpStatus2ᚖanidaleᚋgraphᚋmodelᚐTotpStatus(ctx context.Context, sel ast.SelectionSet, v *model.TotpStatus) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "TotpStatus!")
+		return graphql.Null
+	}
+	return ec._TotpStatus(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNUser2anidaleᚋgraphᚋmodelᚐUser(ctx context.Context, sel ast.SelectionSet, v model.User) graphql.Marshaler {

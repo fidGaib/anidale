@@ -216,7 +216,8 @@ func (q *Queries) CoverUsedByOthers(ctx context.Context, arg CoverUsedByOthersPa
 }
 
 const credentialsByEmail = `-- name: CredentialsByEmail :one
-SELECT id, pass, avatar, email, login, "isActivated", "createdAt", "deletionRequestedAt"
+SELECT id, pass, avatar, email, login, "isActivated", "createdAt", "deletionRequestedAt",
+       ("totpEnabledAt" IS NOT NULL)::bool AS "totpEnabled"
 FROM "User" WHERE email = $1 AND "deletedAt" IS NULL
 `
 
@@ -229,6 +230,7 @@ type CredentialsByEmailRow struct {
 	IsActivated         bool
 	CreatedAt           time.Time
 	DeletionRequestedAt *time.Time
+	TotpEnabled         bool
 }
 
 func (q *Queries) CredentialsByEmail(ctx context.Context, email string) (CredentialsByEmailRow, error) {
@@ -237,6 +239,37 @@ func (q *Queries) CredentialsByEmail(ctx context.Context, email string) (Credent
 	err := row.Scan(
 		&i.ID,
 		&i.Pass,
+		&i.Avatar,
+		&i.Email,
+		&i.Login,
+		&i.IsActivated,
+		&i.CreatedAt,
+		&i.DeletionRequestedAt,
+		&i.TotpEnabled,
+	)
+	return i, err
+}
+
+const credentialsByID = `-- name: CredentialsByID :one
+SELECT id, avatar, email, login, "isActivated", "createdAt", "deletionRequestedAt"
+FROM "User" WHERE id = $1 AND "deletedAt" IS NULL
+`
+
+type CredentialsByIDRow struct {
+	ID                  int
+	Avatar              string
+	Email               string
+	Login               string
+	IsActivated         bool
+	CreatedAt           time.Time
+	DeletionRequestedAt *time.Time
+}
+
+func (q *Queries) CredentialsByID(ctx context.Context, id int) (CredentialsByIDRow, error) {
+	row := q.db.QueryRow(ctx, credentialsByID, id)
+	var i CredentialsByIDRow
+	err := row.Scan(
+		&i.ID,
 		&i.Avatar,
 		&i.Email,
 		&i.Login,

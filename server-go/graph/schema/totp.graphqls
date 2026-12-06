@@ -1,0 +1,37 @@
+# ---------- Двухфакторный вход (TOTP) ----------
+
+"Новый секрет для приложения-аутентификатора"
+type TotpSetup {
+  "Секрет в base32 — ввести вручную, если QR не сканируется"
+  secret: String!
+  "otpauth:// — содержимое QR-кода"
+  uri: String!
+}
+
+type TotpStatus {
+  enabled: Boolean!
+  "Сколько неиспользованных кодов восстановления"
+  recoveryLeft: Int!
+}
+
+extend type User {
+  "Задан — пароль верный, нужен код 2FA: завершить вход через loginTotp"
+  totpTicket: String
+}
+
+extend type Query {
+  totpStatus: TotpStatus!
+}
+
+extend type Mutation {
+  "Второй шаг входа: билет из login и код из приложения (или код восстановления)"
+  loginTotp(ticket: String!, code: String!): User
+  "Начать подключение 2FA: секрет и QR"
+  totpSetup: TotpSetup!
+  "Подтвердить кодом и включить; ответ — 10 кодов восстановления (показываются один раз)"
+  totpEnable(code: String!): [String!]!
+  "Выключить: нужен пароль и код"
+  totpDisable(pass: String!, code: String!): Boolean!
+  "Новые коды восстановления (старые перестают действовать)"
+  totpRecoveryCodes(pass: String!): [String!]!
+}

@@ -39,7 +39,56 @@ export const SIGNIN = graphql(`
       avatar
       email
       isActivated
+      totpTicket
     }
+  }
+`)
+
+export const LOGIN_TOTP = graphql(`
+  mutation LOGIN_TOTP($ticket: String!, $code: String!) {
+    loginTotp(ticket: $ticket, code: $code) {
+      id
+      login
+      avatar
+      email
+      isActivated
+    }
+  }
+`)
+
+export const TOTP_STATUS = graphql(`
+  query TOTP_STATUS {
+    totpStatus {
+      enabled
+      recoveryLeft
+    }
+  }
+`)
+
+export const TOTP_SETUP = graphql(`
+  mutation TOTP_SETUP {
+    totpSetup {
+      secret
+      uri
+    }
+  }
+`)
+
+export const TOTP_ENABLE = graphql(`
+  mutation TOTP_ENABLE($code: String!) {
+    totpEnable(code: $code)
+  }
+`)
+
+export const TOTP_DISABLE = graphql(`
+  mutation TOTP_DISABLE($pass: String!, $code: String!) {
+    totpDisable(pass: $pass, code: $code)
+  }
+`)
+
+export const TOTP_RECOVERY_CODES = graphql(`
+  mutation TOTP_RECOVERY_CODES($pass: String!) {
+    totpRecoveryCodes(pass: $pass)
   }
 `)
 

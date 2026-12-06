@@ -60,6 +60,10 @@ func profileUpdate(ctx context.Context, in *model.UpdateUser) usersvc.Update {
 
 func authUser(a usersvc.Auth) *model.User {
 	u := profileUser(a.Profile)
+	if a.TotpTicket != "" {
+		u.TotpTicket = &a.TotpTicket
+		return u
+	}
 	u.AccessToken = &a.AccessToken
 	u.RefreshToken = &a.RefreshToken
 	return u
